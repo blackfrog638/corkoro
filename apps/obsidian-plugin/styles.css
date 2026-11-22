@@ -1,0 +1,15 @@
+.corkoro-panel .setting-item-info {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.corkoro-panel .setting-item-control {
+  flex-wrap: wrap;
+}
+
+.corkoro-panel pre {
+  max-height: 12rem;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}

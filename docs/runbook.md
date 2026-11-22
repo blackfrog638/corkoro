@@ -30,6 +30,12 @@ pnpm run verify:model
 
 build 编译 TypeScript 并复制 Windows 和 POSIX 事务辅助脚本到 dist；test 先构建，再运行真实测试。有限状态模型是另一项验证，不能代替运行时测试。三平台的 CI 任务均执行真实入口验收。
 
+## Obsidian 桌面插件
+
+从仓库根运行 `pnpm run build` 和 `pnpm run build:obsidian`。后者会运行 `pnpm run typecheck:obsidian` 并将插件安装文件写到 `apps/obsidian-plugin/dist/corkoro`。CI 通过 `pnpm run verify:obsidian` 构建并验证安装包独立加载。真实桌面安装、选文和预览按[插件验收手册](../apps/obsidian-plugin/README.md)进行。
+
+插件使用配套 CLI 和用户指定的本地 Node。用户显式启动的预览服务会在插件停止预览、卸载或父进程退出时关闭。远端部署继续使用下文的 CLI 流程。
+
 ## 站点地址准备
 
 可在配置 site 内添加 `"address": { "origin": "https://example.org", "base": "/blog/" }`。origin 不带尾斜线，base 必须带首尾斜线；根站点使用 `/`。现有 check 会校验格式，内容包库会携带地址；不填时旧流程保持可用。最小网站库已消费地址；不会因此部署到该地址。详见 [ADR 0010](decisions/0010-site-address-and-theme-boundaries.md)和[任务拆解](site-implementation-plan.md)。

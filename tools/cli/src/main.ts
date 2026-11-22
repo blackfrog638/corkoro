@@ -164,31 +164,48 @@ try {
       );
     else if (request === "version") process.stdout.write("0.0.0\n");
     else if (request.command === "preview") {
-      cancelled(abort.signal);
-      const preview = await startPreview(request.outDir!, request.port);
-      const close = () => {
-        void preview.close();
+      const disconnect = () => abort.abort();
+      const releaseChannel = () => {
+        process.off("disconnect", disconnect);
+        if (process.connected) process.disconnect?.();
       };
-      abort.signal.addEventListener("abort", close, { once: true });
-      if (abort.signal.aborted) {
-        await preview.close();
-        cancelled(abort.signal);
+      if (typeof process.disconnect === "function") {
+        process.once("disconnect", disconnect);
+        if (!process.connected) disconnect();
       }
-      const result = {
-        schemaVersion: 1,
-        command: "preview",
-        ok: true,
-        exitCode: 0,
-        effect: "none",
-        configVersion: null,
-        data: { url: preview.url, buildId: preview.buildId },
-        diagnostics: [],
-      };
-      process.stdout.write(
-        json
-          ? JSON.stringify(result) + "\n"
-          : `Preview: ${preview.url} (Ctrl+C to stop)\n`,
-      );
+      try {
+        cancelled(abort.signal);
+        const preview = await startPreview(request.outDir!, request.port);
+        if (abort.signal.aborted) {
+          await preview.close();
+          cancelled(abort.signal);
+        }
+        abort.signal.addEventListener(
+          "abort",
+          () => {
+            void preview.close().finally(releaseChannel);
+          },
+          { once: true },
+        );
+        const result = {
+          schemaVersion: 1,
+          command: "preview",
+          ok: true,
+          exitCode: 0,
+          effect: "none",
+          configVersion: null,
+          data: { url: preview.url, buildId: preview.buildId },
+          diagnostics: [],
+        };
+        process.stdout.write(
+          json
+            ? JSON.stringify(result) + "\n"
+            : `Preview: ${preview.url} (Ctrl+C to stop)\n`,
+        );
+      } catch (error) {
+        releaseChannel();
+        throw error;
+      }
     } else {
       const result =
         request.command === "status"

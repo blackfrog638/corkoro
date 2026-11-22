@@ -9,7 +9,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { hash } from "../../dist/packages/publisher/src/files.js";
 
-test("preview serves only verified committed files at their base and stays on captured bytes", async (t) => {
+test("preview serves verified bytes and handles IPC", async (t) => {
   const { startPreview } = await import("../../dist/apps/web/src/preview.js");
   const root = await fs.mkdtemp(path.join(os.tmpdir(), "corkoro-preview-"));
   t.after(() => fs.rm(root, { recursive: true, force: true }));
@@ -71,16 +71,23 @@ test("preview serves only verified committed files at their base and stays on ca
       "0",
       "--json",
     ],
-    { cwd: root, windowsHide: true },
+    {
+      cwd: root,
+      windowsHide: true,
+      stdio: ["ignore", "pipe", "ignore", "ipc"],
+    },
   );
   t.after(() => child.kill());
   const lines = createInterface({ input: child.stdout });
-  const [line] = await once(lines, "line");
+  const signal = AbortSignal.timeout(15000);
+  const [line] = await once(lines, "line", { signal });
   const result = envelopeSchema.parse(JSON.parse(line));
   assert.equal(result.command, "preview");
   assert.equal(await (await fetch(result.data.url)).text(), "<h1>public</h1>");
-  child.kill();
-  await once(child, "close");
+  const exited = once(child, "exit", { signal });
+  child.disconnect();
+  assert.deepEqual(await exited, [0, null]);
+  await assert.rejects(fetch(result.data.url));
   await fs.writeFile(path.join(site, "index.html"), "modified");
   assert.equal(await (await fetch(preview.url)).text(), "<h1>public</h1>");
   await assert.rejects(startPreview(root, 0));

@@ -1,0 +1,8 @@
+{
+  "name": "@corkoro/obsidian-plugin",
+  "private": true,
+  "devDependencies": {
+    "esbuild": "0.25.5",
+    "obsidian": "1.14.4"
+  }
+}
