@@ -2,6 +2,8 @@
 
 在 Obsidian 里扫描笔记、管理公开清单、检查发布范围并预览本地博客。适配层调用同一套 Corkoro CLI。站点资料、附件目录和主题设置沿用 Vault 内的 JSON 配置。[设计决策](../../docs/decisions/0018-obsidian-desktop-local-preview.md)
 
+从安装到发布的完整操作见[图文使用手册](../../docs/obsidian-plugin-guide.md)。
+
 ## 构建与安装
 
 使用 Obsidian 桌面版 1.14.4 或更新版本。在仓库根目录运行以下命令。使用 `.node-version` 指定的 Node，并保留配套仓库和已安装依赖，供插件调用 CLI。

@@ -1,0 +1,123 @@
+# Corkoro Obsidian 桌面插件使用手册
+
+适用于桌面插件 0.1.0，对应提交 `2372e77`。记录于 2026 年 11 月 22 日。
+
+Corkoro 可以在 Obsidian 中选择要公开的文章、检查引用、构建并预览静态博客。要发布到 GitHub Pages，由你准备博客仓库，再用配套 CLI 核对、提交和推送。
+
+```mermaid
+flowchart LR
+    A["Obsidian Vault"] --> B["选择公开文章"]
+    B --> C["检查发布计划"]
+    C --> D["构建并在本地预览"]
+    D -->|"确认公开范围后，手动运行 CLI"| E["核对并发布到 GitHub Pages"]
+```
+
+## 1. 安装与连接 CLI
+
+使用 Obsidian 桌面版 1.14.4 或更新版本。第一次验收建议用独立的测试 Vault。
+
+1. 把安装包中的 `corkoro` 目录放入测试 Vault 的 `.obsidian/plugins/`，确认目录下有 `manifest.json`、`main.js` 和 `styles.css`。使用自定义 Obsidian 配置目录时，从「第三方插件」页面打开实际插件目录。
+2. 在「设置 → 第三方插件 → 已安装插件」启用 Corkoro，再打开插件设置。
+3. 填写下表中的路径，点击「测试连接」。成功时会看到“连接正常，CLI 已扫描当前 Vault”。
+
+| 设置项 | 填写示例 | 说明 |
+| --- | --- | --- |
+| Node 可执行文件 | `C:/Program Files/nodejs/node.exe` | 填本机 Node 的绝对路径。Windows 可用 `(Get-Command node.exe).Source` 查询。 |
+| Corkoro CLI 入口 | `E:/dev/corkoro/dist/tools/cli/src/main.js` | 填配套构建中 CLI 入口的绝对路径。 |
+| 网站配置文件 | `网站/corkoro.config.json` | Vault 内的配置路径，默认值可直接使用。 |
+| 初次建站的输出目录 | `E:/generated/corkoro-demo` | 填 Vault 外的绝对路径。已有站点使用配置里的 `output.directory`。 |
+
+如果手边只有源码，在 Corkoro 仓库根目录使用 [指定的 Node 版本](../.node-version)运行以下命令。建好后安装 `apps/obsidian-plugin/dist/corkoro` 目录。保留工具仓库及其依赖，供插件调用 CLI。
+
+```powershell
+pnpm install --frozen-lockfile
+pnpm run build
+pnpm run build:obsidian
+```
+
+## 2. 选择文章并检查公开范围
+
+1. 打开 Obsidian 的命令面板，搜索 **Corkoro**，执行「打开博客面板」。
+2. 点击「扫描 Vault」查看候选。首次建站时点击「初始化空清单」。已有网站配置时点「读取清单」。
+3. 在一篇候选笔记旁点「选择」，填写 URL 路径段，例如 `first-post`，再点「加入清单」。
+4. 点击「查看发布计划」，确认文章、页面、站点资料和附件符合预期。
+
+| 场景 | 预期行为 |
+| --- | --- |
+| 刚初始化，清单与站点资料均为空 | 计划显示暂不可构建。笔记中的公开属性只作为候选线索。 |
+| 已选文章链接到未选笔记 | 计划报告 `UNPUBLISHED_TARGET` 等阻断信息。按诊断修正链接，或显式选入确实要公开的目标。 |
+| 文章引用本地图片 | 在配置的 `source.assetRoots` 填写允许查找的目录。计划会列出被引用的支持资源及来源。 |
+| 需要关于页、头像或友链 | 在同一份配置的 `site` 区块中填写。关于页通过 `site.pages` 显式启用。 |
+
+第一次试用可以在测试 Vault 里新建一篇没有链接和附件的 Markdown，单独选中它。如果使用[仓库样例](../examples/site/README.md)，「起步.md」链接到「相关阅读.md」，成功构建时需要同时选中两篇，并按样例配置附件目录。
+
+## 3. 构建、预览和停用
+
+1. 保存正在编辑的笔记。点击「构建并预览」，成功后点击「在浏览器打开本地预览」。
+2. 检查首页、文章链接、图片和搜索。站点配置了项目子路径时，也检查导航和搜索是否仍然可用。
+3. 要移出一篇文章，在清单中点「停用」，然后重新构建。用「恢复」可沿用原文章 ID 和 URL 路径段。
+4. 验收完点击「停止预览」。
+
+![Corkoro 实际生成的博客首页，文章列表只显示第二篇](assets/obsidian-plugin/preview.png)
+
+*实际浏览器截图。这个人工验收站点停用「起步」并重新构建后，首页只列出「第二篇」。*
+
+### 常见故障
+
+| 现象 | 怎么处理 |
+| --- | --- |
+| 测试连接失败 | 检查 Node 和 CLI 入口的绝对路径，确认仓库已安装依赖并运行过 `pnpm run build`。 |
+| 提示先保存笔记 | 保存提示中的 Markdown，再重试。构建使用磁盘上的内容。 |
+| 构建中断，结果未知 | 点「预览已有构建」核对当前输出版本，再决定是否重试。 |
+| 选文操作中断，结果未知 | 先点「读取清单」，确认条目当前状态。 |
+
+## 4. 发布到 GitHub Pages
+
+### 首次准备
+
+创建独立的博客产物仓库并克隆到本机，配置 Git 提交者和推送凭据。发布分支应在本地和远端都已有提交。使用分支发布时，可在该分支根目录预先放置空的 `.nojekyll`，让 Pages 直接提供静态产物。到 GitHub 仓库的 **Settings → Pages** 选择 **Deploy from a branch**、发布分支和 `/(root)`。[GitHub Pages 官方说明](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)
+
+对于 `https://OWNER.github.io/BLOG/` 形式的项目站，将网站配置中的 `site.address.origin` 设为 `https://OWNER.github.io`，将 `site.address.base` 设为 `/BLOG/`，然后重新构建。根路径站点用 `/`。
+
+### 每次发布
+
+从 Corkoro 工具仓库根目录运行以下 PowerShell 命令。先替换输出目录、博客仓库本地路径、分支和远端 URL。执行 `deploy` 时，发布分支须处于未被任何工作区检出的状态。
+
+先捕获静态网站并查看差异。核对 `add`、`update`、`preserve` 和 `conflict` 列表。
+
+```powershell
+$out = "E:/generated/corkoro-demo"
+$repo = "E:/sites/my-blog"
+$branch = "gh-pages"
+$remote = "https://github.com/OWNER/BLOG.git"
+$snapshot = Join-Path ([IO.Path]::GetTempPath()) "corkoro-$([guid]::NewGuid()).json"
+
+$payload = pnpm --silent package:site $out
+if ($LASTEXITCODE -ne 0) { throw "快照生成失败" }
+[IO.File]::WriteAllText($snapshot, $payload, [Text.UTF8Encoding]::new($false))
+$diff = pnpm --silent compare:site $snapshot $repo $branch
+if ($LASTEXITCODE -ne 0) { throw "请核对比较错误或冲突" }
+$review = $diff | ConvertFrom-Json
+$review | Format-List
+```
+
+确认差异后，在同一终端提交并推送同一份快照。将最后一条命令中的 `OWNER/BLOG` 替换为仓库名。
+
+```powershell
+$deployArgs = @(
+  "--snapshot", $snapshot, "--repo", $repo, "--branch", $branch,
+  "--expected", $review.commit, "--deployment-id", $review.deploymentId, "--json"
+)
+$reply = pnpm --silent corkoro deploy @deployArgs
+if ($LASTEXITCODE -ne 0) { throw "本地提交失败，请先核对分支" }
+$local = $reply | ConvertFrom-Json
+pnpm --silent upload:site $snapshot $repo $branch $remote $review.commit $local.data.commit $review.deploymentId
+if ($LASTEXITCODE -ne 0) { throw "请先核对远端提交状态" }
+pnpm --silent corkoro status --repo OWNER/BLOG --branch $branch --expected $local.data.commit --json
+```
+
+推送成功表示远端分支已更新。查询同一提交时，`state: live` 表示 Pages 部署记录已成功。遇到 `pending` 时可稍后重查。
+
+**线上撤回要单独核对。** 本地停用并重建会移出文章。旧文件如果在差异报告中列为 `preserve`，它仍会留在博客产物仓库。要撤回线上文章，需另外处理旧文件，并在部署后打开旧 URL 确认。
+
+更多细节见[发布范围协议](publication.md)和[运行手册](runbook.md)。
