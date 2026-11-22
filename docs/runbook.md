@@ -290,3 +290,20 @@ pnpm dlx wrangler@4.165.0 deploy --config apps/api/wrangler.admin.preview.json
 在 Vault 配置的 site 中填写 commentsOrigin，值为公开评论 Worker 的规范 HTTPS origin（无路径、无尾斜线）。Worker 的 COMMENT_SITE_ORIGIN 填博客的 origin；GitHub Pages 项目站使用 https://blackfrog638.github.io 。COMMENT_ARTICLES 决定哪些稳定文章 ID 开放评论。更新 Worker 配置后重新部署公开 Worker，重新构建并发布博客。省略 commentsOrigin 时站点不会加载评论客户端。
 
 文章页分页读取公开评论，提交后显示待审提示。Worker 对未开放文章返回 404，页面随后隐藏评论区。浏览器访问管理接口无需启用；管理令牌仅用于管理客户端。
+
+### 云端 D1 恢复演练
+
+2026-11-22 已从 corkoro-comments-preview 导出完整 SQL 并恢复到独立的 corkoro-comments-restore-test。源库继续服务原有 Worker。恢复配置仅供 Wrangler 管理数据库，未绑定到任何 Worker。此次演练保留恢复库与私有导出文件；恢复库也是含私有数据的副本。
+
+在仓库外的私有目录设置两个全新的 SQL 文件路径。执行导入前核对两份配置中的账号、库名和 UUID，目标必须是单独获准的新空库。已用过的恢复库不可直接重跑导入。Wrangler 的远端导出可能短暂影响数据库请求，安排合适的演练时段。
+
+```powershell
+pnpm dlx wrangler@4.165.0 d1 export DB --remote --config apps/api/wrangler.public.preview.json --output "$sourceSql"
+pnpm dlx wrangler@4.165.0 d1 execute RESTORE_DB --remote --config apps/api/wrangler.restore-test.json --command "SELECT name FROM sqlite_schema WHERE name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%'"
+# 确认上一步未返回业务表或迁移后再执行
+pnpm dlx wrangler@4.165.0 d1 execute RESTORE_DB --remote --config apps/api/wrangler.restore-test.json --file "$sourceSql"
+pnpm dlx wrangler@4.165.0 d1 export RESTORE_DB --remote --config apps/api/wrangler.restore-test.json --output "$restoredSql"
+node tools/verification/d1-restore.mjs "$sourceSql" "$restoredSql"
+```
+
+仅将可信 Wrangler 导出的 SQL 传给验证工具，它会在两个独立内存 SQLite 库中执行 SQL。工具逐项对比应用表结构、迁移记录、评论及其私有字段、审核决定与时间、公开视图和评论编号水位。插入新评论和验证审核触发器只在内存副本上执行。成功退出 0 并输出汇总数量，失败退出 1。不要将备份、导入日志或含正文的诊断提交到仓库。

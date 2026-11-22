@@ -1,0 +1,10 @@
+{
+  "account_id": "1cdb38d539aba9ce999215c3fa7379aa",
+  "d1_databases": [
+    {
+      "binding": "RESTORE_DB",
+      "database_name": "corkoro-comments-restore-test",
+      "database_id": "c7833926-40a8-421b-b7b0-8872e10206f9"
+    }
+  ]
+}
