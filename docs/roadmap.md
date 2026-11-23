@@ -86,7 +86,7 @@ Windows 本地固定 NTFS、Linux 本地 ext4、macOS 本地 APFS（两种大小
 
 ## 第六阶段：Obsidian 桌面入口及后续订阅
 
-桌面插件已实现人工安装、本地 CLI 接入、扫描、选文、检查、发布计划、本地预览和只读发布差异。GitHub Pages 提交、推送与状态展示留待后续接入。验收步骤见[插件手册](../apps/obsidian-plugin/README.md)。
+桌面插件已实现人工安装、本地 CLI 接入、扫描、选文、检查、发布计划、本地预览、发布差异和本地分支提交。远端推送与 Pages 状态展示留待后续接入。验收步骤见[插件手册](../apps/obsidian-plugin/README.md)。
 
 **依赖**：CLI 构建、部署和状态接口稳定。插件可与评论阶段独立推进，不等待评论实现。
 

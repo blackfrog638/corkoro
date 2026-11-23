@@ -344,6 +344,63 @@ export class PublishModal extends Modal {
       const list = group.createEl("ul");
       for (const file of files) list.createEl("li", { text: file });
     }
+    if (
+      !report.conflict.length &&
+      (report.add.length || report.update.length)
+    ) {
+      const reviewed = this.comparison;
+      new Setting(summary)
+        .setName("本地 Git 提交")
+        .setDesc("确认以上文件后更新本地分支。远端推送需要单独执行。")
+        .addButton((button) =>
+          button
+            .setButtonText("确认并提交到本地分支")
+            .setDisabled(this.busy)
+            .onClick(() =>
+              this.act(async () => {
+                const currentOutput = await this.plugin.configuredOutput();
+                const settings = this.plugin.settings;
+                if (
+                  settings.blogRepository !== repository ||
+                  settings.publishBranch !== report.branch ||
+                  currentOutput !== outputDirectory ||
+                  this.comparison !== reviewed
+                )
+                  throw new Error("发布目标已变化，请重新查看差异。");
+                this.comparison = undefined;
+                let result: Envelope;
+                try {
+                  result = await runCli(settings, "deploy", [
+                    "--out-dir",
+                    outputDirectory,
+                    "--repo",
+                    repository,
+                    "--branch",
+                    report.branch,
+                    "--expected",
+                    report.commit,
+                    "--deployment-id",
+                    report.deploymentId,
+                  ]);
+                } catch (error) {
+                  throw new Error(
+                    messageOf(error) + " 请重新查看差异，核对本地分支提交号。",
+                  );
+                }
+                const data = z
+                  .object({ commit: z.string() })
+                  .parse(requireSuccess(result));
+                return [
+                  `本地分支 ${report.branch} 已就绪，尚未推送。`,
+                  `仓库 ${repository}`,
+                  `基准提交 ${report.commit}`,
+                  `本地提交 ${data.commit}`,
+                  `快照 ${report.deploymentId}`,
+                ].join("\n");
+              }),
+            ),
+        );
+    }
   }
 
   private renderEntries() {

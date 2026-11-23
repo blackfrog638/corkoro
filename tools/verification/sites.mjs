@@ -117,6 +117,41 @@ async function verifyComparison(output, snapshot) {
   );
   assert.equal(await git("rev-parse", "publish"), base);
   assert.equal(await git("rev-parse", "conflicting"), conflictBase);
+  await git("config", "user.name", "Corkoro Test");
+  await git("config", "user.email", "test@example.invalid");
+  const deploy = async (expected, deploymentId, code, extra = []) => {
+    const args = [
+      cli,
+      "deploy",
+      "--out-dir",
+      output,
+      "--repo",
+      repository,
+      "--branch",
+      "publish",
+      "--expected",
+      expected,
+      "--deployment-id",
+      deploymentId,
+      ...extra,
+      "--json",
+    ];
+    const result = await run(process.execPath, args).catch((error) => error);
+    assert.equal(result.code ?? 0, code, result.stdout);
+    return envelopeSchema.parse(JSON.parse(result.stdout));
+  };
+  await deploy(base, report.deploymentId, 2, ["--snapshot", "unused.json"]);
+  await deploy(base, "sha256:" + "0".repeat(64), 3);
+  await deploy(conflictBase, report.deploymentId, 4);
+  assert.equal(await git("rev-parse", "publish"), base);
+  const local = await deploy(base, report.deploymentId, 0);
+  assert.equal(local.effect, "committed");
+  assert.equal(local.data.commit, await git("rev-parse", "publish"));
+  assert.equal(await git("rev-parse", "publish^"), base);
+  assert.equal(await git("show", "publish:old.html"), "retained");
+  assert.equal((await deploy(base, report.deploymentId, 0)).effect, "none");
+  const after = await compare("publish", 0);
+  assert.deepEqual([...after.add, ...after.update, ...after.conflict], []);
   assert.equal(await git("status", "--porcelain"), before);
   assert.deepEqual(
     await fs.readFile(path.join(output, "site.current.json")),

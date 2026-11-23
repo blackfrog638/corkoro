@@ -515,7 +515,13 @@ export const requestSchema = z
         : r.command === "status"
           ? ["repository", "branch", "expected"]
           : r.command === "deploy"
-            ? ["snapshot", "repository", "branch", "expected", "deploymentId"]
+            ? [
+                r.outDir !== undefined ? "outDir" : "snapshot",
+                "repository",
+                "branch",
+                "expected",
+                "deploymentId",
+              ]
             : r.command === "preview"
               ? ["outDir"]
               : r.command === "inspect"

@@ -67,7 +67,15 @@ function parse(): Request | "help" | "version" {
   const allowed: Record<string, string[]> = {
     "compare-site": ["out-dir", "repo", "branch", "json"],
     status: ["repo", "branch", "expected", "json"],
-    deploy: ["snapshot", "repo", "branch", "expected", "deployment-id", "json"],
+    deploy: [
+      "out-dir",
+      "snapshot",
+      "repo",
+      "branch",
+      "expected",
+      "deployment-id",
+      "json",
+    ],
     inspect: ["source", "format", "json"],
     init: ["source", "config", "out-dir", "format", "json"],
     "content list": ["config", "json"],
@@ -102,7 +110,7 @@ function parse(): Request | "help" | "version" {
       : command === "status"
         ? ["repo", "branch", "expected"]
         : command === "deploy"
-          ? ["snapshot", "repo", "branch", "expected", "deployment-id"]
+          ? ["repo", "branch", "expected", "deployment-id"]
           : command === "preview"
             ? ["out-dir"]
             : command === "inspect"
@@ -165,7 +173,7 @@ try {
     const request = parse();
     if (request === "help")
       process.stdout.write(
-        "Corkoro local CLI\ninspect --source <dir> --format <format> [--json]\ninit --source <dir> --config <file> --out-dir <dir> --format <format> [--json]\ncontent list --config <file> [--json]\ncontent add <source.md> --slug <slug> [--id <id>] --config <file> [--json]\ncontent remove <id> --config <file> [--json]\ncheck --config <file> [--json]\nplan --config <file> [--json]\nbuild --config <file> [--json]\npreview --out-dir <dir> [--port <port>] [--json]\ncompare-site --out-dir <dir> --repo <local-repo> --branch <branch> [--json]\ndeploy --snapshot <file> --repo <local-repo> --branch <branch> --expected <commit> --deployment-id <id> [--json]\nstatus --repo <owner/name> --branch <branch> --expected <commit> [--json]\ncomments export|restore --db <local-sqlite> --file <backup.json> [--json]\ncomments list --origin <url> [--after <id>] [--json]\ncomments approve|reject <id> --origin <url> [--json]\n",
+        "Corkoro local CLI\ninspect --source <dir> --format <format> [--json]\ninit --source <dir> --config <file> --out-dir <dir> --format <format> [--json]\ncontent list --config <file> [--json]\ncontent add <source.md> --slug <slug> [--id <id>] --config <file> [--json]\ncontent remove <id> --config <file> [--json]\ncheck --config <file> [--json]\nplan --config <file> [--json]\nbuild --config <file> [--json]\npreview --out-dir <dir> [--port <port>] [--json]\ncompare-site --out-dir <dir> --repo <local-repo> --branch <branch> [--json]\ndeploy (--snapshot <file> | --out-dir <dir>) --repo <local-repo> --branch <branch> --expected <commit> --deployment-id <id> [--json]\nstatus --repo <owner/name> --branch <branch> --expected <commit> [--json]\ncomments export|restore --db <local-sqlite> --file <backup.json> [--json]\ncomments list --origin <url> [--after <id>] [--json]\ncomments approve|reject <id> --origin <url> [--json]\n",
       );
     else if (request === "version") process.stdout.write("0.0.0\n");
     else if (request.command === "preview") {
