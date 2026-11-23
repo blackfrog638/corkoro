@@ -1,6 +1,6 @@
 # 七个本地命令的结果与分支协议
 
-日期：2026-11-12。状态：七个本地命令均已实现，引用能力边界见 [决策 0008](decisions/0008-readonly-reference-planning.md)。细化 [CLI 用法](cli.md)，与 [事务协议](config-transactions.md) 一起定义首版的有限范围。build/preview/deploy/status/comments 不在本协议的完备性主张中。
+日期：2026-11-12。状态：七个本地命令均已实现，引用能力边界见 [决策 0008](decisions/0008-readonly-reference-planning.md)。细化 [CLI 用法](cli.md)，与 [事务协议](config-transactions.md) 一起定义首版的有限范围。build/preview/compare-site/deploy/status/comments 不在本协议的完备性主张中。
 
 ## 参数和共同执行顺序
 

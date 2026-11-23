@@ -140,6 +140,7 @@ export const configSchema = z
 export type Config = z.infer<typeof configSchema>;
 export type Entry = z.infer<typeof entrySchema>;
 export const commandSchema = z.enum([
+  "compare-site",
   "status",
   "deploy",
   "preview",
@@ -298,6 +299,18 @@ export const inspectSchema = z.strictObject({
   ),
   unexamined: z.array(z.strictObject({ source: z.string(), code: z.string() })),
 });
+export const siteComparisonSchema = z.strictObject({
+  branch: z.string().min(1),
+  commit: z.string().regex(/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/),
+  buildId: z.string().regex(/^sha256:[a-f0-9]{64}$/),
+  deploymentId: z.string().regex(/^sha256:[a-f0-9]{64}$/),
+  add: z.array(z.string()),
+  update: z.array(z.string()),
+  unchanged: z.array(z.string()),
+  preserve: z.array(z.string()),
+  conflict: z.array(z.string()),
+});
+
 export const envelopeSchema = z
   .strictObject({
     schemaVersion: z.literal(1),
@@ -328,6 +341,14 @@ export const envelopeSchema = z
       (v.exitCode === 130 && v.effect !== "none")
     )
       c.addIssue({ code: "custom", message: "Invalid result state" });
+    if (
+      v.command === "compare-site" &&
+      (v.effect !== "none" || v.configVersion !== null)
+    )
+      c.addIssue({
+        code: "custom",
+        message: "Invalid read-only comparison state",
+      });
     if (v.data === null) {
       if (v.ok)
         c.addIssue({ code: "custom", message: "Missing successful result" });
@@ -335,6 +356,15 @@ export const envelopeSchema = z
     }
     let schema: z.ZodType;
     switch (v.command) {
+      case "compare-site": {
+        const report = siteComparisonSchema.safeParse(v.data);
+        if (
+          !report.success ||
+          v.exitCode !== (report.data.conflict.length ? 3 : 0)
+        )
+          c.addIssue({ code: "custom", message: "Invalid comparison report" });
+        return;
+      }
       case "status":
         schema = z.strictObject({
           repository: z.string(),
@@ -480,21 +510,23 @@ export const requestSchema = z
         message: "Invalid GitHub repository or commit",
       });
     const required =
-      r.command === "status"
-        ? ["repository", "branch", "expected"]
-        : r.command === "deploy"
-          ? ["snapshot", "repository", "branch", "expected", "deploymentId"]
-          : r.command === "preview"
-            ? ["outDir"]
-            : r.command === "inspect"
-              ? ["source", "format"]
-              : r.command === "init"
-                ? ["source", "format", "config", "outDir"]
-                : r.command === "content add"
-                  ? ["config", "slug", "target"]
-                  : r.command === "content remove"
-                    ? ["config", "target"]
-                    : ["config"];
+      r.command === "compare-site"
+        ? ["repository", "branch", "outDir"]
+        : r.command === "status"
+          ? ["repository", "branch", "expected"]
+          : r.command === "deploy"
+            ? ["snapshot", "repository", "branch", "expected", "deploymentId"]
+            : r.command === "preview"
+              ? ["outDir"]
+              : r.command === "inspect"
+                ? ["source", "format"]
+                : r.command === "init"
+                  ? ["source", "format", "config", "outDir"]
+                  : r.command === "content add"
+                    ? ["config", "slug", "target"]
+                    : r.command === "content remove"
+                      ? ["config", "target"]
+                      : ["config"];
     const allowed = new Set([
       ...required,
       ...(r.command === "preview" ? ["port"] : []),

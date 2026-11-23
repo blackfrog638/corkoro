@@ -136,4 +136,6 @@ corkoro plan --config "E:/notes/陌生 Vault/网站/corkoro.config.json" --json
 
 ## 提交网站快照到本地分支
 
+`compare-site --out-dir <目录> --repo <本地仓库根目录> --branch <分支> [--json]` 在内存捕获当前已提交站点，与指定本地分支比较。结果为统一 JSON 封装，`data` 含 `branch`、`commit`、`buildId`、`deploymentId` 及 `add`、`update`、`unchanged`、`preserve`、`conflict` 路径列表。发现冲突返回 3，仍附完整差异。无论成功或失败，`effect=none`、`configVersion=null`。命令不重建站点、不保存快照、不修改 Git 或访问远端。
+
 `deploy --snapshot <file> --repo <local-repo> --branch <branch> --expected <commit> --deployment-id <id> [--json]`。两个版本参数使用 compare:site 报告中的 commit 和 deploymentId。成功结果的 stage 为 local_commit，commit 为目标分支提交号。远端推送使用 upload:site，上线查询使用 status。前置条件和重试示例见 [runbook](runbook.md)。

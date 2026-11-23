@@ -56,7 +56,9 @@ export async function deploy(req: Request, signal: AbortSignal) {
       throw new Failure("BRANCH_CHECKED_OUT", 4);
     const temp = await fs.mkdtemp(path.join(os.tmpdir(), "corkoro-index-"));
     try {
-      const isolated = repositoryGit(repository!, path.join(temp, "index"));
+      const isolated = repositoryGit(repository!, {
+        index: path.join(temp, "index"),
+      });
       isolated(["read-tree", report.commit]);
       const changes = new Set([...report.add, ...report.update]);
       const entries = [];

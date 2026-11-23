@@ -5,13 +5,20 @@ import { devNull } from "node:os";
 import { Failure } from "../../../packages/publisher/src/errors.js";
 import type { DeploymentSnapshot } from "../../../packages/content-contract/src/deployment.js";
 
-export function repositoryGit(repository: string, index?: string) {
+export function repositoryGit(
+  repository: string,
+  options: { index?: string; localOnly?: boolean } = {},
+) {
   const env = Object.fromEntries(
     Object.entries(process.env).filter(
       ([name]) => !name.toUpperCase().startsWith("GIT_"),
     ),
   );
-  if (index) env.GIT_INDEX_FILE = index;
+  if (options.index) env.GIT_INDEX_FILE = options.index;
+  if (options.localOnly) {
+    env.GIT_NO_LAZY_FETCH = "1";
+    env.GIT_ALLOW_PROTOCOL = "";
+  }
   return (args: string[], input?: Buffer) => {
     try {
       return execFileSync(
@@ -46,10 +53,10 @@ export function compare(
   repository: string,
   branch: string,
 ) {
-  const git = repositoryGit(repository);
+  const git = repositoryGit(repository, { localOnly: true });
   const ref = "refs/heads/" + branch;
   git(["check-ref-format", ref]);
-  const commit = git(["rev-parse", "--verify", ref + "^{commit}"])
+  const commit = git(["show-ref", "--verify", "--hash", "--", ref])
     .toString()
     .trim();
   const records = new TextDecoder("utf-8", { fatal: true })

@@ -7,6 +7,10 @@
   flex-wrap: wrap;
 }
 
+.corkoro-comparison {
+  overflow-wrap: anywhere;
+}
+
 .corkoro-panel pre {
   max-height: 12rem;
   overflow: auto;

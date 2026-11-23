@@ -24,6 +24,8 @@ import { PublishModal } from "./publish-modal.js";
 interface CorkoroSettings extends CliLocation {
   configPath: string;
   outputDirectory: string;
+  blogRepository: string;
+  publishBranch: string;
 }
 
 const defaults: CorkoroSettings = {
@@ -31,6 +33,8 @@ const defaults: CorkoroSettings = {
   cliPath: "",
   configPath: "网站/corkoro.config.json",
   outputDirectory: "",
+  blogRepository: "",
+  publishBranch: "",
 };
 
 function relativeInside(directory: string, file: string) {
@@ -216,6 +220,16 @@ class CorkoroSettingsTab extends PluginSettingTab {
       "outputDirectory",
       "初次建站的输出目录",
       "填写 Vault 外的绝对路径。已有站点使用配置内的输出目录。",
+    );
+    this.addText(
+      "blogRepository",
+      "博客仓库本地目录",
+      "填写博客产物仓库的绝对路径。",
+    );
+    this.addText(
+      "publishBranch",
+      "发布分支",
+      "填写要比较的现有本地分支，例如 gh-pages。",
     );
     const connection = new Setting(this.containerEl).setName("CLI 连接");
     connection.addButton((button) =>

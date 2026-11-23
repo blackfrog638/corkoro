@@ -36,6 +36,8 @@ build 编译 TypeScript 并复制 Windows 和 POSIX 事务辅助脚本到 dist�
 
 插件使用配套 CLI 和用户指定的本地 Node。用户显式启动的预览服务会在插件停止预览、卸载或父进程退出时关闭。远端部署继续使用下文的 CLI 流程。
 
+查看发布差异时，在插件设置填写博客仓库本地目录和已有发布分支。先构建，然后在博客面板点「查看发布差异」。它调用 `pnpm corkoro compare-site --out-dir <目录> --repo <本地仓库根目录> --branch <分支> --json`，读取当前构建和该本地分支。结果展示新增、更新、未变化、保留及冲突文件。报告基于当前磁盘产物和本地提交，推送仍需按下文核对快照。
+
 ## 站点地址准备
 
 可在配置 site 内添加 `"address": { "origin": "https://example.org", "base": "/blog/" }`。origin 不带尾斜线，base 必须带首尾斜线；根站点使用 `/`。现有 check 会校验格式，内容包库会携带地址；不填时旧流程保持可用。最小网站库已消费地址；不会因此部署到该地址。详见 [ADR 0010](decisions/0010-site-address-and-theme-boundaries.md)和[任务拆解](site-implementation-plan.md)。

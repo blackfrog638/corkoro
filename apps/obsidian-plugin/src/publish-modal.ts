@@ -5,6 +5,7 @@ import {
   entrySchema,
   inspectSchema,
   planSchema,
+  siteComparisonSchema,
   slugSchema,
   type Envelope,
 } from "../../../packages/content-contract/src/index.js";
@@ -32,7 +33,13 @@ export class PublishModal extends Modal {
   private entries?: z.infer<typeof selection>["entries"];
   private entriesConfig?: string;
   private displayedConfig?: string;
+  private panelRevision = 0;
   private planData?: z.infer<typeof planSchema>;
+  private comparison?: {
+    repository: string;
+    outputDirectory: string;
+    report: z.infer<typeof siteComparisonSchema>;
+  };
   private pending?: { vaultPath: string; slug: string };
 
   constructor(private readonly plugin: CorkoroPlugin) {
@@ -55,6 +62,8 @@ export class PublishModal extends Modal {
 
   onClose() {
     this.visible = false;
+    this.panelRevision++;
+    this.comparison = undefined;
     this.contentEl.empty();
   }
 
@@ -191,6 +200,7 @@ export class PublishModal extends Modal {
             this.act(async () => {
               await this.plugin.assertEditorsSaved();
               const config = await this.plugin.configFile();
+              this.comparison = undefined;
               let result: Envelope;
               try {
                 result = await runCli(settings, "build", ["--config", config]);
@@ -232,6 +242,7 @@ export class PublishModal extends Modal {
           ),
       );
     this.renderPlan();
+    this.renderComparison();
 
     if (this.plugin.preview) {
       const link = root.createEl("a", {
@@ -258,6 +269,80 @@ export class PublishModal extends Modal {
             }
           }),
         );
+    }
+  }
+
+  private renderComparison() {
+    new Setting(this.contentEl)
+      .setName("发布差异")
+      .setDesc("将当前磁盘上的构建与博客仓库的本地分支比较。")
+      .addButton((button) =>
+        button
+          .setButtonText("查看发布差异")
+          .setDisabled(this.busy)
+          .onClick(() =>
+            this.act(async () => {
+              this.comparison = undefined;
+              const { blogRepository, publishBranch, ...location } =
+                this.plugin.settings;
+              if (!path.isAbsolute(blogRepository) || !publishBranch)
+                throw new Error(
+                  "请先在 Corkoro 设置中填写博客仓库绝对路径和发布分支。",
+                );
+              const panel = this.panelRevision;
+              const outputDirectory = await this.plugin.configuredOutput();
+              const result = await runCli(location, "compare-site", [
+                "--out-dir",
+                outputDirectory,
+                "--repo",
+                blogRepository,
+                "--branch",
+                publishBranch,
+              ]);
+              if (result.data === null)
+                throw new Error(describeDiagnostics(result));
+              const report = siteComparisonSchema.parse(result.data);
+              if (this.panelRevision === panel)
+                this.comparison = {
+                  repository: blogRepository,
+                  outputDirectory,
+                  report,
+                };
+              if (!result.ok)
+                throw new Error("发现发布路径冲突，请检查下方的「冲突」列表。");
+              return "已完成本地差异比较。";
+            }),
+          ),
+      );
+    if (!this.comparison) return;
+    const { repository, outputDirectory, report } = this.comparison;
+    const summary = this.contentEl.createEl("div");
+    summary.addClass("corkoro-comparison");
+    summary.createEl("p", { text: `${repository} · ${report.branch}` });
+    summary.createEl("p", {
+      text: `基准提交 ${report.commit} · 构建 ${report.buildId.slice(7, 19)}`,
+    });
+    const identities = summary.createEl("details");
+    identities.createEl("summary", { text: "构建和快照信息" });
+    identities.createEl("p", { text: outputDirectory });
+    identities.createEl("p", { text: `构建 ${report.buildId}` });
+    identities.createEl("p", { text: `快照 ${report.deploymentId}` });
+    if (report.preserve.length)
+      summary.createEl("p", {
+        text: "保留文件会继续存在于发布分支，可能包含已在本地停用的旧文章。",
+      });
+    for (const [title, files] of [
+      ["冲突", report.conflict],
+      ["新增", report.add],
+      ["更新", report.update],
+      ["保留", report.preserve],
+      ["未变化", report.unchanged],
+    ] as const) {
+      const group = summary.createEl("details");
+      group.createEl("summary", { text: `${title}（${files.length}）` });
+      group.open = title === "冲突" && files.length > 0;
+      const list = group.createEl("ul");
+      for (const file of files) list.createEl("li", { text: file });
     }
   }
 
@@ -453,14 +538,18 @@ export class PublishModal extends Modal {
 
   private async act(operation: () => Promise<string>) {
     if (this.busy) return;
+    const panel = this.panelRevision;
     this.failed = false;
     this.busy = true;
     this.render();
     try {
-      this.message = await operation();
+      const message = await operation();
+      if (panel === this.panelRevision) this.message = message;
     } catch (error) {
-      this.failed = true;
-      this.message = messageOf(error);
+      if (panel === this.panelRevision) {
+        this.failed = true;
+        this.message = messageOf(error);
+      }
     } finally {
       this.busy = false;
       this.render();

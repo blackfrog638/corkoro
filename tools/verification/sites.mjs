@@ -37,6 +37,92 @@ async function inventory(directory) {
   }
   return files.sort((a, b) => a[0].localeCompare(b[0]));
 }
+
+async function verifyComparison(output, snapshot) {
+  const run = promisify(execFile);
+  const repository = path.join(root, "博客 仓库");
+  await fs.mkdir(repository);
+  const git = async (...args) =>
+    (
+      await run("git", ["-C", repository, ...args], { windowsHide: true })
+    ).stdout.trim();
+  const commit = async () => {
+    await git("add", ".");
+    await git(
+      "-c",
+      "user.name=Corkoro Test",
+      "-c",
+      "user.email=test@example.invalid",
+      "-c",
+      "commit.gpgsign=false",
+      "commit",
+      "-qm",
+      "fixture",
+    );
+    return git("rev-parse", "HEAD");
+  };
+  await git("init", "-q", "-b", "publish");
+  await fs.writeFile(path.join(repository, "index.html"), "previous");
+  await fs.writeFile(path.join(repository, "old.html"), "retained");
+  const base = await commit();
+  await git("switch", "-qc", "conflicting");
+  await fs.unlink(path.join(repository, "index.html"));
+  await fs.mkdir(path.join(repository, "index.html"));
+  await fs.writeFile(
+    path.join(repository, "index.html", "child"),
+    "directory entry",
+  );
+  const conflictBase = await commit();
+  await fs.writeFile(path.join(repository, "untracked.txt"), "dirty checkout");
+  const before = await git("status", "--porcelain");
+  const pointer = await fs.readFile(path.join(output, "site.current.json"));
+
+  const compare = async (branch, expected, repo = repository) => {
+    const args = [
+      cli,
+      "compare-site",
+      "--out-dir",
+      output,
+      "--repo",
+      repo,
+      "--branch",
+      branch,
+      "--json",
+    ];
+    const result = await run(process.execPath, args, {
+      cwd: root,
+      windowsHide: true,
+    }).catch((error) => error);
+    assert.equal(result.code ?? 0, expected, result.stderr);
+    const envelope = envelopeSchema.parse(JSON.parse(result.stdout));
+    assert.equal(envelope.exitCode, expected);
+    assert.equal(envelope.effect, "none");
+    return envelope.data;
+  };
+  const report = await compare("publish", 0);
+  assert.equal(report.commit, base);
+  assert.equal(report.buildId, snapshot.buildId);
+  assert.equal(report.deploymentId, snapshot.deploymentId);
+  assert.deepEqual(report.update, ["index.html"]);
+  assert.ok(report.add.includes("pagefind/pagefind.js"));
+  assert.deepEqual(report.preserve, ["old.html"]);
+  const conflict = await compare("conflicting", 3);
+  assert.equal(conflict.commit, conflictBase);
+  assert.deepEqual(conflict.conflict, ["index.html"]);
+  await git("tag", "refs/heads/missing", base);
+  assert.equal(await compare("missing", 4), null);
+  assert.equal(
+    await compare("conflicting", 2, path.join(repository, "index.html")),
+    null,
+  );
+  assert.equal(await git("rev-parse", "publish"), base);
+  assert.equal(await git("rev-parse", "conflicting"), conflictBase);
+  assert.equal(await git("status", "--porcelain"), before);
+  assert.deepEqual(
+    await fs.readFile(path.join(output, "site.current.json")),
+    pointer,
+  );
+}
 for (const [name, expected] of [
   ["selected", 0],
   ["pages-only", 0],
@@ -73,6 +159,7 @@ for (const [name, expected] of [
     assert.ok(site.files.some((f) => f.path === "content.bundle.json"));
     assert.ok(site.files.some((f) => f.path === "pagefind/pagefind.js"));
     const snapshot = await captureDeployment(output);
+    if (name === "selected") await verifyComparison(output, snapshot);
     assert.equal(snapshot.buildId, site.buildId);
     const packaged = await promisify(execFile)(
       process.execPath,
