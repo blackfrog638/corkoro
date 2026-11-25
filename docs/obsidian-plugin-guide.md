@@ -1,8 +1,8 @@
 # Corkoro Obsidian 桌面插件使用手册
 
-适用于桌面插件 0.3.0。更新于 2026 年 11 月 23 日。
+适用于桌面插件 0.4.0。更新于 2026 年 11 月 25 日。
 
-Corkoro 可以在 Obsidian 中选择要公开的文章、检查引用、构建并预览静态博客。要发布到 GitHub Pages，由你准备博客仓库，在插件中核对差异并提交本地分支，随后用 CLI 推送。
+Corkoro 可以在 Obsidian 中选择要公开的文章、检查引用、构建并预览静态博客。要发布到 GitHub Pages，由你准备博客仓库，在插件中核对差异并提交本地分支，随后确认推送并查询 Pages 状态。
 
 ```mermaid
 flowchart LR
@@ -10,7 +10,7 @@ flowchart LR
     B --> C["检查发布计划"]
     C --> D["构建并在本地预览"]
     D --> E["查看分支差异并确认本地提交"]
-    E --> F["用 CLI 推送并查询 Pages 状态"]
+    E --> F["确认推送并查询 Pages 状态"]
 ```
 
 ## 1. 安装与连接 CLI
@@ -76,15 +76,21 @@ pnpm run build:obsidian
 
 ### 首次准备
 
-创建独立的博客产物仓库并克隆到本机，配置 Git 提交者和推送凭据。发布分支应在本地和远端都已有提交。使用分支发布时，可在该分支根目录预先放置空的 `.nojekyll`，让 Pages 直接提供静态产物。到 GitHub 仓库的 **Settings → Pages** 选择 **Deploy from a branch**、发布分支和 `/(root)`。[GitHub Pages 官方说明](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)
+准备独立的 GitHub 博客产物仓库，在本机配置 Git 提交者和 Git HTTPS 凭据。发布分支应在本地和远端都已有提交。使用分支发布时，可在该分支根目录预先放置空的 `.nojekyll`，让 Pages 直接提供静态产物。到 GitHub 仓库的 **Settings → Pages** 选择 **Deploy from a branch**、发布分支和 `/(root)`。[GitHub Pages 官方说明](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)
 
 对于 `https://OWNER.github.io/BLOG/` 形式的项目站，将网站配置中的 `site.address.origin` 设为 `https://OWNER.github.io`，将 `site.address.base` 设为 `/BLOG/`，然后重新构建。根路径站点用 `/`。
 
+### 在插件设置连接仓库
+
+- **已经克隆到本机**：填写「博客仓库本地目录」的绝对路径和「发布分支」，点「读取远端」，选择要推送的 GitHub HTTPS 地址。若已有仓库使用 SSH，可直接填同一仓库的 HTTPS 地址，并配置本机 HTTPS 凭据。
+- **只有 GitHub 链接**：粘贴仓库 HTTPS 地址并填写已有发布分支。在「博客仓库本地目录」填写 Vault 外一个尚不存在的目录，确保父目录已存在，然后点「克隆到本机」。插件为该分支建立专用裸仓库，文件不会出现在 Obsidian 笔记列表中。如果克隆失败留下目录，可检查错误后选择另一个新目录重试。
+- 点「测试 GitHub 连接」。看到远端提交号表示该分支可读。推送使用系统 Git 凭据管理器；插件设置只需填写仓库地址。私有仓库查询 Pages 状态还需要为启动 Obsidian 的环境配置具备 Deployments 读取权限的 `GH_TOKEN`。
+
 ### 每次发布
 
-在插件设置填写「博客仓库本地目录」和「发布分支」，构建后点「查看发布差异」。报告显示指定本地分支的基准提交，以及新增、更新、保留、未变化和冲突文件。已在本地停用但仍留在分支上的旧文章会出现在「保留」中。有新增或更新且没有冲突时，点「确认并提交到本地分支」。目标分支须未被任何工作区检出。若提示快照或分支变化，重新查看差异再确认。成功后记下**基准提交、本地提交和快照标识**。
+在插件设置填写「博客仓库本地目录」和「发布分支」，构建后点「查看发布差异」。报告显示指定本地分支的基准提交，以及新增、更新、保留、未变化和冲突文件。已在本地停用但仍留在分支上的旧文章会出现在「保留」中。有新增或更新且没有冲突时，点「确认并提交到本地分支」。目标分支须未被任何工作区检出。若提示快照或分支变化，重新查看差异再确认。如果提交前已配置 GitHub 地址，面板会保存本次提交信息。核对推送按钮上的仓库、分支和提交号，点击「确认推送」。等待远端确认后点「查询 Pages 状态」；显示「部署中」时可稍后再查。先推送这次提交，再准备下一次本地提交。若远端分支已变化，先核对分支历史，重新基于远端准备发布。
 
-若已在插件中提交，可用下方第一段命令设置变量并生成快照文件，执行到 `WriteAllText` 为止。然后将面板上的三个完整值按顺序填入以下命令。推送前请核对 `$remote`。
+若是在配置 GitHub 地址前完成了本地提交，可用下方第一段命令设置变量并生成快照文件，执行到 `WriteAllText` 为止。然后将面板上的三个完整值按顺序填入以下命令。推送前请核对 `$remote`。
 
 ```powershell
 pnpm --silent upload:site $snapshot $repo $branch $remote "基准提交" "本地提交" "快照标识"

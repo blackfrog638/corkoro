@@ -1,3 +1,7 @@
+import {
+  publicationReceipt,
+  githubUrl,
+} from "../../../packages/content-contract/src/github.js";
 import path from "node:path";
 import { Modal, Setting } from "obsidian";
 import {
@@ -10,7 +14,7 @@ import {
   type Envelope,
 } from "../../../packages/content-contract/src/index.js";
 import { z } from "zod";
-import { describeDiagnostics, runCli } from "./cli.js";
+import { describeDiagnostics, runCli, runGithub } from "./cli.js";
 import type CorkoroPlugin from "./main.js";
 
 const selection = z.object({ entries: z.array(entrySchema) });
@@ -243,6 +247,7 @@ export class PublishModal extends Modal {
       );
     this.renderPlan();
     this.renderComparison();
+    this.renderUpload();
 
     if (this.plugin.preview) {
       const link = root.createEl("a", {
@@ -368,6 +373,7 @@ export class PublishModal extends Modal {
                 )
                   throw new Error("发布目标已变化，请重新查看差异。");
                 this.comparison = undefined;
+                const remote = githubUrl.safeParse(settings.remote);
                 let result: Envelope;
                 try {
                   result = await runCli(settings, "deploy", [
@@ -390,6 +396,18 @@ export class PublishModal extends Modal {
                 const data = z
                   .object({ commit: z.string() })
                   .parse(requireSuccess(result));
+                if (remote.success) {
+                  settings.receipt = JSON.stringify({
+                    repository,
+                    branch: report.branch,
+                    remote: remote.data,
+                    output: outputDirectory,
+                    expected: report.commit,
+                    commit: data.commit,
+                    id: report.deploymentId,
+                  });
+                  await this.plugin.saveData(settings);
+                }
                 return [
                   `本地分支 ${report.branch} 已就绪，尚未推送。`,
                   `仓库 ${repository}`,
@@ -401,6 +419,105 @@ export class PublishModal extends Modal {
             ),
         );
     }
+  }
+
+  private renderUpload() {
+    const settings = this.plugin.settings;
+    let saved: unknown;
+    try {
+      saved = JSON.parse(settings.receipt);
+    } catch {
+      return;
+    }
+    const parsed = publicationReceipt.safeParse(saved);
+    if (!parsed.success) return;
+    const r = parsed.data;
+    if (
+      settings.remote !== r.remote ||
+      settings.blogRepository !== r.repository ||
+      settings.publishBranch !== r.branch
+    )
+      return;
+    const revision = this.panelRevision;
+    const repo = r.remote.slice("https://github.com/".length, -4);
+    const row = new Setting(this.contentEl)
+      .setName("GitHub 发布")
+      .setDesc(r.remote + " · " + r.branch + " · " + r.commit);
+    row.addButton((b) =>
+      b
+        .setButtonText(
+          "确认推送 " + r.commit.slice(0, 8) + " 到 " + repo + " / " + r.branch,
+        )
+        .setDisabled(this.busy)
+        .onClick(() =>
+          this.act(async () => {
+            if (
+              (await this.plugin.configuredOutput()) !== r.output ||
+              this.panelRevision !== revision ||
+              !this.visible ||
+              settings.remote !== r.remote ||
+              settings.blogRepository !== r.repository ||
+              settings.publishBranch !== r.branch
+            )
+              throw new Error("发布目标已变化，请重新核对。");
+            const data = await runGithub(settings, "push", [
+              r.repository,
+              r.remote,
+              r.branch,
+              r.output,
+              r.expected,
+              r.commit,
+              r.id,
+            ]);
+            return (
+              "远端分支已确认提交 " + data.commit + "。可查询 Pages 上线状态。"
+            );
+          }),
+        ),
+    );
+    row.addButton((b) =>
+      b
+        .setButtonText("查询 Pages 状态")
+        .setDisabled(this.busy)
+        .onClick(() =>
+          this.act(async () => {
+            const result = await runCli(settings, "status", [
+              "--repo",
+              repo,
+              "--branch",
+              r.branch,
+              "--expected",
+              r.commit,
+            ]);
+            const { state } = z
+              .object({
+                state: z.enum([
+                  "live",
+                  "pending",
+                  "failed",
+                  "superseded",
+                  "unknown",
+                ]),
+              })
+              .parse(requireSuccess(result));
+            return (
+              repo +
+              " / " +
+              r.branch +
+              " · " +
+              r.commit.slice(0, 8) +
+              " · " +
+              {
+                live: "已上线",
+                pending: "部署中",
+                failed: "部署失败",
+                superseded: "已被后续部署替代",
+                unknown: "暂无可确认的部署记录",
+              }[state]
+            );
+          }),
+        ),
+    );
   }
 
   private renderEntries() {

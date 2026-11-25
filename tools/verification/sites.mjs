@@ -1,3 +1,5 @@
+import { connectBranch } from "../../dist/tools/cli/src/github.js";
+import { uploadSite } from "../../dist/tools/cli/src/upload.js";
 import { captureDeployment } from "../../dist/apps/web/src/deployment.js";
 import { parseDeployment } from "../../dist/packages/content-contract/src/deployment.js";
 import assert from "node:assert/strict";
@@ -144,8 +146,48 @@ async function verifyComparison(output, snapshot) {
   await deploy(base, "sha256:" + "0".repeat(64), 3);
   await deploy(conflictBase, report.deploymentId, 4);
   assert.equal(await git("rev-parse", "publish"), base);
+  const remote = path.join(root, "博客远端.git");
+  const clone = path.join(root, "独立发布副本");
+  await connectBranch("clone", remote, repository, "publish");
+  assert.equal(
+    (await connectBranch("clone", clone, remote, "publish")).commit,
+    base,
+  );
+  assert.equal(
+    (await connectBranch("test", clone, remote, "publish")).commit,
+    base,
+  );
+  await git("remote", "add", "pages", "https://github.com/example/blog.git");
+  await git("remote", "add", "other", "https://github.com/example/other.git");
+  const discovered = await run(process.execPath, [
+    cli,
+    "github",
+    "remotes",
+    repository,
+    "--json",
+  ]);
+  assert.deepEqual(
+    JSON.parse(discovered.stdout).remotes.map((r) => r.name),
+    ["other", "pages"],
+  );
   const local = await deploy(base, report.deploymentId, 0);
   assert.equal(local.effect, "committed");
+  const push = () =>
+    uploadSite(
+      { output },
+      repository,
+      "publish",
+      remote,
+      base,
+      local.data.commit,
+      report.deploymentId,
+    );
+  assert.equal((await push()).changed, true);
+  assert.equal((await push()).changed, false);
+  assert.equal(
+    (await connectBranch("test", clone, remote, "publish")).commit,
+    local.data.commit,
+  );
   assert.equal(local.data.commit, await git("rev-parse", "publish"));
   assert.equal(await git("rev-parse", "publish^"), base);
   assert.equal(await git("show", "publish:old.html"), "retained");

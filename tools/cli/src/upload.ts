@@ -1,3 +1,4 @@
+import { captureDeployment } from "../../../apps/web/src/deployment.js";
 import path from "node:path";
 import { readFile } from "node:fs/promises";
 import { parseDeployment } from "../../../packages/content-contract/src/deployment.js";
@@ -5,7 +6,7 @@ import { compare, repositoryGit } from "./git-site.js";
 import { Failure } from "../../../packages/publisher/src/errors.js";
 
 export async function uploadSite(
-  snapshotFile: string,
+  snapshotFile: string | { output: string },
   repo: string,
   branch: string,
   remote: string,
@@ -29,12 +30,16 @@ export async function uploadSite(
     !/^https:\/\/github\.com\/[A-Za-z0-9-]+\/[A-Za-z0-9_.-]+\.git$/.test(remote)
   )
     throw new Failure("INVALID_REMOTE", 2);
-  const bytes = await readFile(snapshotFile);
   let snapshot;
-  try {
-    snapshot = parseDeployment(bytes);
-  } catch {
-    throw new Failure("INVALID_SNAPSHOT", 2);
+  if (typeof snapshotFile === "string") {
+    const bytes = await readFile(snapshotFile);
+    try {
+      snapshot = parseDeployment(bytes);
+    } catch {
+      throw new Failure("INVALID_SNAPSHOT", 2);
+    }
+  } else {
+    snapshot = await captureDeployment(snapshotFile.output);
   }
   if (snapshot.deploymentId !== id) throw new Failure("SNAPSHOT_CHANGED", 3);
   const plan = compare(snapshot, repo, branch);
@@ -69,28 +74,7 @@ export async function uploadSite(
   const ref = "refs/heads/" + branch;
   // Bind both operations to the same literal destination, including push URL rewrite checks.
   const target = local ? path.resolve(remote) : remote;
-  const opts = [
-    "-c",
-    "protocol.allow=never",
-    "-c",
-    local ? "protocol.file.allow=always" : "protocol.https.allow=always",
-    "-c",
-    "http.followRedirects=false",
-  ];
-  const alias = "corkoro-upload-" + crypto.randomUUID();
-  opts.push(
-    "-c",
-    "remote." + alias + ".url=" + target,
-    "-c",
-    "remote." + alias + ".pushurl=" + target,
-  );
-  // A configured pushurl bypasses pushInsteadOf. Reject fetch-side URL rewrites.
-  if (
-    git([...opts, "ls-remote", "--get-url", alias])
-      .toString()
-      .trimEnd() !== target
-  )
-    throw new Failure("REMOTE_REWRITTEN", 2);
+  const { opts, alias } = literalRemote(git, target, local);
   const tip = () =>
     git([...opts, "ls-remote", "--refs", alias, ref])
       .toString()
@@ -125,4 +109,34 @@ export async function uploadSite(
     if (observed !== commit) throw new Failure("UPLOAD_NOT_CONFIRMED", 4);
   }
   return { ...result, changed: true };
+}
+
+export function literalRemote(
+  git: ReturnType<typeof repositoryGit>,
+  target: string,
+  local = false,
+) {
+  const opts = [
+    "-c",
+    "protocol.allow=never",
+    "-c",
+    local ? "protocol.file.allow=always" : "protocol.https.allow=always",
+    "-c",
+    "http.followRedirects=false",
+  ];
+  const alias = "corkoro-upload-" + crypto.randomUUID();
+  opts.push(
+    "-c",
+    "remote." + alias + ".url=" + target,
+    "-c",
+    "remote." + alias + ".pushurl=" + target,
+  );
+  // A configured pushurl bypasses pushInsteadOf. Reject fetch-side URL rewrites.
+  if (
+    git([...opts, "ls-remote", "--get-url", alias])
+      .toString()
+      .trimEnd() !== target
+  )
+    throw new Failure("REMOTE_REWRITTEN", 2);
+  return { opts, alias };
 }

@@ -1,3 +1,4 @@
+import { githubUrl } from "../../../packages/content-contract/src/github.js";
 import { lstat, readFile, realpath } from "node:fs/promises";
 import path from "node:path";
 import {
@@ -13,6 +14,7 @@ import {
 } from "../../../packages/content-contract/src/index.js";
 import { canonical, forbidden } from "../../../packages/publisher/src/files.js";
 import {
+  runGithub,
   describeDiagnostics,
   launchPreview,
   runCli,
@@ -26,6 +28,8 @@ interface CorkoroSettings extends CliLocation {
   outputDirectory: string;
   blogRepository: string;
   publishBranch: string;
+  remote: string;
+  receipt: string;
 }
 
 const defaults: CorkoroSettings = {
@@ -35,6 +39,8 @@ const defaults: CorkoroSettings = {
   outputDirectory: "",
   blogRepository: "",
   publishBranch: "",
+  remote: "",
+  receipt: "",
 };
 
 function relativeInside(directory: string, file: string) {
@@ -231,6 +237,7 @@ class CorkoroSettingsTab extends PluginSettingTab {
       "发布分支",
       "填写要比较的现有本地分支，例如 gh-pages。",
     );
+    this.githubSettings();
     const connection = new Setting(this.containerEl).setName("CLI 连接");
     connection.addButton((button) =>
       button.setButtonText("测试连接").onClick(async () => {
@@ -251,6 +258,100 @@ class CorkoroSettingsTab extends PluginSettingTab {
           button.setDisabled(false);
         }
       }),
+    );
+  }
+
+  private githubSettings() {
+    const settings = this.plugin.settings;
+    const target = new Setting(this.containerEl).setName(
+      "GitHub 仓库 HTTPS 地址",
+    );
+    target
+      .setDesc("粘贴仓库地址或从本地仓库读取，仅保存有效的 GitHub 地址。")
+      .addText((input) =>
+        input.setValue(settings.remote).onChange(async (raw) => {
+          const cleaned = raw.trim().replace(/\/$/, "");
+          const parsed = githubUrl.safeParse(
+            cleaned.endsWith(".git") ? cleaned : cleaned + ".git",
+          );
+          settings.remote = parsed.success ? parsed.data : "";
+          await this.plugin.saveData(settings);
+        }),
+      );
+    const actions = new Setting(this.containerEl).setName("连接 GitHub 仓库");
+    let busy = false;
+    const act = async (fn: () => Promise<string>) => {
+      if (busy) return;
+      busy = true;
+      actions.setDesc("正在运行 Git…");
+      try {
+        actions.setDesc(await fn());
+      } catch (err) {
+        actions.setDesc(err instanceof Error ? err.message : String(err));
+      } finally {
+        busy = false;
+      }
+    };
+    actions.addButton((b) =>
+      b.setButtonText("读取远端").onClick(() =>
+        act(async () => {
+          const repo = settings.blogRepository;
+          const { remotes } = await runGithub(settings, "remotes", [repo]);
+          if (!remotes.length) return "未找到 GitHub HTTPS 远端，请填写地址。";
+          const choice = new Setting(this.containerEl).setName("选择推送地址");
+          for (const { name, url } of remotes)
+            choice.addButton((b) =>
+              b.setButtonText(name + " · " + url).onClick(async () => {
+                if (settings.blogRepository !== repo) {
+                  this.display();
+                  return;
+                }
+                settings.remote = url;
+                await this.plugin.saveData(settings);
+                this.display();
+              }),
+            );
+          return "请选择要使用的远端。";
+        }),
+      ),
+    );
+    actions.addButton((b) =>
+      b.setButtonText("克隆到本机").onClick(() =>
+        act(async () => {
+          const repo = settings.blogRepository;
+          const { remote, publishBranch } = settings;
+          if (!path.isAbsolute(repo))
+            throw new Error("请填写博客仓库本地目录的绝对路径。");
+          const destination = await canonical(repo);
+          const vault = await realpath(this.plugin.vaultDirectory);
+          const relative = path.relative(vault, destination);
+          if (
+            !relative ||
+            (!relative.startsWith(".." + path.sep) &&
+              relative !== ".." &&
+              !path.isAbsolute(relative))
+          )
+            throw new Error("请选择 Vault 外的新目录。");
+          const { commit } = await runGithub(settings, "clone", [
+            repo,
+            remote,
+            publishBranch,
+          ]);
+          return "已克隆发布分支到 " + repo + "，提交 " + commit;
+        }),
+      ),
+    );
+    actions.addButton((b) =>
+      b.setButtonText("测试 GitHub 连接").onClick(() =>
+        act(async () => {
+          const { commit } = await runGithub(settings, "test", [
+            settings.blogRepository,
+            settings.remote,
+            settings.publishBranch,
+          ]);
+          return "远端分支可读取，当前提交 " + commit;
+        }),
+      ),
     );
   }
 

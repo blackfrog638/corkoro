@@ -1,3 +1,5 @@
+import { githubResults } from "../../../packages/content-contract/src/github.js";
+import { promisify } from "node:util";
 import { execFile, spawn } from "node:child_process";
 import { createInterface } from "node:readline";
 import { isAbsolute } from "node:path";
@@ -166,4 +168,36 @@ export function describeDiagnostics(result: Envelope): string {
       })
       .join("\n") || `CLI 退出码 ${result.exitCode}`
   );
+}
+
+export async function runGithub<K extends keyof typeof githubResults>(
+  location: CliLocation,
+  action: K,
+  args: string[],
+) {
+  validateLocation(location);
+  let stdout: string;
+  try {
+    ({ stdout } = await promisify(execFile)(
+      location.nodePath,
+      [location.cliPath, "github", action, ...args, "--json"],
+      { ...cliOptions, encoding: "utf8", maxBuffer: 1024 * 1024 },
+    ));
+  } catch (error) {
+    const reply = (error as { stdout?: string }).stdout;
+    let detail = "CLI 未返回可识别的结果";
+    if (reply) {
+      try {
+        detail = describeDiagnostics(envelopeSchema.parse(JSON.parse(reply)));
+      } catch {
+        /* Incomplete CLI response. */
+      }
+    }
+    throw new Error(
+      detail + (action === "push" ? "。请先测试连接并核对远端提交号。" : ""),
+    );
+  }
+  return githubResults[action].parse(JSON.parse(stdout)) as ReturnType<
+    (typeof githubResults)[K]["parse"]
+  >;
 }
