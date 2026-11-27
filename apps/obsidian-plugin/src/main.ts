@@ -253,7 +253,7 @@ class CorkoroSettingsTab extends PluginSettingTab {
           const result = await this.plugin.checkConnection();
           connection.setDesc(
             result.ok
-              ? "CLI 桌面协议 1 兼容，已扫描当前 Vault。"
+              ? "CLI 桌面协议 2 兼容，已扫描当前 Vault。"
               : describeDiagnostics(result),
           );
         } catch (error) {

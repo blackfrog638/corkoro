@@ -334,24 +334,26 @@ export class PublishModal extends Modal {
     identities.createEl("p", { text: `快照 ${report.deploymentId}` });
     if (report.preserve.length)
       summary.createEl("p", {
-        text: "保留文件会继续存在于发布分支，可能包含已在本地停用的旧文章。",
+        text: "「保留」中的文件未能确认归属，发布后仍可访问。",
       });
     for (const [title, files] of [
       ["冲突", report.conflict],
       ["新增", report.add],
       ["更新", report.update],
+      ["本次移除", report.remove],
       ["保留", report.preserve],
       ["未变化", report.unchanged],
     ] as const) {
       const group = summary.createEl("details");
       group.createEl("summary", { text: `${title}（${files.length}）` });
-      group.open = title === "冲突" && files.length > 0;
+      group.open =
+        (title === "冲突" || title === "本次移除") && files.length > 0;
       const list = group.createEl("ul");
       for (const file of files) list.createEl("li", { text: file });
     }
     if (
       !report.conflict.length &&
-      (report.add.length || report.update.length)
+      (report.add.length || report.update.length || report.remove.length)
     ) {
       const reviewed = this.comparison;
       new Setting(summary)

@@ -181,6 +181,50 @@ test("compare static files to a pinned local branch without touching the checkou
         deploy("publish", "a".repeat(40)).diagnostics[0].code,
         "BRANCH_CHANGED",
       );
+      // Exercise a removal-only release. The destination keeps its own files
+      // and the incoming site still references the unchanged shared asset.
+      const beforeWithdrawal = JSON.parse(await fs.readFile(input, "utf8"));
+      const { deploymentId: priorId, ...previousSnapshot } = beforeWithdrawal;
+      const reduced = sealDeployment({
+        ...previousSnapshot,
+        files: files.filter((f) => f.path !== "文章.html"),
+      });
+      await fs.writeFile(input, JSON.stringify(reduced));
+      const withdrawal = JSON.parse(run(input, repo, "publish").stdout);
+      assert.deepEqual(withdrawal.remove, ["文章.html"]);
+      assert.deepEqual(withdrawal.update, []);
+      assert.ok(withdrawal.preserve.includes("old.html"));
+      const removed = deploy(
+        "publish",
+        published.data.commit,
+        reduced.deploymentId,
+      );
+      assert.equal(removed.effect, "committed", JSON.stringify(removed));
+      const { uploadSite } = await import("../../dist/tools/cli/src/upload.js");
+      const target = path.join(root, "withdrawal.git");
+      git("init", "--bare", "-q", target);
+      git("push", target, published.data.commit + ":refs/heads/publish");
+      await uploadSite(
+        input,
+        repo,
+        "publish",
+        target,
+        published.data.commit,
+        removed.data.commit,
+        reduced.deploymentId,
+      );
+      assert.equal(
+        git("--git-dir=" + target, "ls-tree", "publish", "文章.html"),
+        "",
+      );
+      assert.equal(
+        git("--git-dir=" + target, "show", "publish:same.txt"),
+        "same",
+      );
+      assert.equal(
+        git("--git-dir=" + target, "show", "publish:old.html"),
+        "history",
+      );
     } else {
       assert.equal(deploy("publish").diagnostics[0].code, "DEPLOY_CONFLICT");
     }

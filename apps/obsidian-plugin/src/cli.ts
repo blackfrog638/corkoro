@@ -35,12 +35,12 @@ export async function checkDesktopProtocol(location: CliLocation) {
       { ...cliOptions, encoding: "utf8", timeout: 10000, maxBuffer: 16384 },
     );
     const data = JSON.parse(stdout);
-    if (data?.application === "corkoro" && data.desktopProtocol === 1) return;
+    if (data?.application === "corkoro" && data.desktopProtocol === 2) return;
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT")
       throw new Error("找不到 Node，请检查可执行文件路径。");
   }
-  throw new Error("CLI 未提供兼容的桌面协议 1。" + upgrade);
+  throw new Error("CLI 未提供兼容的桌面协议 2。" + upgrade);
 }
 
 function readResult(

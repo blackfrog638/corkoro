@@ -2,7 +2,7 @@ import { captureDeployment } from "../../../apps/web/src/deployment.js";
 import path from "node:path";
 import { readFile } from "node:fs/promises";
 import { parseDeployment } from "../../../packages/content-contract/src/deployment.js";
-import { compare, repositoryGit } from "./git-site.js";
+import { compareCommit, compare, repositoryGit } from "./git-site.js";
 import { Failure } from "../../../packages/publisher/src/errors.js";
 
 export async function uploadSite(
@@ -45,6 +45,7 @@ export async function uploadSite(
   const plan = compare(snapshot, repo, branch);
   if (
     plan.commit !== commit ||
+    plan.remove.length ||
     plan.add.length ||
     plan.update.length ||
     plan.conflict.length
@@ -57,6 +58,31 @@ export async function uploadSite(
   )
     throw new Failure("BASE_MISMATCH", 4);
   const authorized = new Set(snapshot.files.map((f) => f.path));
+  if (expected !== commit) {
+    const baseline = compareCommit(snapshot, git, branch, expected);
+    const deleted = new Set(
+      git([
+        "diff-tree",
+        "--no-renames",
+        "--diff-filter=D",
+        "-r",
+        "--name-only",
+        "-z",
+        expected,
+        commit,
+      ])
+        .toString()
+        .split("\0")
+        .filter(Boolean),
+    );
+    if (
+      baseline.conflict.length ||
+      deleted.size !== baseline.remove.length ||
+      baseline.remove.some((name) => !deleted.has(name))
+    )
+      throw new Failure("UNEXPECTED_COMMIT_FILES", 3);
+    for (const name of deleted) authorized.add(name);
+  }
   const changed = git([
     "diff-tree",
     "-r",

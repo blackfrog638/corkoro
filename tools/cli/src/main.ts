@@ -157,7 +157,7 @@ function parse(): Request | "help" | "version" {
 try {
   if (args.length === 2 && args[0] === "capabilities" && args[1] === "--json") {
     process.stdout.write(
-      JSON.stringify({ application: "corkoro", desktopProtocol: 1 }) + "\n",
+      JSON.stringify({ application: "corkoro", desktopProtocol: 2 }) + "\n",
     );
   } else if (args[0] === "github" && args.at(-1) === "--json") {
     const data = await (await import("./github.js")).github(args.slice(1, -1));

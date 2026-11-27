@@ -96,7 +96,7 @@ test("connection check rejects legacy CLIs before inspecting the Vault", async (
   plugin.inspectVault = () => ++scans;
   for (const response of [
     "0.0.0",
-    '{"application":"corkoro","desktopProtocol":2}',
+    '{"application":"corkoro","desktopProtocol":3}',
   ]) {
     await writeFile(
       plugin.settings.cliPath,
@@ -107,7 +107,7 @@ test("connection check rejects legacy CLIs before inspecting the Vault", async (
   assert.equal(scans, 0);
   await writeFile(
     plugin.settings.cliPath,
-    'console.log(JSON.stringify({application:"corkoro",desktopProtocol:1}))',
+    'console.log(JSON.stringify({application:"corkoro",desktopProtocol:2}))',
   );
   assert.equal(await plugin.checkConnection(), 1);
 });

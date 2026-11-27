@@ -36,7 +36,7 @@ build 编译 TypeScript 并复制 Windows 和 POSIX 事务辅助脚本到 dist�
 
 插件使用配套 CLI 和用户指定的本地 Node。用户显式启动的预览服务会在插件停止预览、卸载或父进程退出时关闭。远端部署继续使用下文的 CLI 流程。
 
-查看发布差异时，在插件设置填写博客仓库本地目录和已有发布分支。先构建，然后在博客面板点「查看发布差异」。它调用 `pnpm corkoro compare-site --out-dir <目录> --repo <本地仓库根目录> --branch <分支> --json`，读取当前构建和该本地分支。结果展示新增、更新、未变化、保留及冲突文件。核对差异后点击「确认并提交到本地分支」。目标分支须未被任何工作区检出。面板显示基准提交、新提交和快照标识，设置 GitHub 地址后可直接在面板确认推送、查询 Pages 状态。设置页的「测试连接」先检查桌面协议 1，再扫描 Vault。推送结果未知时在博客面板点「核对推送状态」。首次连接和重试步骤见[插件使用指南](obsidian-plugin-guide.md)。
+查看发布差异时，在插件设置填写博客仓库本地目录和已有发布分支。先构建，然后在博客面板点「查看发布差异」。它调用 `pnpm corkoro compare-site --out-dir <目录> --repo <本地仓库根目录> --branch <分支> --json`，读取当前构建和该本地分支。结果展示新增、更新、未变化、保留及冲突文件。核对差异后点击「确认并提交到本地分支」。目标分支须未被任何工作区检出。面板显示基准提交、新提交和快照标识，设置 GitHub 地址后可直接在面板确认推送、查询 Pages 状态。设置页的「测试连接」先检查桌面协议 2，再扫描 Vault。推送结果未知时在博客面板点「核对推送状态」。首次连接和重试步骤见[插件使用指南](obsidian-plugin-guide.md)。
 
 ## 站点地址准备
 
@@ -204,7 +204,7 @@ $snapshotFile = Join-Path ([IO.Path]::GetTempPath()) ("corkoro-" + [guid]::NewGu
 pnpm --silent compare:site "$snapshotFile" "E:/sites/my-blog" main
 ```
 
-compare:site 校验快照后读取指定本地分支的 Git 树。JSON 报告给出 commit、deploymentId，以及 add、update、unchanged、preserve、conflict 路径列表。preserve 表示目标已有而快照未提供的文件，包括已撤回但仍在仓库中的旧文章，实际撤回需要另行处理。比较以仓库根为发布目录，使用 Git 路径大小写和提交中的原始字节。工作区改动、未跟踪文件和远端分支更新不参与比较。目标分支需已有提交。成功退出 0，参数错误 2，有冲突 3，快照或 Git 读取失败 1。操作不写仓库、不推送，也不表示 Pages 已上线。
+compare:site 校验快照后读取指定本地分支的 Git 树。JSON 报告给出 commit、deploymentId，以及 add、update、unchanged、preserve、conflict 路径列表。remove 列出上一发布快照中已弃用且 Git 字节仍匹配的文件。提交会移除这些路径。preserve 列出来源无法验证的已有文件。比较以仓库根为发布目录，使用 Git 路径大小写和提交中的原始字节。工作区改动、未跟踪文件和远端分支更新不参与比较。目标分支需已有提交。成功退出 0，参数错误 2，有冲突 3，快照或 Git 读取失败 1。操作不写仓库、不推送，也不表示 Pages 已上线。
 
 ## 将核对后的快照提交到本地博客分支
 
@@ -231,7 +231,7 @@ pnpm --silent corkoro deploy --snapshot "$snapshotFile" --repo "$blogRepo" --bra
 pnpm --silent upload:site "$snapshotFile" "$blogRepo" "$branch" "https://github.com/OWNER/BLOG.git" $review.commit $local.data.commit $review.deploymentId
 ```
 
-支持显式 GitHub HTTPS 仓库 URL，测试可使用本机裸仓库绝对路径。要求本地提交以核对过的远端提交为唯一父提交，检查快照中所有文件以及该提交的全部改动路径。推送只更新指定分支，旧提交号在 Git 服务端再次校验。成功 JSON 的 stage 为 remote_commit。重复请求发现完全相同的远端提交时返回 changed=false；远端分支已经前进时停止，重新比较后再操作。初次接入先基于目标已有分支做本地部署；不创建远端、不发送标签、不删除旧文件。失败时 stderr 输出诊断；退出 5 表示推送响应丢失且无法查明远端状态，恢复连接后先核对远端提交。Pages 是否已上线仍需独立确认。
+支持显式 GitHub HTTPS 仓库 URL，测试可使用本机裸仓库绝对路径。要求本地提交以核对过的远端提交为唯一父提交，检查快照中所有文件以及该提交的全部改动路径。推送只更新指定分支，旧提交号在 Git 服务端再次校验。成功 JSON 的 stage 为 remote_commit。重复请求发现完全相同的远端提交时返回 changed=false；远端分支已经前进时停止，重新比较后再操作。初次接入先基于目标已有分支做本地部署；不创建远端、不发送标签，删除路径由基准快照和本次差异复核。失败时 stderr 输出诊断；退出 5 表示推送响应丢失且无法查明远端状态，恢复连接后先核对远端提交。Pages 是否已上线仍需独立确认。
 
 ## 查询 GitHub Pages 发布状态
 

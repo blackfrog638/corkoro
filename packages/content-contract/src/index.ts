@@ -307,6 +307,7 @@ export const siteComparisonSchema = z.strictObject({
   add: z.array(z.string()),
   update: z.array(z.string()),
   unchanged: z.array(z.string()),
+  remove: z.array(z.string()),
   preserve: z.array(z.string()),
   conflict: z.array(z.string()),
 });
