@@ -441,6 +441,7 @@ export class PublishModal extends Modal {
     const revision = this.panelRevision;
     const repo = r.remote.slice("https://github.com/".length, -4);
     const row = new Setting(this.contentEl)
+      .setClass("corkoro-github-release")
       .setName("GitHub 发布")
       .setDesc(r.remote + " · " + r.branch + " · " + r.commit);
     row.addButton((b) =>
@@ -472,6 +473,29 @@ export class PublishModal extends Modal {
             return (
               "远端分支已确认提交 " + data.commit + "。可查询 Pages 上线状态。"
             );
+          }),
+        ),
+    );
+    row.addButton((b) =>
+      b
+        .setButtonText("核对推送状态")
+        .setDisabled(this.busy)
+        .onClick(() =>
+          this.act(async () => {
+            const { commit, localCommit } = await runGithub(settings, "test", [
+              r.repository,
+              r.remote,
+              r.branch,
+            ]);
+            if (commit === r.commit)
+              return (
+                "已推送，远端已包含目标提交 " + commit + "。可查询 Pages 状态。"
+              );
+            if (commit !== r.expected)
+              return "远端已有其他提交 " + commit + "，请核对分支历史。";
+            if (localCommit !== r.commit)
+              return "本地分支已变化，请重新核对差异。";
+            return "远端仍在基准提交，可用「确认推送」重试。推送时会重新校验构建快照。";
           }),
         ),
     );

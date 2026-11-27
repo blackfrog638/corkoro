@@ -14,6 +14,7 @@ import {
 } from "../../../packages/content-contract/src/index.js";
 import { canonical, forbidden } from "../../../packages/publisher/src/files.js";
 import {
+  checkDesktopProtocol,
   runGithub,
   describeDiagnostics,
   launchPreview,
@@ -141,6 +142,11 @@ export default class CorkoroPlugin extends Plugin {
     }
   }
 
+  async checkConnection() {
+    await checkDesktopProtocol(this.settings);
+    return this.inspectVault();
+  }
+
   inspectVault() {
     return runCli(this.settings, "inspect", [
       "--source",
@@ -242,12 +248,12 @@ class CorkoroSettingsTab extends PluginSettingTab {
     connection.addButton((button) =>
       button.setButtonText("测试连接").onClick(async () => {
         button.setDisabled(true);
-        connection.setDesc("正在扫描当前 Vault…");
+        connection.setDesc("正在检查 CLI 兼容性…");
         try {
-          const result = await this.plugin.inspectVault();
+          const result = await this.plugin.checkConnection();
           connection.setDesc(
             result.ok
-              ? "连接正常，CLI 已扫描当前 Vault。"
+              ? "CLI 桌面协议 1 兼容，已扫描当前 Vault。"
               : describeDiagnostics(result),
           );
         } catch (error) {

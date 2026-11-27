@@ -76,6 +76,7 @@ export async function connectBranch(
 ) {
   const git = repositoryGit(repo);
   const ref = "refs/heads/" + branch;
+  let localCommit: string | undefined;
   if (action === "clone") {
     const parent = repositoryGit(path.dirname(repo));
     parent(["check-ref-format", "--branch", branch]);
@@ -84,7 +85,9 @@ export async function connectBranch(
   } else {
     if (git(["rev-parse", "--show-prefix"]).toString().trim())
       throw new Failure("INVALID_DEPLOY_TARGET", 2);
-    git(["show-ref", "--verify", "--hash", "--", ref]);
+    localCommit = git(["show-ref", "--verify", "--hash", "--", ref])
+      .toString()
+      .trim();
   }
   git(["check-ref-format", ref]);
   const { opts, alias } = literalRemote(git, remote, path.isAbsolute(remote));
@@ -106,5 +109,5 @@ export async function connectBranch(
     .split("\t");
   if (tip[1] !== ref || !gitCommit.safeParse(tip[0]).success)
     throw new Failure("REMOTE_BRANCH_MISSING", 4);
-  return { commit: tip[0] };
+  return { commit: tip[0], localCommit };
 }

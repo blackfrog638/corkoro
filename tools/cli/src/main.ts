@@ -155,7 +155,11 @@ function parse(): Request | "help" | "version" {
   };
 }
 try {
-  if (args[0] === "github" && args.at(-1) === "--json") {
+  if (args.length === 2 && args[0] === "capabilities" && args[1] === "--json") {
+    process.stdout.write(
+      JSON.stringify({ application: "corkoro", desktopProtocol: 1 }) + "\n",
+    );
+  } else if (args[0] === "github" && args.at(-1) === "--json") {
     const data = await (await import("./github.js")).github(args.slice(1, -1));
     process.stdout.write(JSON.stringify(data) + "\n");
   } else if (
@@ -176,7 +180,7 @@ try {
     const request = parse();
     if (request === "help")
       process.stdout.write(
-        "Corkoro local CLI\ngithub remotes|clone|test|push <arguments> --json (see docs/cli.md)\ninspect --source <dir> --format <format> [--json]\ninit --source <dir> --config <file> --out-dir <dir> --format <format> [--json]\ncontent list --config <file> [--json]\ncontent add <source.md> --slug <slug> [--id <id>] --config <file> [--json]\ncontent remove <id> --config <file> [--json]\ncheck --config <file> [--json]\nplan --config <file> [--json]\nbuild --config <file> [--json]\npreview --out-dir <dir> [--port <port>] [--json]\ncompare-site --out-dir <dir> --repo <local-repo> --branch <branch> [--json]\ndeploy (--snapshot <file> | --out-dir <dir>) --repo <local-repo> --branch <branch> --expected <commit> --deployment-id <id> [--json]\nstatus --repo <owner/name> --branch <branch> --expected <commit> [--json]\ncomments export|restore --db <local-sqlite> --file <backup.json> [--json]\ncomments list --origin <url> [--after <id>] [--json]\ncomments approve|reject <id> --origin <url> [--json]\n",
+        "Corkoro local CLI\ncapabilities --json\ngithub remotes|clone|test|push <arguments> --json (see docs/cli.md)\ninspect --source <dir> --format <format> [--json]\ninit --source <dir> --config <file> --out-dir <dir> --format <format> [--json]\ncontent list --config <file> [--json]\ncontent add <source.md> --slug <slug> [--id <id>] --config <file> [--json]\ncontent remove <id> --config <file> [--json]\ncheck --config <file> [--json]\nplan --config <file> [--json]\nbuild --config <file> [--json]\npreview --out-dir <dir> [--port <port>] [--json]\ncompare-site --out-dir <dir> --repo <local-repo> --branch <branch> [--json]\ndeploy (--snapshot <file> | --out-dir <dir>) --repo <local-repo> --branch <branch> --expected <commit> --deployment-id <id> [--json]\nstatus --repo <owner/name> --branch <branch> --expected <commit> [--json]\ncomments export|restore --db <local-sqlite> --file <backup.json> [--json]\ncomments list --origin <url> [--after <id>] [--json]\ncomments approve|reject <id> --origin <url> [--json]\n",
       );
     else if (request === "version") process.stdout.write("0.0.0\n");
     else if (request.command === "preview") {

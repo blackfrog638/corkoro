@@ -24,6 +24,25 @@ function validateLocation({ nodePath, cliPath }: CliLocation) {
   }
 }
 
+export async function checkDesktopProtocol(location: CliLocation) {
+  validateLocation(location);
+  const upgrade =
+    "请更新配套 Corkoro 工具仓库，运行 pnpm run build，再检查 CLI 入口路径。";
+  try {
+    const { stdout } = await promisify(execFile)(
+      location.nodePath,
+      [location.cliPath, "capabilities", "--json"],
+      { ...cliOptions, encoding: "utf8", timeout: 10000, maxBuffer: 16384 },
+    );
+    const data = JSON.parse(stdout);
+    if (data?.application === "corkoro" && data.desktopProtocol === 1) return;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT")
+      throw new Error("找不到 Node，请检查可执行文件路径。");
+  }
+  throw new Error("CLI 未提供兼容的桌面协议 1。" + upgrade);
+}
+
 function readResult(
   output: string,
   command: Command,

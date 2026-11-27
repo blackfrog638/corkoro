@@ -84,3 +84,30 @@ test("configuration aliases keep article selection inside the canonical Vault", 
   plugin.settings.configPath = "外部入口/未创建/配置.json";
   await assert.rejects(plugin.configFile(), /指定目录内/);
 });
+
+test("connection check rejects legacy CLIs before inspecting the Vault", async (t) => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "corkoro-probe-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const { Plugin } = await loadBundle();
+  const plugin = new Plugin();
+  plugin.settings.nodePath = process.execPath;
+  plugin.settings.cliPath = path.join(root, "stub.cjs");
+  let scans = 0;
+  plugin.inspectVault = () => ++scans;
+  for (const response of [
+    "0.0.0",
+    '{"application":"corkoro","desktopProtocol":2}',
+  ]) {
+    await writeFile(
+      plugin.settings.cliPath,
+      "console.log(" + JSON.stringify(response) + ")",
+    );
+    await assert.rejects(plugin.checkConnection(), /pnpm run build/);
+  }
+  assert.equal(scans, 0);
+  await writeFile(
+    plugin.settings.cliPath,
+    'console.log(JSON.stringify({application:"corkoro",desktopProtocol:1}))',
+  );
+  assert.equal(await plugin.checkConnection(), 1);
+});

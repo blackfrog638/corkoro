@@ -20,7 +20,7 @@ export const githubResults = {
     remotes: z.array(z.object({ name: z.string(), url: githubUrl })),
   }),
   clone: z.object({ commit: gitCommit }),
-  test: z.object({ commit: gitCommit }),
+  test: z.object({ commit: gitCommit, localCommit: gitCommit }),
   push: z.object({
     stage: z.literal("remote_commit"),
     commit: gitCommit,
