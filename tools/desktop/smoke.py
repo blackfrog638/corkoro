@@ -1,0 +1,54 @@
+"""Exercise the distribution outside the checkout using only the installed paths."""
+import json
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+from urllib.request import urlopen
+from zipfile import ZipFile
+
+with tempfile.TemporaryDirectory(prefix="corkoro-desktop-") as temp:
+    work = Path(temp).resolve()
+    kit, vault, output = work / "desktop kit", work / "新库", work / "output"
+    with ZipFile(sys.argv[1]) as archive:
+        archive.extractall(kit)
+    (vault / ".obsidian").mkdir(parents=True)
+    subprocess.run([shutil.which("pnpm"), "install", "--prod", "--frozen-lockfile"],
+                   cwd=kit, check=True)
+    install = ["node", str(kit / "install.mjs"), str(vault)]
+    subprocess.run(install, cwd=work, check=True)
+    settings_file = vault / ".obsidian/plugins/corkoro/data.json"
+    settings = json.loads(settings_file.read_text("utf-8"))
+    cli = [settings["nodePath"], settings["cliPath"]]
+    assert Path(cli[1]).is_relative_to(kit)
+    assert subprocess.run(install, cwd=work).returncode != 0
+    assert json.loads(settings_file.read_text("utf-8")) == settings
+
+    def run(*args):
+        result = subprocess.run([*cli, *map(str, args), "--json"], cwd=work,
+                                capture_output=True, encoding="utf-8", timeout=180)
+        assert result.returncode == 0, result.stdout + result.stderr
+        return json.loads(result.stdout)["data"]
+
+    config = vault / "site/config.json"
+    config.parent.mkdir()
+    (vault / "文章.md").write_text("# Desktop acceptance\n\nPackage smoke test.", encoding="utf-8")
+    (vault / "私人.md").write_text("# Private", encoding="utf-8")
+    run("inspect", "--source", vault, "--format", "obsidian-markdown")
+    run("init", "--source", vault, "--format", "obsidian-markdown", "--out-dir", output, "--config", config)
+    run("content", "add", "文章.md", "--slug", "desktop-test", "--config", config)
+    run("build", "--config", config)
+    preview = subprocess.Popen([*cli, "preview", "--out-dir", str(output), "--port", "0", "--json"],
+                               cwd=work, stdout=subprocess.PIPE, encoding="utf-8")
+    try:
+        url = json.loads(preview.stdout.readline())["data"]["url"]
+        with urlopen(url + "desktop-test/", timeout=10) as page:
+            assert b"Package smoke test" in page.read()
+        with urlopen(url, timeout=10) as page:
+            assert "私人".encode() not in page.read()
+    finally:
+        preview.terminate()
+        preview.wait(timeout=10)
+        preview.stdout.close()
+    print("Verified source-free installation, selection, build and HTTP preview.")

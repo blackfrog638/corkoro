@@ -13,6 +13,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "typecheck:obsidian": "tsc -p apps/obsidian-plugin/tsconfig.json",
     "build:obsidian": "pnpm run typecheck:obsidian && node apps/obsidian-plugin/build.mjs",
+    "package:desktop": "pnpm run build && pnpm run build:obsidian && python tools/desktop/package.py",
     "verify:obsidian": "pnpm run build:obsidian && node --test apps/obsidian-plugin/test/bundle.test.mjs",
     "test": "pnpm run build && node --test tests/runtime/*.test.mjs",
     "corkoro": "node dist/tools/cli/src/main.js",

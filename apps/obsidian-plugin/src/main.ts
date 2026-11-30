@@ -221,7 +221,7 @@ class CorkoroSettingsTab extends PluginSettingTab {
     this.addText(
       "cliPath",
       "Corkoro CLI 入口",
-      "填写配套构建中 dist/tools/cli/src/main.js 的绝对路径。",
+      "完整桌面包首次安装时自动填写。手动配置请选择配套运行目录中的 dist/tools/cli/src/main.js。",
     );
     this.addText(
       "configPath",

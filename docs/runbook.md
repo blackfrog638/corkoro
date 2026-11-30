@@ -12,6 +12,10 @@
 
 POSIX 写入依赖 /usr/bin/python3 及上述系统工具。POSIX 后端以 0600 创建候选文件及锁载体。替换已有配置时沿用属主、属组、普通权限位及访问 ACL，例如 0640 的共享配置更新后仍为 0640。无法复制访问权限时在提交前报错。缺少 findmnt 时返回 TRANSACTION_UNSUPPORTED。Linux 拒绝开启目录 casefold 的 ext4。网络共享、其它文件系统和缺少所需原语的环境不属于支持范围。持锁进程终止后可重新调用；提交响应未知时先重读配置或站点指针。
 
+## 桌面发行包
+
+在仓库根运行 `pnpm run package:desktop`（打包机需要 Python 3），得到 `dist/corkoro-desktop-<插件版本>.zip`。压缩包包含已编译 CLI、原生事务助手、数据库迁移、插件及带截图的手册。用户端在解压目录安装锁定的生产依赖，再运行 [install.mjs 的安装步骤](../tools/desktop/INSTALL.md)。
+
 ## 当前可用能力
 
 2026-11-14 S5 进展：publisher 导出 captureContent(configPath, signal?)，返回只读捕获的公开 bundle、configVersion、outputDirectory、diagnostics；网站 buildSite 首参数可直接接收该 bundle。该入口已接入 build --config <file> [--json]，输出使用配置 output.directory。快照交接及后续单提交设计见 [决策 0012](decisions/0012-build-cli-snapshot-handoff.md)。

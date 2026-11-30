@@ -69,6 +69,11 @@ jobs:
         run: pnpm test
       - name: Verify Obsidian plugin bundle
         run: pnpm run verify:obsidian
+      - name: Verify desktop kit in an isolated vault
+        shell: bash
+        run: |
+          python tools/desktop/package.py
+          python tools/desktop/smoke.py dist/corkoro-desktop-*.zip
       - name: Finite state models
         run: pnpm run verify:model
       - name: Build artificial sites

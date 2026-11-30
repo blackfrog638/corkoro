@@ -27,7 +27,7 @@ function validateLocation({ nodePath, cliPath }: CliLocation) {
 export async function checkDesktopProtocol(location: CliLocation) {
   validateLocation(location);
   const upgrade =
-    "请更新配套 Corkoro 工具仓库，运行 pnpm run build，再检查 CLI 入口路径。";
+    "请检查 CLI 路径，并确认完整桌面包已安装生产依赖。源码安装请运行 pnpm run build。";
   try {
     const { stdout } = await promisify(execFile)(
       location.nodePath,
