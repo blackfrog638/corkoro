@@ -6,7 +6,7 @@
 
 **桌面 CLI 已通过三平台本地构建与预览验收。** 支持 Windows 本地固定 NTFS、Linux 本地 ext4 和 macOS 本地 APFS（大小写敏感和不敏感）。系统依赖、命令和适用范围见[运行手册](docs/runbook.md)。
 
-CLI 支持检查与选择内容、生成公开内容包、构建 Astro 站点与 Pagefind 索引，以及在本地预览。发布时，`deploy` 将快照提交到指定的本地博客分支，`upload:site` 推送核对过的提交，`status` 查询 GitHub Pages 部署记录。评论公开 HTTP 接口与数据层已在 Node 和本地 SQLite 验收，管理 CLI 支持列出、批准和拒绝待审评论，以及本地 SQLite 评论备份与恢复。Cloudflare 预览环境已通过真实 Worker/D1 的提交、审核与限流验收，并完成独立 D1 备份恢复演练。文章页可通过 site.commentsOrigin 启用评论列表和待审提交表单。Obsidian 插件待开发。
+CLI 支持检查与选择内容、生成公开内容包、构建 Astro 站点与 Pagefind 索引，以及在本地预览。发布时，`deploy` 将快照提交到指定的本地博客分支，`upload:site` 推送核对过的提交，`status` 查询 GitHub Pages 部署记录。评论公开 HTTP 接口与数据层已在 Node 和本地 SQLite 验收，管理 CLI 支持列出、批准和拒绝待审评论，以及本地 SQLite 评论备份与恢复。Cloudflare 预览环境已通过真实 Worker/D1 的提交、审核与限流验收，并完成独立 D1 备份恢复演练。文章页可通过 site.commentsOrigin 启用评论列表和待审提交表单。[Obsidian 桌面插件](apps/obsidian-plugin/README.md)支持选文、本地预览、连接 GitHub 仓库和确认推送。0.6.0 已在 Obsidian 桌面完成文章停用、重新构建和推送，并在 GitHub Pages 验证旧网址下线，截图及私有仓库的 Pages 查询要求见[插件使用手册](docs/obsidian-plugin-guide.md)。
 
 ## 从这里开始
 
@@ -35,13 +35,13 @@ CLI 支持检查与选择内容、生成公开内容包、构建 Astro 站点与
 | `tests/fixtures/vault` | 人工编写的示例笔记，不放真实私人笔记 |
 | `examples/site` | Vault 配置与四种人工场景的使用说明 |
 
-目前已有内容契约、内容包构建库及 CLI 的选择与引用规划代码；apps/web 已有最小生成器，apps/api 已有评论存储库入口，Obsidian 插件仍预留。当前采用根包统一编译源模块和管理依赖，尚不独立发布子包。Node 开发版本固定为 .node-version，依赖与 pnpm 锁文件已加入。
+CLI、发布核心、站点和 API 由根包统一编译。Obsidian 插件通过独立入口打包，共用 pnpm 锁文件。Node 开发版本固定为 .node-version。
 
 ## 输入与输出
 
 真实文章、关于页、头像和配置保存在用户 Vault。一个 `corkoro.config.json` 内含发布清单、个人资料、友链及默认主题设置，通过 CLI `--config` 引用。配置路径字段相对配置目录，文章清单中的 source 相对源根目录。构建只读输入；init/content 可显式创建或修改指定配置。
 
-Corkoro 自带 default 主题，生成内容包、Astro 站点项目和静态网站，输出位于 Vault 外且可完全重建。用户无需维护或修改生成的站点项目；部署上传已生成的产物。规划中的 Obsidian 插件将收集配置、调用 CLI 和展示结果；依赖分析及发布规则只在核心维护。人工测试样例和示例配置可以放在本仓库。
+Corkoro 自带 default 主题，生成内容包、Astro 站点项目和静态网站，输出位于 Vault 外且可完全重建。用户无需维护或修改生成的站点项目；部署上传已生成的产物。Obsidian 插件收集配置、调用 CLI 和展示本地结果。依赖分析及发布规则在核心维护。人工测试样例和示例配置可以放在本仓库。
 
 陌生 Vault 的目标流程为 `inspect → init → content add/list → check → plan → build → preview → deploy`。初始化不选择文章；文章只有配置的 publication.entries 中 `publish: true` 的条目进入构建；关于页通过 site.pages 显式选择，资料和友链直接写在 site 中。没有文章但有页面或资料也可构建。源笔记里的公开属性只是候选线索，链接和嵌入也不能自动公开其他笔记。
 

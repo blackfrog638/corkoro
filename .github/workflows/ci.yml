@@ -67,6 +67,8 @@ jobs:
         run: pnpm run typecheck
       - name: Runtime tests and compilation
         run: pnpm test
+      - name: Verify Obsidian plugin bundle
+        run: pnpm run verify:obsidian
       - name: Finite state models
         run: pnpm run verify:model
       - name: Build artificial sites

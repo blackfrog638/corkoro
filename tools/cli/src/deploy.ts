@@ -1,3 +1,4 @@
+import { captureDeployment } from "../../../apps/web/src/deployment.js";
 import os from "node:os";
 import path from "node:path";
 import fs from "node:fs/promises";
@@ -15,21 +16,26 @@ export async function deploy(req: Request, signal: AbortSignal) {
     throw new Failure("INVALID_ARGUMENT", 2);
   const { snapshot: source, repository, branch, expected, deploymentId } = req;
   let snapshot;
-  const bytes = await fs.readFile(source!);
-  try {
-    snapshot = parseDeployment(bytes);
-  } catch {
-    throw new Failure("INVALID_SNAPSHOT", 2);
+  if (req.outDir) {
+    snapshot = await captureDeployment(req.outDir, signal);
+  } else {
+    const bytes = await fs.readFile(source!);
+    try {
+      snapshot = parseDeployment(bytes);
+    } catch {
+      throw new Failure("INVALID_SNAPSHOT", 2);
+    }
   }
   if (snapshot.deploymentId !== deploymentId)
     throw new Failure("SNAPSHOT_CHANGED", 3);
   const report = compare(snapshot, repository!, branch!);
   if (report.conflict.length)
     throw new Failure("DEPLOY_CONFLICT", 3, report.conflict.join(", "));
-  const git = repositoryGit(repository!);
+  const git = repositoryGit(repository!, { localOnly: true });
   const ref = "refs/heads/" + branch;
   const message = "Corkoro site " + deploymentId;
-  const changed = report.add.length + report.update.length > 0;
+  const changed =
+    report.add.length + report.update.length + report.remove.length > 0;
   if (
     report.commit !== expected &&
     (changed ||
@@ -56,10 +62,15 @@ export async function deploy(req: Request, signal: AbortSignal) {
       throw new Failure("BRANCH_CHECKED_OUT", 4);
     const temp = await fs.mkdtemp(path.join(os.tmpdir(), "corkoro-index-"));
     try {
-      const isolated = repositoryGit(repository!, path.join(temp, "index"));
+      const isolated = repositoryGit(repository!, {
+        localOnly: true,
+        index: path.join(temp, "index"),
+      });
       isolated(["read-tree", report.commit]);
       const changes = new Set([...report.add, ...report.update]);
-      const entries = [];
+      const entries = report.remove.map(
+        (name) => "0 " + "0".repeat(report.commit.length) + "\t" + name + "\0",
+      );
       for (const file of snapshot.files) {
         if (!changes.has(file.path)) continue;
         cancelled(signal);
@@ -76,14 +87,18 @@ export async function deploy(req: Request, signal: AbortSignal) {
         Buffer.from(entries.join("")),
       );
       const tree = isolated(["write-tree"]).toString().trim();
-      commit = isolated([
-        "commit-tree",
-        tree,
-        "-p",
-        report.commit,
-        "-m",
-        message,
-      ])
+      commit = isolated(
+        ["commit-tree", tree, "-p", report.commit, "-F", "-"],
+        Buffer.from(
+          message +
+            "\n\nCorkoro files " +
+            JSON.stringify({
+              paths: snapshot.files.map((f) => f.path),
+              buildId: snapshot.buildId,
+              base: snapshot.base,
+            }),
+        ),
+      )
         .toString()
         .trim();
     } finally {

@@ -1,3 +1,6 @@
+import { startPreview } from "../../dist/apps/web/src/preview.js";
+import { connectBranch } from "../../dist/tools/cli/src/github.js";
+import { uploadSite } from "../../dist/tools/cli/src/upload.js";
 import { captureDeployment } from "../../dist/apps/web/src/deployment.js";
 import { parseDeployment } from "../../dist/packages/content-contract/src/deployment.js";
 import assert from "node:assert/strict";
@@ -37,6 +40,257 @@ async function inventory(directory) {
   }
   return files.sort((a, b) => a[0].localeCompare(b[0]));
 }
+
+async function verifyComparison(output, snapshot) {
+  const run = promisify(execFile);
+  const repository = path.join(root, "博客 仓库");
+  await fs.mkdir(repository);
+  const git = async (...args) =>
+    (
+      await run("git", ["-C", repository, ...args], { windowsHide: true })
+    ).stdout.trim();
+  const commit = async () => {
+    await git("add", ".");
+    await git(
+      "-c",
+      "user.name=Corkoro Test",
+      "-c",
+      "user.email=test@example.invalid",
+      "-c",
+      "commit.gpgsign=false",
+      "commit",
+      "-qm",
+      "fixture",
+    );
+    return git("rev-parse", "HEAD");
+  };
+  await git("init", "-q", "-b", "publish");
+  await fs.writeFile(path.join(repository, "index.html"), "previous");
+  await fs.writeFile(path.join(repository, "old.html"), "retained");
+  const base = await commit();
+  await git("switch", "-qc", "conflicting");
+  await fs.unlink(path.join(repository, "index.html"));
+  await fs.mkdir(path.join(repository, "index.html"));
+  await fs.writeFile(
+    path.join(repository, "index.html", "child"),
+    "directory entry",
+  );
+  const conflictBase = await commit();
+  await fs.writeFile(path.join(repository, "untracked.txt"), "dirty checkout");
+  const before = await git("status", "--porcelain");
+  const pointer = await fs.readFile(path.join(output, "site.current.json"));
+
+  const compare = async (branch, expected, repo = repository) => {
+    const args = [
+      cli,
+      "compare-site",
+      "--out-dir",
+      output,
+      "--repo",
+      repo,
+      "--branch",
+      branch,
+      "--json",
+    ];
+    const result = await run(process.execPath, args, {
+      cwd: root,
+      windowsHide: true,
+    }).catch((error) => error);
+    assert.equal(result.code ?? 0, expected, result.stderr);
+    const envelope = envelopeSchema.parse(JSON.parse(result.stdout));
+    assert.equal(envelope.exitCode, expected);
+    assert.equal(envelope.effect, "none");
+    return envelope.data;
+  };
+  const report = await compare("publish", 0);
+  assert.equal(report.commit, base);
+  assert.equal(report.buildId, snapshot.buildId);
+  assert.equal(report.deploymentId, snapshot.deploymentId);
+  assert.deepEqual(report.update, ["index.html"]);
+  assert.ok(report.add.includes("pagefind/pagefind.js"));
+  assert.deepEqual(report.preserve, ["old.html"]);
+  const conflict = await compare("conflicting", 3);
+  assert.equal(conflict.commit, conflictBase);
+  assert.deepEqual(conflict.conflict, ["index.html"]);
+  await git("tag", "refs/heads/missing", base);
+  assert.equal(await compare("missing", 4), null);
+  assert.equal(
+    await compare("conflicting", 2, path.join(repository, "index.html")),
+    null,
+  );
+  assert.equal(await git("rev-parse", "publish"), base);
+  assert.equal(await git("rev-parse", "conflicting"), conflictBase);
+  await git("config", "user.name", "Corkoro Test");
+  await git("config", "user.email", "test@example.invalid");
+  const deploy = async (
+    expected,
+    deploymentId,
+    code,
+    extra = [],
+    directory = output,
+  ) => {
+    const args = [
+      cli,
+      "deploy",
+      "--out-dir",
+      directory,
+      "--repo",
+      repository,
+      "--branch",
+      "publish",
+      "--expected",
+      expected,
+      "--deployment-id",
+      deploymentId,
+      ...extra,
+      "--json",
+    ];
+    const result = await run(process.execPath, args).catch((error) => error);
+    assert.equal(result.code ?? 0, code, result.stdout);
+    return envelopeSchema.parse(JSON.parse(result.stdout));
+  };
+  await deploy(base, report.deploymentId, 2, ["--snapshot", "unused.json"]);
+  await deploy(base, "sha256:" + "0".repeat(64), 3);
+  await deploy(conflictBase, report.deploymentId, 4);
+  assert.equal(await git("rev-parse", "publish"), base);
+  const remote = path.join(root, "博客远端.git");
+  const clone = path.join(root, "独立发布副本");
+  await connectBranch("clone", remote, repository, "publish");
+  assert.equal(
+    (await connectBranch("clone", clone, remote, "publish")).commit,
+    base,
+  );
+  assert.equal(
+    (await connectBranch("test", clone, remote, "publish")).commit,
+    base,
+  );
+  await git("remote", "add", "pages", "https://github.com/example/blog.git");
+  await git("remote", "add", "other", "https://github.com/example/other.git");
+  const discovered = await run(process.execPath, [
+    cli,
+    "github",
+    "remotes",
+    repository,
+    "--json",
+  ]);
+  assert.deepEqual(
+    JSON.parse(discovered.stdout).remotes.map((r) => r.name),
+    ["other", "pages"],
+  );
+  const local = await deploy(base, report.deploymentId, 0);
+  assert.equal(local.effect, "committed");
+  const push = () =>
+    uploadSite(
+      { output },
+      repository,
+      "publish",
+      remote,
+      base,
+      local.data.commit,
+      report.deploymentId,
+    );
+  assert.equal((await push()).changed, true);
+  assert.equal((await push()).changed, false);
+  assert.equal(
+    (await connectBranch("test", clone, remote, "publish")).commit,
+    local.data.commit,
+  );
+  assert.equal(local.data.commit, await git("rev-parse", "publish"));
+  assert.equal(await git("rev-parse", "publish^"), base);
+  assert.equal(await git("show", "publish:old.html"), "retained");
+  assert.equal((await deploy(base, report.deploymentId, 0)).effect, "none");
+  const after = await compare("publish", 0);
+  assert.deepEqual([...after.add, ...after.update, ...after.conflict], []);
+  assert.equal(await git("status", "--porcelain"), before);
+  assert.deepEqual(
+    await fs.readFile(path.join(output, "site.current.json")),
+    pointer,
+  );
+  const configDir = path.join(vault, "网站");
+  const configPath = path.join(configDir, "withdrawal.config.json");
+  const config = JSON.parse(
+    await fs.readFile(path.join(configDir, "selected.config.json"), "utf8"),
+  );
+  const next = path.join(root, "withdrawn");
+  config.output.directory = next;
+  await fs.writeFile(configPath, JSON.stringify(config));
+  await run(process.execPath, [
+    cli,
+    "content",
+    "remove",
+    "fixture-first",
+    "--config",
+    configPath,
+    "--json",
+  ]);
+  await run(process.execPath, [cli, "build", "--config", configPath, "--json"]);
+  const compared = await run(process.execPath, [
+    cli,
+    "compare-site",
+    "--out-dir",
+    next,
+    "--repo",
+    repository,
+    "--branch",
+    "publish",
+    "--json",
+  ]);
+  const diff = JSON.parse(compared.stdout).data;
+  assert.ok(diff.remove.includes("first-post/index.html"));
+  const published = await deploy(
+    local.data.commit,
+    diff.deploymentId,
+    0,
+    [],
+    next,
+  );
+  await uploadSite(
+    { output: next },
+    repository,
+    "publish",
+    remote,
+    local.data.commit,
+    published.data.commit,
+    diff.deploymentId,
+  );
+  const remotePaths = (
+    await run("git", [
+      "--git-dir",
+      remote,
+      "ls-tree",
+      "-r",
+      "--name-only",
+      "publish",
+    ])
+  ).stdout.split(/\r?\n/);
+  assert.ok(!remotePaths.includes("first-post/index.html"));
+  assert.ok(
+    remotePaths.includes("related/index.html") &&
+      remotePaths.includes("old.html"),
+  );
+  const preview = await startPreview(next, 0);
+  try {
+    assert.equal(
+      (await fetch(new URL("first-post/", preview.url))).status,
+      404,
+    );
+    const related = await fetch(new URL("related/", preview.url));
+    assert.equal(related.status, 200);
+    const src = (await related.text()).match(/<img[^>]+src="([^"]+)"/)?.[1];
+    assert.ok(src);
+    assert.equal((await fetch(new URL(src, related.url))).status, 200);
+    assert.ok(
+      remotePaths.includes(
+        decodeURIComponent(new URL(src, related.url).pathname.slice(1)),
+      ),
+    );
+    assert.ok(
+      !(await (await fetch(preview.url)).text()).includes("first-post/"),
+    );
+  } finally {
+    await preview.close();
+  }
+}
 for (const [name, expected] of [
   ["selected", 0],
   ["pages-only", 0],
@@ -47,6 +301,11 @@ for (const [name, expected] of [
   const config = JSON.parse(await fs.readFile(configPath, "utf8"));
   const output = path.join(root, name);
   config.output.directory = output;
+  if (name === "selected")
+    await fs.appendFile(
+      path.join(vault, "文章", "相关阅读.md"),
+      "\n![共享图片](../attachments/diagram.svg)\n",
+    );
   if (name === "pages-only")
     config.site.address = { origin: "https://example.org", base: "/blog/" };
   await fs.writeFile(configPath, JSON.stringify(config));
@@ -73,6 +332,7 @@ for (const [name, expected] of [
     assert.ok(site.files.some((f) => f.path === "content.bundle.json"));
     assert.ok(site.files.some((f) => f.path === "pagefind/pagefind.js"));
     const snapshot = await captureDeployment(output);
+    if (name === "selected") await verifyComparison(output, snapshot);
     assert.equal(snapshot.buildId, site.buildId);
     const packaged = await promisify(execFile)(
       process.execPath,

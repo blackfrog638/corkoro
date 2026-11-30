@@ -54,7 +54,11 @@ export async function status(
       throw new Failure(
         "PAGES_QUERY_FAILED",
         4,
-        "GitHub HTTP " + response.status,
+        "GitHub HTTP " +
+          response.status +
+          ([403, 404].includes(response.status)
+            ? "。请核对仓库名。私有仓库需要在启动 Obsidian 或 CLI 的环境配置具备 Deployments 读取权限的 GH_TOKEN。"
+            : ""),
       );
     return response.json();
   }

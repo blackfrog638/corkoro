@@ -1,0 +1,167 @@
+# Corkoro Obsidian 桌面插件使用手册
+
+适用于桌面插件 0.6.0。更新于 2026 年 11 月 28 日。
+
+Corkoro 可以在 Obsidian 中选择要公开的文章、检查引用、构建并预览静态博客。要发布到 GitHub Pages，由你准备博客仓库，在插件中核对差异并提交本地分支，随后确认推送并查询 Pages 状态。
+
+```mermaid
+flowchart LR
+    A["Obsidian Vault"] --> B["选择公开文章"]
+    B --> C["检查发布计划"]
+    C --> D["构建并在本地预览"]
+    D --> E["查看分支差异并确认本地提交"]
+    E --> F["确认推送并查询 Pages 状态"]
+```
+
+## 1. 安装与连接 CLI
+
+使用 Obsidian 桌面版 1.14.4 或更新版本。第一次验收建议用独立的测试 Vault。
+
+1. 把安装包中的 `corkoro` 目录放入测试 Vault 的 `.obsidian/plugins/`，确认目录下有 `manifest.json`、`main.js` 和 `styles.css`。使用自定义 Obsidian 配置目录时，从「第三方插件」页面打开实际插件目录。
+2. 在「设置 → 第三方插件 → 已安装插件」启用 Corkoro，再打开插件设置。
+3. 填写下表中的路径，点击「测试连接」。成功时会看到“CLI 桌面协议 2 兼容，已扫描当前 Vault”。
+
+| 设置项 | 填写示例 | 说明 |
+| --- | --- | --- |
+| Node 可执行文件 | `C:/Program Files/nodejs/node.exe` | 填本机 Node 的绝对路径。Windows 可用 `(Get-Command node.exe).Source` 查询。 |
+| Corkoro CLI 入口 | `E:/dev/corkoro/dist/tools/cli/src/main.js` | 填配套构建中 CLI 入口的绝对路径。 |
+| 网站配置文件 | `网站/corkoro.config.json` | Vault 内的配置路径，默认值可直接使用。 |
+| 初次建站的输出目录 | `E:/generated/corkoro-demo` | 填 Vault 外的绝对路径。已有站点使用配置里的 `output.directory`。 |
+
+如果手边只有源码，在 Corkoro 仓库根目录使用 [指定的 Node 版本](../.node-version)运行以下命令。建好后安装 `apps/obsidian-plugin/dist/corkoro` 目录。保留工具仓库及其依赖，供插件调用 CLI。
+
+```powershell
+pnpm install --frozen-lockfile
+pnpm run build
+pnpm run build:obsidian
+```
+
+## 2. 选择文章并检查公开范围
+
+1. 打开 Obsidian 的命令面板，搜索 **Corkoro**，执行「打开博客面板」。
+2. 点击「扫描 Vault」查看候选。首次建站时点击「初始化空清单」。已有网站配置时点「读取清单」。
+3. 在一篇候选笔记旁点「选择」，填写 URL 路径段，例如 `first-post`，再点「加入清单」。
+4. 点击「查看发布计划」，确认文章、页面、站点资料和附件符合预期。
+
+| 场景 | 预期行为 |
+| --- | --- |
+| 刚初始化，清单与站点资料均为空 | 计划显示暂不可构建。笔记中的公开属性只作为候选线索。 |
+| 已选文章链接到未选笔记 | 计划报告 `UNPUBLISHED_TARGET` 等阻断信息。按诊断修正链接，或显式选入确实要公开的目标。 |
+| 文章引用本地图片 | 在配置的 `source.assetRoots` 填写允许查找的目录。计划会列出被引用的支持资源及来源。 |
+| 需要关于页、头像或友链 | 在同一份配置的 `site` 区块中填写。关于页通过 `site.pages` 显式启用。 |
+
+第一次试用可以在测试 Vault 里新建一篇没有链接和附件的 Markdown，单独选中它。如果使用[仓库样例](../examples/site/README.md)，「起步.md」链接到「相关阅读.md」，成功构建时需要同时选中两篇，并按样例配置附件目录。
+
+## 3. 构建、预览和停用
+
+1. 保存正在编辑的笔记。点击「构建并预览」，成功后点击「在浏览器打开本地预览」。
+2. 检查首页、文章链接、图片和搜索。站点配置了项目子路径时，也检查导航和搜索是否仍然可用。
+3. 要移出一篇文章，在清单中点「停用」，然后重新构建。用「恢复」可沿用原文章 ID 和 URL 路径段。
+4. 验收完点击「停止预览」。
+
+![Corkoro 实际生成的博客首页，文章列表只显示第二篇](assets/obsidian-plugin/preview.png)
+
+*实际浏览器截图。这个人工验收站点停用「起步」并重新构建后，首页只列出「第二篇」。*
+
+### 常见故障
+
+| 现象 | 怎么处理 |
+| --- | --- |
+| 测试连接失败 | 检查 Node 和 CLI 入口的绝对路径，确认仓库已安装依赖并运行过 `pnpm run build`。 |
+| 提示先保存笔记 | 保存提示中的 Markdown，再重试。构建使用磁盘上的内容。 |
+| 构建中断，结果未知 | 点「预览已有构建」核对当前输出版本，再决定是否重试。 |
+| 选文操作中断，结果未知 | 先点「读取清单」，确认条目当前状态。 |
+
+## 4. 发布到 GitHub Pages
+
+### 首次准备
+
+准备独立的 GitHub 博客产物仓库，在本机配置 Git 提交者和 Git HTTPS 凭据。发布分支应在本地和远端都已有提交。使用分支发布时，可在该分支根目录预先放置空的 `.nojekyll`，让 Pages 直接提供静态产物。到 GitHub 仓库的 **Settings → Pages** 选择 **Deploy from a branch**、发布分支和 `/(root)`。[GitHub Pages 官方说明](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)
+
+对于 `https://OWNER.github.io/BLOG/` 形式的项目站，将网站配置中的 `site.address.origin` 设为 `https://OWNER.github.io`，将 `site.address.base` 设为 `/BLOG/`，然后重新构建。根路径站点用 `/`。
+
+### 在插件设置连接仓库
+
+- **已经克隆到本机**：填写「博客仓库本地目录」的绝对路径和「发布分支」，点「读取远端」，选择要推送的 GitHub HTTPS 地址。若已有仓库使用 SSH，可直接填同一仓库的 HTTPS 地址，并配置本机 HTTPS 凭据。
+- **只有 GitHub 链接**：粘贴仓库 HTTPS 地址并填写已有发布分支。在「博客仓库本地目录」填写 Vault 外一个尚不存在的目录，确保父目录已存在，然后点「克隆到本机」。插件为该分支建立专用裸仓库，文件不会出现在 Obsidian 笔记列表中。如果克隆失败留下目录，可检查错误后选择另一个新目录重试。
+- 点「测试 GitHub 连接」。看到远端提交号表示该分支可读。推送使用系统 Git 凭据管理器；插件设置只需填写仓库地址。私有仓库查询 Pages 状态还需要为启动 Obsidian 的环境配置具备 Deployments 读取权限的 `GH_TOKEN`。
+
+![Obsidian 显示远端分支可读和 CLI 桌面协议兼容](assets/obsidian-plugin/github-connection.png)
+
+### 每次发布
+
+在插件设置填写「博客仓库本地目录」和「发布分支」，构建后点「查看发布差异」。报告显示指定本地分支的基准提交，以及新增、更新、保留、未变化和冲突文件。停用文章后，查看「本次移除」中的旧页面、独占资源及过期索引文件。有新增、更新或移除且没有冲突时，点「确认并提交到本地分支」。目标分支须未被任何工作区检出。若提示快照或分支变化，重新查看差异再确认。如果提交前已配置 GitHub 地址，面板会保存本次提交信息。核对推送按钮上的仓库、分支和提交号，点击「确认推送」。等待远端确认后点「查询 Pages 状态」；显示「部署中」时可稍后再查。遇到断网或推送响应丢失，重开面板，点「核对推送状态」查看目标提交是否已到达远端。先推送这次提交，再准备下一次本地提交。若远端分支已变化，先核对分支历史，重新基于远端准备发布。
+
+若是在配置 GitHub 地址前完成了本地提交，可用下方第一段命令设置变量并生成快照文件，执行到 `WriteAllText` 为止。然后将面板上的三个完整值按顺序填入以下命令。推送前请核对 `$remote`。
+
+```powershell
+pnpm --silent upload:site $snapshot $repo $branch $remote "基准提交" "本地提交" "快照标识"
+```
+
+![在博客面板核对仓库、分支和提交号](assets/obsidian-plugin/confirm-github-push.png)
+
+2026 年 11 月 27 日在 Obsidian 1.15.1 实测，人工文章从桌面插件推送到私有仓库的 main 分支。GitHub 报告提交 a3327757 部署成功，浏览器可以打开文章。私有仓库的部署 API 在缺少读取凭据时返回 404，此时可以在已登录的浏览器核对对应提交的 Actions 记录。[本次部署](https://github.com/blackfrog638/corkoro-obsidian-acceptance/actions/runs/45957049252)
+
+![浏览器打开已上线的人工文章](assets/obsidian-plugin/pages-article.png)
+
+### 全程使用终端发布
+
+从 Corkoro 工具仓库根目录运行以下 PowerShell 命令。先替换输出目录、博客仓库本地路径、分支和远端 URL。执行 `deploy` 时，发布分支须处于未被任何工作区检出的状态。
+
+先捕获静态网站并查看差异。核对 `add`、`update`、`preserve` 和 `conflict` 列表。
+
+```powershell
+$out = "E:/generated/corkoro-demo"
+$repo = "E:/sites/my-blog"
+$branch = "gh-pages"
+$remote = "https://github.com/OWNER/BLOG.git"
+$snapshot = Join-Path ([IO.Path]::GetTempPath()) "corkoro-$([guid]::NewGuid()).json"
+
+$payload = pnpm --silent package:site $out
+if ($LASTEXITCODE -ne 0) { throw "快照生成失败" }
+[IO.File]::WriteAllText($snapshot, $payload, [Text.UTF8Encoding]::new($false))
+$diff = pnpm --silent compare:site $snapshot $repo $branch
+if ($LASTEXITCODE -ne 0) { throw "请核对比较错误或冲突" }
+$review = $diff | ConvertFrom-Json
+$review | Format-List
+```
+
+确认差异后，在同一终端提交并推送同一份快照。将最后一条命令中的 `OWNER/BLOG` 替换为仓库名。
+
+```powershell
+$deployArgs = @(
+  "--snapshot", $snapshot, "--repo", $repo, "--branch", $branch,
+  "--expected", $review.commit, "--deployment-id", $review.deploymentId, "--json"
+)
+$reply = pnpm --silent corkoro deploy @deployArgs
+if ($LASTEXITCODE -ne 0) { throw "本地提交失败，请先核对分支" }
+$local = $reply | ConvertFrom-Json
+pnpm --silent upload:site $snapshot $repo $branch $remote $review.commit $local.data.commit $review.deploymentId
+if ($LASTEXITCODE -ne 0) { throw "请先核对远端提交状态" }
+pnpm --silent corkoro status --repo OWNER/BLOG --branch $branch --expected $local.data.commit --json
+```
+
+推送成功表示远端分支已更新。查询同一提交时，`state: live` 表示 Pages 部署记录已成功。遇到 `pending` 时可稍后重查。
+
+**停用并重新发布。** 照常构建、核对差异、提交并推送。部署完成后打开旧网址验证 404。仍被当前站点引用的图片会保留。首次从旧版升级时，若历史提交无法还原完整快照，请核对「保留」列表；这些路径仍可能在线。
+
+### 0.6.0 停用文章的线上验收记录
+
+2026-11-28，在 GitHub Pages 验收站点发布两篇共用一张图片的人工文章。第一轮通过 CLI 发布（`65a47a3`）并下线（`2292c17`）。第二轮重新发布同一篇 `Retireprobe`（`c7eaecac`），随后在 Windows 的 Obsidian 1.15.0 中打开 Corkoro 0.6.0 博客面板，完成以下操作。
+
+1. 点击「读取清单」，找到路径为 `retireprobe` 的「停用验收.md」，点击该行的「停用」。该行显示「已停用」，按钮变为「恢复」。
+2. 点击「构建并预览」，等待面板显示「网站已构建，预览可以打开」，再点击「查看发布差异」。
+3. 展开「本次移除」。本次有四项，包括旧文章 `retireprobe/index.html` 和三个旧搜索索引文件。两篇文章共用的图片仍由「验收样例」引用。
+4. 点击「确认并提交到本地分支」，再核对提交号、仓库和分支并点击「确认推送」。本次面板确认远端 `main` 已收到 `85ad148e`。等 Pages 更新后，用下表逐项检查公开站点。
+
+![真实 Obsidian 面板中展开的「本次移除」列表，列出文章页面和三个旧搜索索引文件](assets/obsidian-plugin/withdrawal-review.jpg)
+
+| 访客操作 | 停用前 | 下线部署完成后 |
+| --- | --- | --- |
+| 打开原文章地址 `/retireprobe/` | HTTP 200 | HTTP 404 |
+| 在首页找文章链接 | 有 | 无 |
+| 在站内搜索 `Retireprobe` | 找到该文章 | 零条结果 |
+| 在站内搜索「插件」并打开保留文章 | 找到，HTTP 200 | 找到，HTTP 200 |
+| 打开保留文章引用的共用图片 | HTTP 200 | 同一图片地址返回 HTTP 200 |
+
+更多细节见[发布范围协议](publication.md)和[运行手册](runbook.md)。

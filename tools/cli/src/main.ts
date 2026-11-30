@@ -1,6 +1,7 @@
 import { runModeration } from "./moderation.js";
 import { status } from "./status.js";
 import { deploy } from "./deploy.js";
+import { compareSite } from "./compare-site.js";
 import { startPreview } from "../../../apps/web/src/preview.js";
 import { failure, cancelled } from "../../../packages/publisher/src/errors.js";
 import { executeBuild } from "./build.js";
@@ -36,6 +37,7 @@ function parse(): Request | "help" | "version" {
           "preview",
           "status",
           "deploy",
+          "compare-site",
         ].includes(args[0]!)) ||
       (args.length === 3 &&
         ((args[0] === "content" &&
@@ -63,8 +65,17 @@ function parse(): Request | "help" | "version" {
     );
   command = known.data;
   const allowed: Record<string, string[]> = {
+    "compare-site": ["out-dir", "repo", "branch", "json"],
     status: ["repo", "branch", "expected", "json"],
-    deploy: ["snapshot", "repo", "branch", "expected", "deployment-id", "json"],
+    deploy: [
+      "out-dir",
+      "snapshot",
+      "repo",
+      "branch",
+      "expected",
+      "deployment-id",
+      "json",
+    ],
     inspect: ["source", "format", "json"],
     init: ["source", "config", "out-dir", "format", "json"],
     "content list": ["config", "json"],
@@ -94,19 +105,21 @@ function parse(): Request | "help" | "version" {
     } else positions.push(token);
   }
   const required =
-    command === "status"
-      ? ["repo", "branch", "expected"]
-      : command === "deploy"
-        ? ["snapshot", "repo", "branch", "expected", "deployment-id"]
-        : command === "preview"
-          ? ["out-dir"]
-          : command === "inspect"
-            ? ["source", "format"]
-            : command === "init"
-              ? ["source", "format", "config", "out-dir"]
-              : command === "content add"
-                ? ["config", "slug"]
-                : ["config"];
+    command === "compare-site"
+      ? ["out-dir", "repo", "branch"]
+      : command === "status"
+        ? ["repo", "branch", "expected"]
+        : command === "deploy"
+          ? ["repo", "branch", "expected", "deployment-id"]
+          : command === "preview"
+            ? ["out-dir"]
+            : command === "inspect"
+              ? ["source", "format"]
+              : command === "init"
+                ? ["source", "format", "config", "out-dir"]
+                : command === "content add"
+                  ? ["config", "slug"]
+                  : ["config"];
   if (
     required.some((k) => !values[k]) ||
     positions.length !==
@@ -142,7 +155,14 @@ function parse(): Request | "help" | "version" {
   };
 }
 try {
-  if (
+  if (args.length === 2 && args[0] === "capabilities" && args[1] === "--json") {
+    process.stdout.write(
+      JSON.stringify({ application: "corkoro", desktopProtocol: 2 }) + "\n",
+    );
+  } else if (args[0] === "github" && args.at(-1) === "--json") {
+    const data = await (await import("./github.js")).github(args.slice(1, -1));
+    process.stdout.write(JSON.stringify(data) + "\n");
+  } else if (
     args[0] === "comments" &&
     ["list", "approve", "reject", "export", "restore"].includes(
       args[1] ?? "",
@@ -160,44 +180,63 @@ try {
     const request = parse();
     if (request === "help")
       process.stdout.write(
-        "Corkoro local CLI\ninspect --source <dir> --format <format> [--json]\ninit --source <dir> --config <file> --out-dir <dir> --format <format> [--json]\ncontent list --config <file> [--json]\ncontent add <source.md> --slug <slug> [--id <id>] --config <file> [--json]\ncontent remove <id> --config <file> [--json]\ncheck --config <file> [--json]\nplan --config <file> [--json]\nbuild --config <file> [--json]\npreview --out-dir <dir> [--port <port>] [--json]\ndeploy --snapshot <file> --repo <local-repo> --branch <branch> --expected <commit> --deployment-id <id> [--json]\nstatus --repo <owner/name> --branch <branch> --expected <commit> [--json]\ncomments export|restore --db <local-sqlite> --file <backup.json> [--json]\ncomments list --origin <url> [--after <id>] [--json]\ncomments approve|reject <id> --origin <url> [--json]\n",
+        "Corkoro local CLI\ncapabilities --json\ngithub remotes|clone|test|push <arguments> --json (see docs/cli.md)\ninspect --source <dir> --format <format> [--json]\ninit --source <dir> --config <file> --out-dir <dir> --format <format> [--json]\ncontent list --config <file> [--json]\ncontent add <source.md> --slug <slug> [--id <id>] --config <file> [--json]\ncontent remove <id> --config <file> [--json]\ncheck --config <file> [--json]\nplan --config <file> [--json]\nbuild --config <file> [--json]\npreview --out-dir <dir> [--port <port>] [--json]\ncompare-site --out-dir <dir> --repo <local-repo> --branch <branch> [--json]\ndeploy (--snapshot <file> | --out-dir <dir>) --repo <local-repo> --branch <branch> --expected <commit> --deployment-id <id> [--json]\nstatus --repo <owner/name> --branch <branch> --expected <commit> [--json]\ncomments export|restore --db <local-sqlite> --file <backup.json> [--json]\ncomments list --origin <url> [--after <id>] [--json]\ncomments approve|reject <id> --origin <url> [--json]\n",
       );
     else if (request === "version") process.stdout.write("0.0.0\n");
     else if (request.command === "preview") {
-      cancelled(abort.signal);
-      const preview = await startPreview(request.outDir!, request.port);
-      const close = () => {
-        void preview.close();
+      const disconnect = () => abort.abort();
+      const releaseChannel = () => {
+        process.off("disconnect", disconnect);
+        if (process.connected) process.disconnect?.();
       };
-      abort.signal.addEventListener("abort", close, { once: true });
-      if (abort.signal.aborted) {
-        await preview.close();
-        cancelled(abort.signal);
+      if (typeof process.disconnect === "function") {
+        process.once("disconnect", disconnect);
+        if (!process.connected) disconnect();
       }
-      const result = {
-        schemaVersion: 1,
-        command: "preview",
-        ok: true,
-        exitCode: 0,
-        effect: "none",
-        configVersion: null,
-        data: { url: preview.url, buildId: preview.buildId },
-        diagnostics: [],
-      };
-      process.stdout.write(
-        json
-          ? JSON.stringify(result) + "\n"
-          : `Preview: ${preview.url} (Ctrl+C to stop)\n`,
-      );
+      try {
+        cancelled(abort.signal);
+        const preview = await startPreview(request.outDir!, request.port);
+        if (abort.signal.aborted) {
+          await preview.close();
+          cancelled(abort.signal);
+        }
+        abort.signal.addEventListener(
+          "abort",
+          () => {
+            void preview.close().finally(releaseChannel);
+          },
+          { once: true },
+        );
+        const result = {
+          schemaVersion: 1,
+          command: "preview",
+          ok: true,
+          exitCode: 0,
+          effect: "none",
+          configVersion: null,
+          data: { url: preview.url, buildId: preview.buildId },
+          diagnostics: [],
+        };
+        process.stdout.write(
+          json
+            ? JSON.stringify(result) + "\n"
+            : `Preview: ${preview.url} (Ctrl+C to stop)\n`,
+        );
+      } catch (error) {
+        releaseChannel();
+        throw error;
+      }
     } else {
       const result =
-        request.command === "status"
-          ? await status(request, abort.signal)
-          : request.command === "deploy"
-            ? await deploy(request, abort.signal)
-            : request.command === "build"
-              ? await executeBuild(request.config!, abort.signal)
-              : await execute(request, abort.signal);
+        request.command === "compare-site"
+          ? await compareSite(request, abort.signal)
+          : request.command === "status"
+            ? await status(request, abort.signal)
+            : request.command === "deploy"
+              ? await deploy(request, abort.signal)
+              : request.command === "build"
+                ? await executeBuild(request.config!, abort.signal)
+                : await execute(request, abort.signal);
       process.exitCode = result.exitCode;
       process.stdout.write(
         json
@@ -214,7 +253,7 @@ try {
     command,
     ok: false,
     exitCode: err.exitCode,
-    effect: "none",
+    effect: err.exitCode === 5 ? "unknown" : "none",
     configVersion: null,
     data: null,
     diagnostics: [

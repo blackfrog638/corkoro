@@ -64,6 +64,7 @@ export async function execute(
     cancelled(signal);
     if (
       req.command === "status" ||
+      req.command === "compare-site" ||
       req.command === "deploy" ||
       req.command === "build" ||
       req.command === "preview"

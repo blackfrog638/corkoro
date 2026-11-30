@@ -136,4 +136,21 @@ corkoro plan --config "E:/notes/陌生 Vault/网站/corkoro.config.json" --json
 
 ## 提交网站快照到本地分支
 
-`deploy --snapshot <file> --repo <local-repo> --branch <branch> --expected <commit> --deployment-id <id> [--json]`。两个版本参数使用 compare:site 报告中的 commit 和 deploymentId。成功结果的 stage 为 local_commit，commit 为目标分支提交号。远端推送使用 upload:site，上线查询使用 status。前置条件和重试示例见 [runbook](runbook.md)。
+`compare-site --out-dir <目录> --repo <本地仓库根目录> --branch <分支> [--json]` 在内存捕获当前已提交站点，与指定本地分支比较。结果为统一 JSON 封装，`data` 含 `branch`、`commit`、`buildId`、`deploymentId` 及 `add`、`update`、`unchanged`、`remove`、`preserve`、`conflict` 路径列表。发现冲突返回 3，仍附完整差异。无论成功或失败，`effect=none`、`configVersion=null`。命令不重建站点、不保存快照、不修改 Git 或访问远端。
+
+`deploy --snapshot <file> --repo <local-repo> --branch <branch> --expected <commit> --deployment-id <id> [--json]`。也可以用 `--out-dir <目录>` 替换 `--snapshot <file>`，两者必须且只能指定一个。输出目录模式重新捕获站点，仅在快照标识与已核对的 deploymentId 一致时进入同一套提交流程。expected 使用差异报告中的基准 commit。成功结果的 stage 为 local_commit，commit 为目标分支提交号。远端推送使用 upload:site，上线查询使用 status。前置条件和重试示例见 [runbook](runbook.md)。
+
+## GitHub 桌面连接命令
+
+运行 `capabilities --json` 返回 application=corkoro 和 desktopProtocol=2。协议 2 表示支持当前桌面选文、构建、预览、差异、本地提交、GitHub 连接、推送核对与 Pages 查询。探测无需 Vault 或网络。
+
+从配置的 CLI 入口运行，参数按下列顺序传入。remote 为不含凭据的完整 GitHub HTTPS URL，以 .git 结尾。repo 为本地绝对路径，branch 为已有发布分支。
+
+```text
+github remotes <repo> --json
+github clone <new-repo> <remote> <branch> --json
+github test <repo> <remote> <branch> --json
+github push <repo> <remote> <branch> <output-directory> <expected-remote-commit> <local-commit> <deployment-id> --json
+```
+
+remotes 返回可选择的远端名称和推送地址。clone 在新目录建立只含指定分支的裸仓库，test 检查本地分支存在并返回远端提交号。push 重新捕获构建、匹配快照标识并复用 upload:site 的远端基准检查。成功时标准输出为操作结果 JSON；失败返回非零退出码和带 diagnostics 的 JSON，退出 5 时须先重新核对远端提交号。
