@@ -4,7 +4,9 @@
 
 从安装到发布的完整操作见[图文使用手册](../../docs/obsidian-plugin-guide.md)。
 
-## 构建与安装
+首次使用可下载完整桌面包，按[发行包安装步骤](../../tools/desktop/INSTALL.md)操作。
+
+## 从源码构建与安装
 
 使用 Obsidian 桌面版 1.14.4 或更新版本。在仓库根目录运行以下命令。使用 `.node-version` 指定的 Node，并保留配套仓库和已安装依赖，供插件调用 CLI。
 

@@ -8,6 +8,8 @@
 
 CLI 支持检查与选择内容、生成公开内容包、构建 Astro 站点与 Pagefind 索引，以及在本地预览。发布时，`deploy` 将快照提交到指定的本地博客分支，`upload:site` 推送核对过的提交，`status` 查询 GitHub Pages 部署记录。评论公开 HTTP 接口与数据层已在 Node 和本地 SQLite 验收，管理 CLI 支持列出、批准和拒绝待审评论，以及本地 SQLite 评论备份与恢复。Cloudflare 预览环境已通过真实 Worker/D1 的提交、审核与限流验收，并完成独立 D1 备份恢复演练。文章页可通过 site.commentsOrigin 启用评论列表和待审提交表单。[Obsidian 桌面插件](apps/obsidian-plugin/README.md)支持选文、本地预览、连接 GitHub 仓库和确认推送。0.6.0 已在 Obsidian 桌面完成文章停用、重新构建和推送，并在 GitHub Pages 验证旧网址下线，截图及私有仓库的 Pages 查询要求见[插件使用手册](docs/obsidian-plugin-guide.md)。
 
+首次安装 Obsidian 插件可使用完整桌面包。解压后安装生产依赖，安装程序会为所选 Vault 配置 Node 和 CLI 路径。[从发行包安装](tools/desktop/INSTALL.md)
+
 ## 从这里开始
 
 - [Agent 协作规则](AGENTS.md)

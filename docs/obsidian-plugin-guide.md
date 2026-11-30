@@ -1,6 +1,6 @@
 # Corkoro Obsidian 桌面插件使用手册
 
-适用于桌面插件 0.6.0。更新于 2026 年 11 月 28 日。
+适用于桌面插件 0.6.1。更新于 2026 年 11 月 30 日。
 
 Corkoro 可以在 Obsidian 中选择要公开的文章、检查引用、构建并预览静态博客。要发布到 GitHub Pages，由你准备博客仓库，在插件中核对差异并提交本地分支，随后确认推送并查询 Pages 状态。
 
@@ -16,6 +16,15 @@ flowchart LR
 ## 1. 安装与连接 CLI
 
 使用 Obsidian 桌面版 1.14.4 或更新版本。第一次验收建议用独立的测试 Vault。
+
+首次安装请下载完整桌面包 `corkoro-desktop-0.6.1.zip`，解压到 Vault 外的固定目录。准备 Node 26.13.0 和 pnpm 11.25.0，在解压目录运行以下命令。安装程序会为指定库填好 Node 和 CLI 路径。重新打开库，启用插件并点击「测试连接」。
+
+```sh
+pnpm install --prod --frozen-lockfile
+node install.mjs "你的 Obsidian 库路径"
+```
+
+已有配套 CLI、使用插件小包时，按下面的步骤手工配置。
 
 1. 把安装包中的 `corkoro` 目录放入测试 Vault 的 `.obsidian/plugins/`，确认目录下有 `manifest.json`、`main.js` 和 `styles.css`。使用自定义 Obsidian 配置目录时，从「第三方插件」页面打开实际插件目录。
 2. 在「设置 → 第三方插件 → 已安装插件」启用 Corkoro，再打开插件设置。
