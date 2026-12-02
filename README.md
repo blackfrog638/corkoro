@@ -53,4 +53,4 @@ Corkoro 自带 default 主题，生成内容包、Astro 站点项目和静态网
 
 Astro + TypeScript；GitHub Actions 构建并部署到 GitHub Pages；Pagefind 搜索；Cloudflare Workers + D1 承载动态业务；官方 MCP / Wrangler 支持管理。React 仅在交互组件需要时引入。
 
-评论免登录、免邮箱验证，审核后公开。RSS 与邮件订阅独立于评论；邮件服务供应商尚未最终确定。
+评论免登录、免邮箱验证，审核后公开。主干版构建工具会为配置了 `site.address` 的站点生成文章 RSS，读者可从页脚订阅。[配置示例](docs/runbook.md#站点地址准备)。邮件订阅仍在规划中。

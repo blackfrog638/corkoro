@@ -30,6 +30,7 @@ import {
   compareDiagnostics,
 } from "../../../packages/publisher/src/errors.js";
 import { defaultPages } from "./theme.js";
+import { renderRss, rssRoute } from "./rss.js";
 import { buildSearch } from "./search.js";
 
 const require = createRequire(import.meta.url);
@@ -239,6 +240,12 @@ export async function buildSite(
       path.join(project, "src/pages/[...slug].astro"),
       `---\nimport pages from '../pages.json';\nexport function getStaticPaths() { return pages.map(page => ({ params: { slug: page.slug }, props: { html: page.html } })); }\nconst { html } = Astro.props;\n---\n<Fragment set:html={html} />\n`,
     );
+    const rss = renderRss(bundle);
+    if (rss !== undefined) {
+      const destination = path.join(project, "public", rssRoute);
+      await fs.mkdir(path.dirname(destination), { recursive: true });
+      await fs.writeFile(destination, rss);
+    }
     if (bundle.manifest.site.commentsOrigin)
       await fs.copyFile(
         new URL("./comment-client.js", import.meta.url),
