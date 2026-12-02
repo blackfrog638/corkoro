@@ -96,7 +96,12 @@ test(
     const c = JSON.parse(await fs.readFile(config, "utf8"));
     c.output.directory = path.join(root, "content");
     c.site.address = { origin: "https://example.org", base: "/blog/" };
+    c.site.commentsOrigin = "https://comments.example.org";
     c.publication.entries[0].slug = "中文";
+    await fs.writeFile(path.join(vault, "文章/相关阅读.md"), "## 二级标题\n\n普通正文。\n");
+    const firstNote = path.join(vault, "文章/起步.md");
+    const firstText = await fs.readFile(firstNote, "utf8");
+    await fs.writeFile(firstNote, firstText.replace("# 起步", "# 显式标题"));
     await fs.writeFile(config, JSON.stringify(c));
     const built = await buildContentBundle(config);
     assert.equal(built.ok, true);
@@ -117,6 +122,16 @@ test(
     assert.equal(feed.match(/<item>/g)?.length, 2);
     assert.ok(feed.includes("<link>https://example.org/blog/%E4%B8%AD%E6%96%87/</link>"));
     assert.doesNotMatch(feed, /page-about|私人笔记/);
+    for (const [title, slug, id, directory] of [
+      ["显式标题", "%E4%B8%AD%E6%96%87", "fixture-first", "中文"],
+      ["相关阅读", "related", "fixture-related", "related"],
+    ]) {
+      assert.ok(home.includes(`href="/blog/${slug}/">${title}</a>`));
+      assert.ok(feed.includes(`<title>${title}</title><link>https://example.org/blog/${slug}/</link><guid isPermaLink="false">${id}</guid>`));
+      const html = await fs.readFile(path.join(active.siteDirectory, directory, "index.html"), "utf8");
+      assert.ok(html.includes(`<h1>${title}</h1>`));
+      assert.ok(html.includes(`data-api="https://comments.example.org" data-id="${id}"`));
+    }
     const article = await fs.readFile(
       path.join(active.siteDirectory, "中文/index.html"),
       "utf8",
