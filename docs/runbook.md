@@ -50,6 +50,17 @@ build 编译 TypeScript 并复制 Windows 和 POSIX 事务辅助脚本到 dist�
 
 配置 `site.address` 后重新构建，可在站点页脚点击「RSS 订阅」，复制链接到订阅阅读器。以上述地址为例，订阅网址为 `https://example.org/blog/feed/rss.xml`。每篇已选文章提供标题、完整网址和稳定 ID。撤回文章并重新构建、发布后，线上订阅源会移除对应条目；阅读器可能保留已下载的文章。只有页面或资料的站点会生成空频道。省略地址时，本地站点隐藏订阅入口。
 
+### 0.6.2 的 GitHub Pages RSS 验收
+
+在已有 Pages 验收站上，用桌面发行包配套的 CLI 发布了两篇人工文章。从**公开首页页脚**取得订阅地址 `/corkoro-obsidian-acceptance/feed/rss.xml`，下载该地址返回的 XML，用 .NET `SyndicationFeed` 读取条目，并逐个打开原文核对一级标题。
+
+| 验收站版本 | 公开访问结果 |
+| --- | --- |
+| [首次发布](https://github.com/blackfrog638/corkoro-obsidian-acceptance/commit/0c9d4b1fc675ef4390954cd6d0181887e7fddb56) | 阅读组件读到《花园观察手记》和《河岸观察手记》。两篇原文均返回 HTTP 200，链接包含 Pages 项目子路径。 |
+| [改名与撤回](https://github.com/blackfrog638/corkoro-obsidian-acceptance/commit/3d2fb1ce12a611a25be3b1f8da7d2cec529c331f) | 同一订阅地址只返回《花园观察手记：冬季篇》，GUID 仍为 `rss-garden`，原文网址保持不变。已撤回文章的原文网址返回 HTTP 404。 |
+
+[恢复提交](https://github.com/blackfrog638/corkoro-obsidian-acceptance/commit/dddcd9cb36d5732b20a5feea3ef06d1222df0a3b) 的文件树与验收前的 `183bce92` 相同。恢复上线后，原首页和原文章 `acceptance/` 均返回 HTTP 200，响应正文的 SHA-256 与验收前逐项一致。两篇临时文章及临时订阅地址均返回 HTTP 404。
+
 ## 本地 CLI
 
 从仓库根运行；脚本不需要全局安装。--silent 抑制 pnpm 包装层日志，CLI 自身 --json 只输出一个封装对象。插件/agent 可直接以 Node 可执行文件加绝对 dist/tools/cli/src/main.js 路径调用，避免依赖工作目录或拼接 shell。
