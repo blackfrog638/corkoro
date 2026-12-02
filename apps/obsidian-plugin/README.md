@@ -1,10 +1,10 @@
 # Corkoro Obsidian 桌面插件
 
-在 Obsidian 里扫描笔记、管理公开清单、检查发布范围并预览本地博客。适配层调用同一套 Corkoro CLI。站点资料、附件目录和主题设置沿用 Vault 内的 JSON 配置。[设计决策](../../docs/decisions/0018-obsidian-desktop-local-preview.md)
+在 Obsidian 里扫描笔记、管理公开清单、检查发布范围并预览本地博客。需要上线时，在面板核对已有 GitHub 博客分支的差异，提交到本地分支，再确认推送。适配层调用同一套 Corkoro CLI。站点资料、附件目录和主题设置沿用 Vault 内的 JSON 配置。[设计决策](../../docs/decisions/0018-obsidian-desktop-local-preview.md)
 
 从安装到发布的完整操作见[图文使用手册](../../docs/obsidian-plugin-guide.md)。
 
-首次使用可下载完整桌面包，按[发行包安装步骤](../../tools/desktop/INSTALL.md)操作。
+首次使用可下载 [0.6.1 完整桌面包](https://github.com/blackfrog638/corkoro/releases/tag/obsidian-0.6.1)，按[发行包安装步骤](../../tools/desktop/INSTALL.md)操作。
 
 ## 从源码构建与安装
 

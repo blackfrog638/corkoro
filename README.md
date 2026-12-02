@@ -6,9 +6,11 @@
 
 **桌面 CLI 已通过三平台本地构建与预览验收。** 支持 Windows 本地固定 NTFS、Linux 本地 ext4 和 macOS 本地 APFS（大小写敏感和不敏感）。系统依赖、命令和适用范围见[运行手册](docs/runbook.md)。
 
-CLI 支持检查与选择内容、生成公开内容包、构建 Astro 站点与 Pagefind 索引，以及在本地预览。发布时，`deploy` 将快照提交到指定的本地博客分支，`upload:site` 推送核对过的提交，`status` 查询 GitHub Pages 部署记录。评论公开 HTTP 接口与数据层已在 Node 和本地 SQLite 验收，管理 CLI 支持列出、批准和拒绝待审评论，以及本地 SQLite 评论备份与恢复。Cloudflare 预览环境已通过真实 Worker/D1 的提交、审核与限流验收，并完成独立 D1 备份恢复演练。文章页可通过 site.commentsOrigin 启用评论列表和待审提交表单。[Obsidian 桌面插件](apps/obsidian-plugin/README.md)支持选文、本地预览、连接 GitHub 仓库和确认推送。0.6.0 已在 Obsidian 桌面完成文章停用、重新构建和推送，并在 GitHub Pages 验证旧网址下线，截图及私有仓库的 Pages 查询要求见[插件使用手册](docs/obsidian-plugin-guide.md)。
+CLI 支持检查与选择内容、生成公开内容包、构建 Astro 站点与 Pagefind 索引，以及在本地预览。发布时，`deploy` 将快照提交到指定的本地博客分支，`upload:site` 推送核对过的提交，`status` 查询 GitHub Pages 部署记录。评论公开 HTTP 接口与数据层已在 Node 和本地 SQLite 验收，管理 CLI 支持列出、批准和拒绝待审评论，以及本地 SQLite 评论备份与恢复。Cloudflare 预览环境已通过真实 Worker/D1 的提交、审核与限流验收，并完成独立 D1 备份恢复演练。文章页可通过 site.commentsOrigin 启用评论列表和待审提交表单。
 
-首次安装 Obsidian 插件可使用完整桌面包。解压后安装生产依赖，安装程序会为所选 Vault 配置 Node 和 CLI 路径。[从发行包安装](tools/desktop/INSTALL.md)
+**Obsidian 用户可直接安装 [0.6.1 桌面发行包](https://github.com/blackfrog638/corkoro/releases/tag/obsidian-0.6.1)。** 包内附插件、配套 CLI 和图文手册。安装程序会为所选 Vault 配置运行路径。[安装步骤](tools/desktop/INSTALL.md)
+
+已在 Windows 的 Obsidian 1.15.1 中用发行包从空库选文、预览并推送到已有 GitHub Pages 站点，核对了新文章上线、原网址下线和恢复后的搜索结果。[操作截图与验收记录](docs/obsidian-plugin-guide.md)
 
 ## 从这里开始
 

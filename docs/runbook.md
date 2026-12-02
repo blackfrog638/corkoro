@@ -14,13 +14,15 @@ POSIX 写入依赖 /usr/bin/python3 及上述系统工具。POSIX 后端以 0600
 
 ## 桌面发行包
 
-在仓库根运行 `pnpm run package:desktop`（打包机需要 Python 3），得到 `dist/corkoro-desktop-<插件版本>.zip`。压缩包包含已编译 CLI、原生事务助手、数据库迁移、插件及带截图的手册。用户端在解压目录安装锁定的生产依赖，再运行 [install.mjs 的安装步骤](../tools/desktop/INSTALL.md)。
+在仓库根运行 `pnpm run package:desktop`（打包机需要 Python 3），得到 `dist/corkoro-desktop-<插件版本>.zip`。压缩包包含已编译 CLI、原生事务助手、数据库迁移、插件及带截图的手册。用户端在解压目录安装锁定的生产依赖，再用 `node install.mjs` 安装到选定的 Vault。[发行包安装步骤](../tools/desktop/INSTALL.md)
 
-## 当前可用能力
+## 早期 CLI 实现记录（2026-11-12 至 11-14）
 
 2026-11-14 S5 进展：publisher 导出 captureContent(configPath, signal?)，返回只读捕获的公开 bundle、configVersion、outputDirectory、diagnostics；网站 buildSite 首参数可直接接收该 bundle。该入口已接入 build --config <file> [--json]，输出使用配置 output.directory。快照交接及后续单提交设计见 [决策 0012](decisions/0012-build-cli-snapshot-handoff.md)。
 
 2026-11-12：可运行 inspect、init、content list/add/remove、含引用检查的 check 和只读 plan。comments 尚未实现，返回不支持。内容包 v1 已通过库入口实现转换与原子写出；2026-11-13 已增加最小 Astro 站点构建库，默认主题与搜索已实现，插件仍待开发。
+
+## 本地开发与验证
 
 开发运行版本固定 Node 26.13.0（.node-version），pnpm 11.25.0。package.json 的 Node 范围兼容 pnpm 自身携带的 24.22.1；本轮业务测试运行于 Node 26.13.0。运行 pnpm exec node --version 可核对真正执行脚本的 Node。依赖精确固定并提交 pnpm-lock.yaml；无须真实 Vault 或云凭据。
 
@@ -36,11 +38,11 @@ build 编译 TypeScript 并复制 Windows 和 POSIX 事务辅助脚本到 dist�
 
 ## Obsidian 桌面插件
 
-从仓库根运行 `pnpm run build` 和 `pnpm run build:obsidian`。后者会运行 `pnpm run typecheck:obsidian` 并将插件安装文件写到 `apps/obsidian-plugin/dist/corkoro`。CI 通过 `pnpm run verify:obsidian` 构建并验证安装包独立加载。真实桌面安装、选文和预览按[插件验收手册](../apps/obsidian-plugin/README.md)进行。
+从仓库根运行 `pnpm run build` 和 `pnpm run build:obsidian`。后者会运行 `pnpm run typecheck:obsidian` 并将插件安装文件写到 `apps/obsidian-plugin/dist/corkoro`。CI 通过 `pnpm run verify:obsidian` 构建并验证安装包独立加载。源码安装和本地回归步骤见[插件开发说明](../apps/obsidian-plugin/README.md)。发行包首装、公开网址与站内搜索的验收结果见[图文使用手册](obsidian-plugin-guide.md)。
 
-插件使用配套 CLI 和用户指定的本地 Node。用户显式启动的预览服务会在插件停止预览、卸载或父进程退出时关闭。远端部署继续使用下文的 CLI 流程。
+插件使用配套 CLI 和用户指定的本地 Node。用户显式启动的预览服务会在插件停止预览、卸载或父进程退出时关闭。面板通过配套 CLI 提交和推送。
 
-查看发布差异时，在插件设置填写博客仓库本地目录和已有发布分支。先构建，然后在博客面板点「查看发布差异」。它调用 `pnpm corkoro compare-site --out-dir <目录> --repo <本地仓库根目录> --branch <分支> --json`，读取当前构建和该本地分支。结果展示新增、更新、未变化、保留及冲突文件。核对差异后点击「确认并提交到本地分支」。目标分支须未被任何工作区检出。面板显示基准提交、新提交和快照标识，设置 GitHub 地址后可直接在面板确认推送、查询 Pages 状态。设置页的「测试连接」先检查桌面协议 2，再扫描 Vault。推送结果未知时在博客面板点「核对推送状态」。首次连接和重试步骤见[插件使用指南](obsidian-plugin-guide.md)。
+查看发布差异时，在插件设置填写博客仓库本地目录和已有发布分支。先构建，然后在博客面板点「查看发布差异」。它调用 `pnpm corkoro compare-site --out-dir <目录> --repo <本地仓库根目录> --branch <分支> --json`，读取当前构建和该本地分支。核对新增、更新和「本次移除」，同时检查保留、未变化及冲突文件。用新 Vault 发布到已有站点时，「本次移除」可能包含旧文章及其资源，确认推送并完成 Pages 部署后，旧网址才会下线。核对差异后点击「确认并提交到本地分支」。目标分支须未被任何工作区检出。面板显示基准提交、新提交和快照标识，设置 GitHub 地址后可直接在面板确认推送、查询 Pages 状态。设置页的「测试连接」先检查桌面协议 2，再扫描 Vault。推送结果未知时在博客面板点「核对推送状态」。首次连接和重试步骤见[插件使用指南](obsidian-plugin-guide.md)。
 
 ## 站点地址准备
 
