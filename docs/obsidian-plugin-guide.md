@@ -1,6 +1,6 @@
 # Corkoro Obsidian 桌面插件使用手册
 
-适用于桌面插件 0.6.1。更新于 2026 年 11 月 30 日。
+适用于桌面插件 0.6.1。更新于 2026 年 12 月 2 日。
 
 Corkoro 可以在 Obsidian 中选择要公开的文章、检查引用、构建并预览静态博客。要发布到 GitHub Pages，由你准备博客仓库，在插件中核对差异并提交本地分支，随后确认推送并查询 Pages 状态。
 
@@ -84,6 +84,8 @@ pnpm run build:obsidian
 ## 4. 发布到 GitHub Pages
 
 ### 首次准备
+
+**新库首次发布到已有博客时，先展开「查看发布差异 → 本次移除」。** Corkoro 会按新库这一次的构建更新整个站点。旧站由 Corkoro 发布过的文章，即使从未出现在新库中，也可能随本次部署下线；只被旧文章引用的图片也可能一起移除。如果列表中有需要保留的页面或图片，请先回到维护原博客的库，把新文章加入那里的发布清单，重新构建并核对差异。
 
 准备独立的 GitHub 博客产物仓库，在本机配置 Git 提交者和 Git HTTPS 凭据。发布分支应在本地和远端都已有提交。使用分支发布时，可在该分支根目录预先放置空的 `.nojekyll`，让 Pages 直接提供静态产物。到 GitHub 仓库的 **Settings → Pages** 选择 **Deploy from a branch**、发布分支和 `/(root)`。[GitHub Pages 官方说明](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)
 
@@ -172,5 +174,13 @@ pnpm --silent corkoro status --repo OWNER/BLOG --branch $branch --expected $loca
 | 在站内搜索 `Retireprobe` | 找到该文章 | 零条结果 |
 | 在站内搜索「插件」并打开保留文章 | 找到，HTTP 200 | 找到，HTTP 200 |
 | 打开保留文章引用的共用图片 | HTTP 200 | 同一图片地址返回 HTTP 200 |
+
+### 0.6.1 从正式安装包发布第一篇文章
+
+在 Windows 的 Obsidian 1.15.1 中，用 GitHub Release 的完整安装包安装到新库。「测试连接」直接通过；扫描得到两篇人工笔记，在面板中只选择「首装公开样例」。本地预览首页链接到 `first-install/`，打开后可读到样例正文。
+
+从面板把该构建推送到已有 Pages 验收站（`a229b75a`）后，公开首页和新文章都返回 HTTP 200，原文章 `acceptance/` 返回 404，与提交前的移除列表一致。
+
+验收后另建恢复提交 `183bce92`，其文件树与验收前的 `39ac27d1` 完全一致。2026-12-02 从公开站点复查：首页重新链接到原文章，正文和原图片均返回 HTTP 200；临时文章返回 404。站内搜索「插件」能找到原文章，搜索临时正文中的 `Lantern` 返回零条结果。
 
 更多细节见[发布范围协议](publication.md)和[运行手册](runbook.md)。
