@@ -25,6 +25,39 @@ with tempfile.TemporaryDirectory(prefix="corkoro-desktop-") as temp:
     assert subprocess.run(install, cwd=work).returncode != 0
     assert json.loads(settings_file.read_text("utf-8")) == settings
 
+    upgrade = [install[0], install[1], "--upgrade", install[2]]
+    plugin = settings_file.parent
+    extra = plugin / "user-notes.txt"
+    extra.write_text("keep", encoding="utf-8")
+    original = dict(settings, cliPath="previous-cli", custom={"nested": True})
+    settings_file.write_text(json.dumps(original), encoding="utf-8")
+    old_main = b"// previous plugin"
+    (plugin / "main.js").write_bytes(old_main)
+    # Fail after the old directory has moved, before the new one is active.
+    fault = work / "fail-promotion.mjs"
+    fault.write_text("""
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { syncBuiltinESMExports } from 'node:module';
+const rename = fs.rename;
+fs.rename = async (from, to) => {
+  if (path.basename(from) === 'new' && path.basename(to) === 'corkoro')
+    throw Error('injected promotion failure');
+  return rename(from, to);
+};
+syncBuiltinESMExports();
+""", encoding="utf-8")
+    failure = subprocess.run(["node", "--import", fault.as_uri(), *upgrade[1:]],
+                             cwd=work, capture_output=True)
+    assert failure.returncode != 0 and b"injected promotion failure" in failure.stderr
+    assert (plugin / "main.js").read_bytes() == old_main
+    assert json.loads(settings_file.read_text("utf-8")) == original
+    for _ in range(2):
+        subprocess.run(upgrade, cwd=work, check=True)
+        assert json.loads(settings_file.read_text("utf-8")) == dict(original, **settings)
+        assert (plugin / "main.js").read_bytes() == (kit / "corkoro/main.js").read_bytes()
+        assert extra.read_text("utf-8") == "keep"
+
     def run(*args):
         result = subprocess.run([*cli, *map(str, args), "--json"], cwd=work,
                                 capture_output=True, encoding="utf-8", timeout=180)

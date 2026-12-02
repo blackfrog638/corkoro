@@ -17,6 +17,17 @@ node install.mjs "你的 Obsidian 库路径"
 
 ## 从旧版桌面包升级
 
-关闭该 Vault。将新版 ZIP 解压到一个新目录，运行 `pnpm install --prod --frozen-lockfile`。把原运行时目录改名作为备份，然后将新版目录移动到原运行时的完整路径。将新版 `corkoro` 目录里的 `main.js`、`manifest.json` 和 `styles.css` 复制到库内已有的插件目录。保留该目录里的 `data.json`，它保存原有 CLI 路径和插件设置。重新打开库，确认插件版本为 0.6.3，并点「测试连接」。
+关闭要升级的 Vault，保留旧运行时目录。将带有 `--upgrade` 安装器的新版 ZIP 解压到 Vault 外的新固定目录。在新目录执行：
+
+```sh
+pnpm install --prod --frozen-lockfile
+node install.mjs --upgrade "你的 Obsidian 库路径"
+```
+
+使用自定义配置目录时，把目录名放在最后一个参数。安装器更新插件文件和本机 Node、CLI 路径，保留其他插件设置与选文。可以重复执行。重新打开库，点击「测试连接」并构建预览。已经发布的 0.6.3 ZIP 使用[该版本的手工升级步骤](https://github.com/blackfrog638/corkoro/blob/obsidian-0.6.3/tools/desktop/INSTALL.md#从旧版桌面包升级)。
+
+### 安装意外中断时
+
+普通切换错误会触发回滚。如果进程被强制关闭或回滚遇到文件占用，请保持 Vault 关闭，确认安装器已经退出，再检查 Obsidian 配置目录内的 `.corkoro-install-work`。若 `plugins/corkoro` 缺失且工作目录中有 `previous`，先把 `previous` 移回 `plugins/corkoro`，其中包含完整旧插件和设置。把残留工作目录改名留存，再重试升级。保留旧运行时，直到确认新版可用。
 
 站点配置了 `site.address` 后，点击「构建并预览」，从预览页脚的「RSS 订阅」复制链接。正式发布后，请使用公开站点的同一入口订阅。
