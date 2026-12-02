@@ -112,6 +112,11 @@ test(
     );
     assert.match(home, /href="\/blog\/%E4%B8%AD%E6%96%87\/"/);
     assert.match(home, /https:\/\/example.org\/blog\//);
+    assert.ok(home.includes('type="application/rss+xml" title="RSS" href="/blog/feed/rss.xml"'));
+    const feed = await fs.readFile(path.join(active.siteDirectory, "feed/rss.xml"), "utf8");
+    assert.equal(feed.match(/<item>/g)?.length, 2);
+    assert.ok(feed.includes("<link>https://example.org/blog/%E4%B8%AD%E6%96%87/</link>"));
+    assert.doesNotMatch(feed, /page-about|私人笔记/);
     const article = await fs.readFile(
       path.join(active.siteDirectory, "中文/index.html"),
       "utf8",

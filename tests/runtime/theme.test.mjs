@@ -5,6 +5,7 @@ import {
   digestJson,
 } from "../../dist/packages/content-contract/src/bundle.js";
 import { defaultPages } from "../../dist/apps/web/src/theme.js";
+import { renderRss } from "../../dist/apps/web/src/rss.js";
 
 function sample({
   article = true,
@@ -52,6 +53,25 @@ function sample({
     assets: [],
   });
 }
+test("RSS follows the public article identity, site address and article selection", () => {
+  const bundle = sample();
+  bundle.manifest.site.address.base = "/";
+  const article = bundle.manifest.documents[0];
+  article.title = "中文 & <标题>\u0001";
+  article.route = "/中文/";
+  const feed = renderRss(bundle);
+  assert.ok(feed.includes("<title>中文 &amp; &lt;标题&gt;�</title>"));
+  assert.ok(feed.includes("<link>https://example.org/%E4%B8%AD%E6%96%87/</link>"));
+  const guid = '<guid isPermaLink="false">entry</guid>';
+  assert.ok(feed.includes(guid));
+  article.route = "/renamed/";
+  assert.ok(renderRss(bundle).includes(guid));
+  assert.doesNotMatch(renderRss(sample({ article: false })), /<item>/);
+  delete bundle.manifest.site.address;
+  assert.equal(renderRss(bundle), undefined);
+  assert.doesNotMatch(defaultPages(bundle)[0].html, /application\/rss\+xml|feed\/rss\.xml/);
+});
+
 test("default theme supplies accessible navigation and a title for a headingless document", () => {
   const pages = defaultPages(sample());
   const home = pages[0].html,
