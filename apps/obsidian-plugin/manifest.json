@@ -1,7 +1,7 @@
 {
   "id": "corkoro",
   "name": "Corkoro",
-  "version": "0.6.2",
+  "version": "0.6.3",
   "minAppVersion": "1.14.4",
   "description": "Select notes, check publication scope, and preview a Corkoro blog locally.",
   "author": "Corkoro contributors",
