@@ -1,6 +1,6 @@
 # Corkoro Obsidian 桌面插件使用手册
 
-适用于桌面插件 0.6.1。更新于 2026 年 12 月 2 日。
+适用于桌面插件 0.6.2。更新于 2026 年 12 月 2 日。
 
 Corkoro 可以在 Obsidian 中选择要公开的文章、检查引用、构建并预览静态博客。要发布到 GitHub Pages，由你准备博客仓库，在插件中核对差异并提交本地分支，随后确认推送并查询 Pages 状态。
 
@@ -17,12 +17,14 @@ flowchart LR
 
 使用 Obsidian 桌面版 1.14.4 或更新版本。第一次验收建议新建独立的测试 Vault，在 Obsidian 中打开一次，再关闭该库。
 
-首次安装请从 [GitHub Release](https://github.com/blackfrog638/corkoro/releases/tag/obsidian-0.6.1) 下载 `corkoro-desktop-0.6.1.zip`，解压到 Vault 外的固定目录。准备 Node 26.13.0 和 pnpm 11.25.0，在解压目录运行以下命令。安装程序会为指定库填好 Node 和 CLI 路径。重新打开库，启用插件并点击「测试连接」。
+首次安装请从 [GitHub Release](https://github.com/blackfrog638/corkoro/releases/tag/obsidian-0.6.2) 下载 `corkoro-desktop-0.6.2.zip`，解压到 Vault 外的固定目录。准备 Node 26.13.0 和 pnpm 11.25.0，在解压目录运行以下命令。安装程序会为指定库填好 Node 和 CLI 路径。重新打开库，启用插件并点击「测试连接」。
 
 ```sh
 pnpm install --prod --frozen-lockfile
 node install.mjs "你的 Obsidian 库路径"
 ```
+
+从 0.6.1 升级时，请按[发行包安装说明](https://github.com/blackfrog638/corkoro/blob/obsidian-0.6.2/tools/desktop/INSTALL.md#从-061-升级)保留运行时路径及原插件设置。
 
 已有配套 CLI、使用插件小包时，按下面的步骤手工配置。
 
@@ -66,7 +68,8 @@ pnpm run build:obsidian
 1. 保存正在编辑的笔记。点击「构建并预览」，成功后点击「在浏览器打开本地预览」。
 2. 检查首页、文章链接、图片和搜索。站点配置了项目子路径时，也检查导航和搜索是否仍然可用。
 3. 要移出一篇文章，在清单中点「停用」，然后重新构建。用「恢复」可沿用原文章 ID 和 URL 路径段。
-4. 验收完点击「停止预览」。
+4. 配置了 `site.address` 时，页脚提供「RSS 订阅」。阅读器通过此链接获取已选文章。撤回文章后，重新构建即可检查订阅源是否同步更新。
+5. 验收完点击「停止预览」。
 
 ![Corkoro 实际生成的博客首页，文章列表只显示第二篇](assets/obsidian-plugin/preview.png)
 
@@ -182,5 +185,9 @@ pnpm --silent corkoro status --repo OWNER/BLOG --branch $branch --expected $loca
 从面板把该构建推送到已有 Pages 验收站（`a229b75a`）后，公开首页和新文章都返回 HTTP 200，原文章 `acceptance/` 返回 404，与提交前的移除列表一致。
 
 验收后另建恢复提交 `183bce92`，其文件树与验收前的 `39ac27d1` 完全一致。2026-12-02 从公开站点复查：首页重新链接到原文章，正文和原图片均返回 HTTP 200；临时文章返回 404。站内搜索「插件」能找到原文章，搜索临时正文中的 `Lantern` 返回零条结果。
+
+### 0.6.2 从旧版升级并验证 RSS
+
+在 Windows 的独立测试库里，用 0.6.1 建立两篇文章的清单，按升级步骤安装 0.6.2 后，插件设置和站点配置的 SHA-256 摘要与升级前一致。在 Obsidian 1.15.0 的博客面板点击「构建并预览」，从页脚打开「RSS 订阅」，可见两篇文章的网址都包含配置的 `/blog/` 子路径。停用第一篇并重建后，浏览器和 .NET 订阅阅读组件均只读到第二篇，其 GUID 与原文链接保持一致。
 
 更多细节见[发布范围协议](publication.md)和[运行手册](runbook.md)。
