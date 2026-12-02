@@ -148,12 +148,16 @@ function convertDocument(doc: CapturedDocument, assetIds: Map<string, string>) {
         : n.type === "image"
           ? n.alt
           : "";
-  const heading =
-    body.type === "root"
-      ? body.children.find((n) => n.type === "heading" && n.depth === 1)
-      : undefined;
-  const title = heading ? plain(heading).trim() || doc.id : doc.id;
-  return { body, title };
+  let headingTitle = "";
+  if (body.type === "root") {
+    for (const node of body.children) {
+      if (node.type === "heading" && node.depth === 1) {
+        headingTitle = plain(node).trim();
+        if (headingTitle) break;
+      }
+    }
+  }
+  return { body, headingTitle };
 }
 
 export function createContentBundle(config: Config, analysis: Analysis) {
@@ -222,8 +226,10 @@ export function createContentBundle(config: Config, analysis: Analysis) {
   const articles = new Map(analysis.plan.articles.map((a) => [a.id, a]));
   const pages = new Map(analysis.plan.pages.map((p) => [p.id, p]));
   for (const doc of analysis.documents.values()) {
-    const { body, title } = convertDocument(doc, assetIds);
+    const { body, headingTitle } = convertDocument(doc, assetIds);
     const article = articles.get(doc.id);
+    const title = headingTitle ||
+      (article && path.posix.basename(doc.source, ".md").trim()) || doc.id;
     const segment = article
       ? article.slug
       : pages.get(doc.id)!.route.slice(1, -1);

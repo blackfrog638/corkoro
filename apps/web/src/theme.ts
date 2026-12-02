@@ -79,7 +79,7 @@ export function defaultPages(bundle: ContentBundle) {
     const body = bodies.get(doc.id)!;
     const hasTitle =
       "children" in body &&
-      body.children.some((n) => n.type === "heading" && n.depth === 1);
+      body.children.some((n) => n.type === "heading" && n.depth === 1 && plainText(n).trim());
     pages.push({
       slug,
       html: layout(

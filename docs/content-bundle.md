@@ -17,7 +17,7 @@
 | assets | id 与 base64 编码的资源字节 |
 | buildId | 除自身外的规范化 JSON 的 sha256 摘要 |
 
-文档标题取首个顶层一级标题的纯文字，缺失或空白时使用稳定 ID；frontmatter 不用于标题或授权。route 由配置 slug/页面路由编码，站点部署 base 在后续渲染阶段添加。去重规则解码后按 NFC、忽略大小写判断，与输入清单一致。输出顺序确定：文档沿已验证入口顺序，资源按 ID 排序，友链保留配置顺序。
+文档标题取首个有文字的顶层一级标题。缺少此标题时，文章使用去掉末尾 `.md` 的文件名（只取文件名，去除首尾空白）；文件名也没有可显示文字时使用稳定 ID。普通站点页仍以页面 ID 兜底。frontmatter 不用于标题或授权。route 由配置 slug/页面路由编码，站点部署 base 在后续渲染阶段添加。去重规则解码后按 NFC、忽略大小写判断，与输入清单一致。输出顺序确定：文档沿已验证入口顺序，资源按 ID 排序，友链保留配置顺序。
 
 内容树支持 root、paragraph、heading、blockquote、list、listItem、emphasis、strong、text、inlineCode、code、break、thematicBreak、link、image。链接目标为 document/id、asset/id 或 external/url。引用式链接展开；定义、YAML/TOML frontmatter 和语法位置丢弃；代码块保留 language 与正文，不保留附加 meta。双链别名作为文字保留，不二次解释成 Markdown。原始 HTML、笔记嵌入和锚点等仍按决策 0008 拒绝，Callout/公式尚无专用渲染。
 
