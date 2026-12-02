@@ -15,9 +15,9 @@ flowchart LR
 
 ## 1. 安装与连接 CLI
 
-使用 Obsidian 桌面版 1.14.4 或更新版本。第一次验收建议用独立的测试 Vault。
+使用 Obsidian 桌面版 1.14.4 或更新版本。第一次验收建议新建独立的测试 Vault，在 Obsidian 中打开一次，再关闭该库。
 
-首次安装请下载完整桌面包 `corkoro-desktop-0.6.1.zip`，解压到 Vault 外的固定目录。准备 Node 26.13.0 和 pnpm 11.25.0，在解压目录运行以下命令。安装程序会为指定库填好 Node 和 CLI 路径。重新打开库，启用插件并点击「测试连接」。
+首次安装请从 [GitHub Release](https://github.com/blackfrog638/corkoro/releases/tag/obsidian-0.6.1) 下载 `corkoro-desktop-0.6.1.zip`，解压到 Vault 外的固定目录。准备 Node 26.13.0 和 pnpm 11.25.0，在解压目录运行以下命令。安装程序会为指定库填好 Node 和 CLI 路径。重新打开库，启用插件并点击「测试连接」。
 
 ```sh
 pnpm install --prod --frozen-lockfile
@@ -76,7 +76,7 @@ pnpm run build:obsidian
 
 | 现象 | 怎么处理 |
 | --- | --- |
-| 测试连接失败 | 检查 Node 和 CLI 入口的绝对路径，确认仓库已安装依赖并运行过 `pnpm run build`。 |
+| 测试连接失败 | 检查 Node 和 CLI 入口的绝对路径。使用完整桌面包时，确认解压目录仍在原位，并在该目录执行 `pnpm install --prod --frozen-lockfile`。从源码安装时，在工具仓库安装依赖并运行 `pnpm run build`。 |
 | 提示先保存笔记 | 保存提示中的 Markdown，再重试。构建使用磁盘上的内容。 |
 | 构建中断，结果未知 | 点「预览已有构建」核对当前输出版本，再决定是否重试。 |
 | 选文操作中断，结果未知 | 先点「读取清单」，确认条目当前状态。 |
