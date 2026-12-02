@@ -4,7 +4,7 @@
 
 从安装到发布的完整操作见[图文使用手册](../../docs/obsidian-plugin-guide.md)。
 
-首次使用可下载 [0.6.2 完整桌面包](https://github.com/blackfrog638/corkoro/releases/tag/obsidian-0.6.2)，按[发行包安装步骤](../../tools/desktop/INSTALL.md)操作。
+首次使用可下载 [0.6.3 完整桌面包](https://github.com/blackfrog638/corkoro/releases/tag/obsidian-0.6.3)，按[发行包安装步骤](../../tools/desktop/INSTALL.md)操作。
 
 ## 从源码构建与安装
 

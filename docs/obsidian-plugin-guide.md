@@ -1,6 +1,6 @@
 # Corkoro Obsidian 桌面插件使用手册
 
-适用于桌面插件 0.6.2。更新于 2026 年 12 月 2 日。
+适用于桌面插件 0.6.3。更新于 2026 年 12 月 2 日。
 
 Corkoro 可以在 Obsidian 中选择要公开的文章、检查引用、构建并预览静态博客。要发布到 GitHub Pages，由你准备博客仓库，在插件中核对差异并提交本地分支，随后确认推送并查询 Pages 状态。
 
@@ -17,14 +17,14 @@ flowchart LR
 
 使用 Obsidian 桌面版 1.14.4 或更新版本。第一次验收建议新建独立的测试 Vault，在 Obsidian 中打开一次，再关闭该库。
 
-首次安装请从 [GitHub Release](https://github.com/blackfrog638/corkoro/releases/tag/obsidian-0.6.2) 下载 `corkoro-desktop-0.6.2.zip`，解压到 Vault 外的固定目录。准备 Node 26.13.0 和 pnpm 11.25.0，在解压目录运行以下命令。安装程序会为指定库填好 Node 和 CLI 路径。重新打开库，启用插件并点击「测试连接」。
+首次安装请从 [GitHub Release](https://github.com/blackfrog638/corkoro/releases/tag/obsidian-0.6.3) 下载 `corkoro-desktop-0.6.3.zip`，解压到 Vault 外的固定目录。准备 Node 26.13.0 和 pnpm 11.25.0，在解压目录运行以下命令。安装程序会为指定库填好 Node 和 CLI 路径。重新打开库，启用插件并点击「测试连接」。
 
 ```sh
 pnpm install --prod --frozen-lockfile
 node install.mjs "你的 Obsidian 库路径"
 ```
 
-从 0.6.1 升级时，请按[发行包安装说明](https://github.com/blackfrog638/corkoro/blob/obsidian-0.6.2/tools/desktop/INSTALL.md#从-061-升级)保留运行时路径及原插件设置。
+从旧版桌面包升级时，请按[发行包安装说明](https://github.com/blackfrog638/corkoro/blob/obsidian-0.6.3/tools/desktop/INSTALL.md#从旧版桌面包升级)保留运行时路径及原插件设置。
 
 已有配套 CLI、使用插件小包时，按下面的步骤手工配置。
 
@@ -189,5 +189,9 @@ pnpm --silent corkoro status --repo OWNER/BLOG --branch $branch --expected $loca
 ### 0.6.2 从旧版升级并验证 RSS
 
 在 Windows 的独立测试库里，用 0.6.1 建立两篇文章的清单，按升级步骤安装 0.6.2 后，插件设置和站点配置的 SHA-256 摘要与升级前一致。在 Obsidian 1.15.0 的博客面板点击「构建并预览」，从页脚打开「RSS 订阅」，可见两篇文章的网址都包含配置的 `/blog/` 子路径。停用第一篇并重建后，浏览器和 .NET 订阅阅读组件均只读到第二篇，其 GUID 与原文链接保持一致。
+
+### 0.6.3 无一级标题的笔记
+
+在 Windows 测试库中，用 0.6.2 选择只有正文的 `花园观察手记.md`，构建时显示文章 ID。升级到 0.6.3 后，插件设置、站点配置和笔记的文件摘要与升级前一致。在 Obsidian 1.15.1 的博客面板点击「构建并预览」，首页、文章页和 RSS 均显示「花园观察手记」。文章仍使用原路径 `/blog/garden/`，评论关联和 RSS GUID 仍为 `garden-acceptance`。
 
 更多细节见[发布范围协议](publication.md)和[运行手册](runbook.md)。
