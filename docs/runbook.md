@@ -14,7 +14,7 @@ POSIX 写入依赖 /usr/bin/python3 及上述系统工具。POSIX 后端以 0600
 
 ## 桌面发行包
 
-在仓库根运行 `pnpm run package:desktop`（打包机需要 Python 3），得到 `dist/corkoro-desktop-<插件版本>.zip`。压缩包包含已编译 CLI、原生事务助手、数据库迁移、插件及带截图的手册。用户端在解压目录安装锁定的生产依赖，再用 `node install.mjs` 安装到选定的 Vault。[发行包安装步骤](../tools/desktop/INSTALL.md)
+在仓库根运行 `pnpm run package:desktop`（打包机需要 Python 3），得到 `dist/corkoro-desktop-<插件版本>.zip`。压缩包包含已编译 CLI、原生事务助手、数据库迁移、插件及带截图的手册。用户端在解压目录安装锁定的生产依赖，再用 `node install.mjs` 安装到选定的 Vault。使用当前源码打出的包升级已有库时，关闭该库，在新版解压目录运行 `pnpm install --prod --frozen-lockfile` 和 `node install.mjs --upgrade "库路径" [配置目录名]`。重复升级和切换失败回滚由发行包 smoke 测试覆盖。[发行包安装步骤](../tools/desktop/INSTALL.md)
 
 ## 早期 CLI 实现记录（2026-11-12 至 11-14）
 
