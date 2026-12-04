@@ -53,3 +53,5 @@ BundleResult 包含 ok、exitCode、effect、bundlePath、buildId、diagnostics�
 提交后取消不撤销结果，可返回 CANCEL_AFTER_COMMIT 警告。`readContentBundle` 不返回 BundleResult，读取失败抛出异常；格式或内容校验失败抛出 code=INVALID_BUNDLE 的 Failure，调用方需捕获。
 
 零文章但有页面、profile 或 friends 可构建；完全空内容拒绝，旧包不变。部分撤回需重新构建才进入新包；已经发布的远端内容不会自动删除。恢复时不自动回放 .tmp，先读取 content.bundle.json，再以当前配置重新构建。详情见 [runbook](runbook.md)。
+
+文章的 `manifest.documents[]` 可附带 `taxonomy`，含可选的 `category` 文本和 `tags` 非空去重文本列表。无公开值时省略整个对象，页面不接受该字段。映射配置不进入公开包。

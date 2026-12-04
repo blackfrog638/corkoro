@@ -18,6 +18,7 @@ import {
 import { cancelled, diag, failure, Failure } from "./errors.js";
 import { parseMarkdown, type Reference } from "./markdown.js";
 import { validateAsset } from "./assets.js";
+import { readTaxonomy } from "./taxonomy.js";
 
 const relative = (root: string, p: string) =>
   path.relative(root, p).split(path.sep).join("/");
@@ -177,6 +178,40 @@ export async function analyze(
       });
     }
 
+    if (c.site.taxonomy) {
+      for (const article of plan.articles) {
+        const captured = documents.get(article.id);
+        const first = captured?.parsed.tree.children[0];
+        try {
+          if (first?.type !== "yaml") {
+            if (
+              captured &&
+              /^\uFEFF?---[ \t]*[\r\n]/u.test(captured.bytes.toString("utf8"))
+            )
+              throw new Error("请检查文章开头 YAML 属性的结束分隔符。");
+            continue;
+          }
+          const taxonomy = readTaxonomy(first.value, c.site.taxonomy);
+          if (taxonomy) article.taxonomy = taxonomy;
+        } catch (error) {
+          diagnostics.push({
+            ...diag(
+              "INVALID_ARTICLE_TAXONOMY",
+              "error",
+              (error as Error).message,
+            ),
+            location: {
+              kind: "source",
+              path: article.source,
+              assetRoot: null,
+              pointer: null,
+              line: 1,
+              column: 1,
+            },
+          });
+        }
+      }
+    }
     let index: string[] | undefined;
     async function fileIndex() {
       if (index) return index;

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { articleTaxonomy, taxonomySettings } from "./taxonomy.js";
 import { visit } from "jsonc-parser";
 import path from "node:path";
 import { commentsOriginSchema, siteAddressSchema } from "./site.js";
@@ -90,6 +91,7 @@ export const configSchema = z
     publication: z.strictObject({ entries: z.array(entrySchema) }),
     site: z.strictObject({
       title: text,
+      taxonomy: taxonomySettings.optional(),
       address: siteAddressSchema.optional(),
       commentsOrigin: commentsOriginSchema.optional(),
       profile: profileSchema.nullable(),
@@ -226,6 +228,7 @@ export const planSchema = z
         id: idSchema,
         source: z.string(),
         slug: slugSchema,
+        taxonomy: articleTaxonomy.optional(),
         reason: reasonSchema,
       }),
     ),

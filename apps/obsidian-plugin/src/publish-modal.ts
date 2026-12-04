@@ -667,7 +667,14 @@ export class PublishModal extends Modal {
     const list = this.contentEl.createEl("ul");
     for (const article of plan.articles)
       list.createEl("li", {
-        text: `文章 · ${article.source} → /${article.slug}/`,
+        text: [
+          `文章 · ${article.source} → /${article.slug}/`,
+          article.taxonomy?.category && "分类 " + article.taxonomy.category,
+          article.taxonomy?.tags &&
+            "标签 " + JSON.stringify(article.taxonomy.tags),
+        ]
+          .filter(Boolean)
+          .join(" · "),
       });
     for (const page of plan.pages)
       list.createEl("li", { text: `页面 · ${page.source} → ${page.route}` });

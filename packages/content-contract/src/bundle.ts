@@ -1,3 +1,4 @@
+import { articleTaxonomy } from "./taxonomy.js";
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import { commentsOriginSchema, siteAddressSchema } from "./site.js";
@@ -127,13 +128,16 @@ export const manifestSchema = z.strictObject({
   }),
   theme: configSchema.shape.theme,
   documents: z.array(
-    z.strictObject({
-      id: idSchema,
-      kind: z.enum(["article", "page"]),
-      route: publicRoute,
-      title: text,
-      contentHash: sha256,
-    }),
+    z
+      .strictObject({
+        id: idSchema,
+        kind: z.enum(["article", "page"]),
+        route: publicRoute,
+        title: text,
+        taxonomy: articleTaxonomy.optional(),
+        contentHash: sha256,
+      })
+      .refine((doc) => doc.kind === "article" || !doc.taxonomy),
   ),
   assets: z.array(
     z.strictObject({

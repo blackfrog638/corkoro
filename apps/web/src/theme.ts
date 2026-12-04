@@ -1,3 +1,4 @@
+import { topics } from "./topics.js";
 import type {
   ContentBundle,
   ContentNode,
@@ -16,8 +17,10 @@ export function defaultPages(bundle: ContentBundle) {
   const { render, local } = contentRenderer(bundle);
   const { site, documents, theme } = bundle.manifest;
   const bodies = new Map(bundle.documents.map((d) => [d.id, d.body]));
+  const { indexes, badges } = topics(documents, local);
   const navItems = [
     { title: "首页", route: "/" },
+    ...indexes,
     ...documents.filter((d) => d.kind === "page"),
     ...(site.friends.length ? [{ title: "友链", route: "/friends/" }] : []),
   ];
@@ -32,7 +35,7 @@ export function defaultPages(bundle: ContentBundle) {
           `<a href="${e(local(item.route))}"${local(item.route) === local(route) ? ' aria-current="page"' : ""}>${e(item.title)}</a>`,
       )
       .join("");
-    return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${e(route === "/" ? site.title : title + " · " + site.title)}</title>${site.address ? `<link rel="canonical" href="${e(site.address.origin + local(route))}">` : ""}${rssUrl ? `<link rel="alternate" type="application/rss+xml" title="RSS" href="${rssUrl}">` : ""}<style>:root{color-scheme:${theme.settings.colorMode === "system" ? "light dark" : theme.settings.colorMode};--accent:${theme.settings.accentColor}}${defaultStyles}</style></head><body><a class="skip-link" href="#main-content">跳到正文</a><header class="shell site-header"><a class="brand" href="${e(local("/"))}">${e(site.title)}</a><nav aria-label="主导航">${navigation}</nav></header><main id="main-content" class="shell" tabindex="-1">${search}${body}</main><footer class="shell site-footer"><span>${e(site.title)}</span>${rssUrl ? `<a href="${rssUrl}">RSS 订阅</a>` : ""}<span>由 Corkoro 生成</span></footer></body></html>`;
+    return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${e(route === "/" ? site.title : title + " · " + site.title)}</title>${site.address ? `<link rel="canonical" href="${e(site.address.origin + local(route))}">` : ""}${rssUrl ? `<link rel="alternate" type="application/rss+xml" title="RSS" href="${rssUrl}">` : ""}<style>:root{color-scheme:${theme.settings.colorMode === "system" ? "light dark" : theme.settings.colorMode};--accent:${theme.settings.accentColor}}${defaultStyles}.topic-links{display:flex;flex-wrap:wrap;gap:.4rem 1rem;margin:.8rem 0;font-size:.92rem}.topic-links a,.topic-group{overflow-wrap:anywhere;max-width:100%}.topic-group{margin-top:2rem;scroll-margin-top:2rem}.topic-group li{margin:.5rem 0}</style></head><body><a class="skip-link" href="#main-content">跳到正文</a><header class="shell site-header"><a class="brand" href="${e(local("/"))}">${e(site.title)}</a><nav aria-label="主导航">${navigation}</nav></header><main id="main-content" class="shell" tabindex="-1">${search}${body}</main><footer class="shell site-footer"><span>${e(site.title)}</span>${rssUrl ? `<a href="${rssUrl}">RSS 订阅</a>` : ""}<span>由 Corkoro 生成</span></footer></body></html>`;
   };
   const profile = site.profile
     ? `<aside class="profile" aria-label="作者资料">${site.profile.avatar ? `<img class="avatar" src="${e(local("/assets/" + site.profile.avatar))}" alt="${e(site.profile.name)}" width="68" height="68">` : ""}<h2>${e(site.profile.name)}</h2><p>${e(site.profile.bio)}</p>${site.profile.socials.length ? `<div class="socials">${site.profile.socials.map((s) => `<a href="${e(s.url)}">${e(s.label)}</a>`).join("")}</div>` : ""}</aside>`
@@ -53,7 +56,7 @@ export function defaultPages(bundle: ContentBundle) {
           const excerpt =
             characters.slice(0, 140).join("") +
             (characters.length > 140 ? "…" : "");
-          return `<li class="article-row"><span class="article-number" aria-hidden="true">${String(index + 1).padStart(2, "0")}</span><div><h3><a href="${e(local(doc.route))}">${e(doc.title)}</a></h3>${excerpt ? `<p>${e(excerpt)}</p>` : ""}</div></li>`;
+          return `<li class="article-row"><span class="article-number" aria-hidden="true">${String(index + 1).padStart(2, "0")}</span><div><h3><a href="${e(local(doc.route))}">${e(doc.title)}</a></h3>${excerpt ? `<p>${e(excerpt)}</p>` : ""}${badges(doc)}</div></li>`;
         })
         .join("")}</ol></section>`
     : "";
@@ -79,13 +82,15 @@ export function defaultPages(bundle: ContentBundle) {
     const body = bodies.get(doc.id)!;
     const hasTitle =
       "children" in body &&
-      body.children.some((n) => n.type === "heading" && n.depth === 1 && plainText(n).trim());
+      body.children.some(
+        (n) => n.type === "heading" && n.depth === 1 && plainText(n).trim(),
+      );
     pages.push({
       slug,
       html: layout(
         doc.title,
         doc.route,
-        `<div class="reading"><a class="back-link" href="${e(local("/"))}">← 返回首页</a><article class="prose" data-content-id="${e(doc.id)}"><p class="eyebrow">${doc.kind === "article" ? "文章" : "页面"}</p>${hasTitle ? "" : `<h1>${e(doc.title)}</h1>`}${render(body)}</article>${doc.kind==="article" && site.commentsOrigin ? `<section id="comments" data-api="${e(site.commentsOrigin)}" data-id="${e(doc.id)}"><h2>评论</h2><p aria-live="polite" data-list-status>正在加载评论…</p><ol></ol><button type="button" data-more hidden>加载更多</button><form hidden><label>显示名<input name="displayName" maxlength="80" required autocomplete="nickname"></label><label>留言<textarea name="body" maxlength="4000" required rows="4"></textarea></label><button>提交评论</button><p role="status"></p></form><noscript>请启用 JavaScript 查看评论。</noscript></section><script type="module" src="${e(local("/comment-client.js"))}"></script>` : ""}</div>`,
+        `<div class="reading"><a class="back-link" href="${e(local("/"))}">← 返回首页</a>${badges(doc)}<article class="prose" data-content-id="${e(doc.id)}"><p class="eyebrow">${doc.kind === "article" ? "文章" : "页面"}</p>${hasTitle ? "" : `<h1>${e(doc.title)}</h1>`}${render(body)}</article>${doc.kind === "article" && site.commentsOrigin ? `<section id="comments" data-api="${e(site.commentsOrigin)}" data-id="${e(doc.id)}"><h2>评论</h2><p aria-live="polite" data-list-status>正在加载评论…</p><ol></ol><button type="button" data-more hidden>加载更多</button><form hidden><label>显示名<input name="displayName" maxlength="80" required autocomplete="nickname"></label><label>留言<textarea name="body" maxlength="4000" required rows="4"></textarea></label><button>提交评论</button><p role="status"></p></form><noscript>请启用 JavaScript 查看评论。</noscript></section><script type="module" src="${e(local("/comment-client.js"))}"></script>` : ""}</div>`,
       ),
     });
   }
@@ -98,5 +103,7 @@ export function defaultPages(bundle: ContentBundle) {
         `<div class="reading"><p class="eyebrow">友链</p><h1>在别处相遇</h1><ul class="friend-list">${site.friends.map((f) => `<li><h2><a href="${e(f.url)}">${e(f.name)}</a></h2>${f.description ? `<p>${e(f.description)}</p>` : ""}</li>`).join("")}</ul></div>`,
       ),
     });
+  for (const i of indexes)
+    pages.push({ slug: i.slug, html: layout(i.title, i.route, i.body) });
   return pages;
 }
