@@ -1,0 +1,82 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import os from "node:os";
+import { spawnSync } from "node:child_process";
+import { readTaxonomy } from "../../dist/packages/publisher/src/taxonomy.js";
+
+test("only configured text properties are public", () => {
+  const fields = { tags: "labels" };
+  assert.equal(
+    readTaxonomy("labels: [null, ' ']\ncategory: private", fields),
+    undefined,
+  );
+  assert.deepEqual(readTaxonomy("labels: single", fields), {
+    tags: ["single"],
+  });
+  for (const yaml of [
+    "labels: [true]",
+    "labels: [",
+    "private: &x secret\nlabels: *x",
+    "labels: a\nlabels: b",
+  ])
+    assert.throws(() => readTaxonomy(yaml, fields));
+});
+
+test("CLI previews and builds public topics and removes empty indexes", (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "topics-"));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const vault = path.join(root, "vault");
+  fs.cpSync("tests/fixtures/vault", vault, { recursive: true });
+  const config = path.join(vault, "网站/selected.config.json");
+  const read = (p) => fs.readFileSync(p, "utf8");
+  const c = JSON.parse(read(config));
+  c.output.directory = path.join(root, "output");
+  c.site.address = { origin: "https://example.org", base: "/blog/" };
+  const run = (command, ok = true) => {
+    fs.writeFileSync(config, JSON.stringify(c));
+    const r = spawnSync(
+      process.execPath,
+      ["dist/tools/cli/src/main.js", command, "--config", config, "--json"],
+      { encoding: "utf8" },
+    );
+    assert.equal(r.status === 0, ok, r.stdout + r.stderr);
+    return JSON.parse(r.stdout).data;
+  };
+  const first = path.join(vault, "文章/起步.md");
+  const input =
+    "---\nblog_category: 技术/工具\nblog_tags: ['<note>', é, ' e\u0301 ']\ntags: PRIVATE_VALUE\n---\n" +
+    read(first);
+  fs.writeFileSync(first, input);
+  for (const file of ["网站/关于.md", "未选择.md"])
+    fs.writeFileSync(
+      path.join(vault, file),
+      "---\nblog_tags: PRIVATE_VALUE\n---\n# 页面",
+    );
+  assert.equal(run("plan").articles[0].taxonomy, undefined);
+  c.site.taxonomy = { category: "blog_category", tags: "blog_tags" };
+  assert.deepEqual(run("plan").articles[0].taxonomy, {
+    category: "技术/工具",
+    tags: ["<note>", "é"],
+  });
+  let site = run("build").siteDirectory;
+  const html = (route) => read(path.join(site, route, "index.html"));
+  const tags = html("topics/tags");
+  assert.match(tags, /&lt;note&gt;（1 篇）/);
+  assert.ok(tags.includes("/blog/first-post/"));
+  assert.ok(!tags.includes("PRIVATE_VALUE"));
+  assert.match(html("topics/categories"), /技术\/工具/);
+  for (const route of ["", "first-post"]) {
+    const id = html(route).match(/\/blog\/topics\/tags\/#(term-\w+)/)[1];
+    assert.ok(tags.includes('id="' + id + '"'));
+  }
+  assert.equal(read(first), input);
+  fs.writeFileSync(first, input.replace("技术/工具", "[invalid]"));
+  run("build", false);
+  assert.equal(html("topics/tags"), tags);
+  c.publication.entries[0].publish = false;
+  site = run("build").siteDirectory;
+  assert.ok(!fs.existsSync(path.join(site, "topics/tags/index.html")));
+  assert.ok(!html("").includes("/topics/categories/"));
+});

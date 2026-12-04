@@ -237,6 +237,7 @@ export function createContentBundle(config: Config, analysis: Analysis) {
     payload.manifest.documents.push({
       id: doc.id,
       kind: article ? "article" : "page",
+      ...(article?.taxonomy ? { taxonomy: article.taxonomy } : {}),
       route: `/${encodeURIComponent(segment)}/`,
       title,
       contentHash: digestJson(body),
