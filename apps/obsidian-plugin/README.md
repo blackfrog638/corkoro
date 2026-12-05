@@ -1,5 +1,7 @@
 # Corkoro Obsidian 桌面插件
 
+新版产品方向、交互流程和界面草案统一在 [DESIGN.md](DESIGN.md) 编辑。下文介绍当前实现。
+
 在 Obsidian 里扫描笔记、管理公开清单、检查发布范围并预览本地博客。需要上线时，在面板核对已有 GitHub 博客分支的差异，提交到本地分支，再确认推送。适配层调用同一套 Corkoro CLI。站点资料、附件目录和主题设置沿用 Vault 内的 JSON 配置。[设计决策](../../docs/decisions/0018-obsidian-desktop-local-preview.md)
 
 从安装到发布的完整操作见[图文使用手册](../../docs/obsidian-plugin-guide.md)。
