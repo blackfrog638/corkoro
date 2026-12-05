@@ -14,6 +14,7 @@ CLI 支持检查与选择内容、生成公开内容包、构建 Astro 站点与
 
 ## 从这里开始
 
+- [Obsidian 插件产品设计](DESIGN.md) · 在这里记录使用反馈、修改新版流程与界面
 - [Agent 协作规则](AGENTS.md)
 - [架构与模块边界](docs/architecture.md)
 - [已确定的技术决策](docs/decisions/0001-project-boundaries.md)

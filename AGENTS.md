@@ -6,6 +6,7 @@
 
 ## 修改位置与边界
 
+- 涉及 Obsidian 插件产品或交互时，先读根目录的 [DESIGN.md](DESIGN.md)。新版设计集中更新在这里。草案不代表已确认的需求，已确认也不代表已实现。
 - 默认主题与站点生成/渲染器：`apps/web`；用户通过 Vault 内配置设置主题，不维护站点源码；评论与订阅服务：`apps/api`。
 - 内容转换及发布：`packages/publisher`；编辑器适配：`apps/obsidian-plugin`。
 - 发布核心不能导入 Obsidian API。文件系统、Vault 和远端传输通过适配层接入，按真实需求增加接口。
