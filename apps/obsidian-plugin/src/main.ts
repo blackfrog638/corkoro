@@ -4,6 +4,8 @@ import path from "node:path";
 import {
   FileSystemAdapter,
   MarkdownView,
+  Modal,
+  Notice,
   Plugin,
   PluginSettingTab,
   Setting,
@@ -12,7 +14,12 @@ import {
   configSchema,
   parseJson,
 } from "../../../packages/content-contract/src/index.js";
-import { canonical, forbidden } from "../../../packages/publisher/src/files.js";
+import { taxonomySettings } from "../../../packages/content-contract/src/taxonomy.js";
+import {
+  hash,
+  canonical,
+  forbidden,
+} from "../../../packages/publisher/src/files.js";
 import {
   checkDesktopProtocol,
   runGithub,
@@ -142,6 +149,79 @@ export default class CorkoroPlugin extends Plugin {
     }
   }
 
+  async taxonomySettings() {
+    const filename = await this.configFile();
+    const bytes = await readFile(filename);
+    const config = configSchema.parse(parseJson(bytes));
+    const mapping = config.site.taxonomy;
+    const names = new Set(["blog_category", "blog_tags", "tags"]);
+    for (const f of this.app.vault.getMarkdownFiles()) {
+      const props = this.app.metadataCache.getFileCache(f)?.frontmatter;
+      if (props) for (const k of Object.keys(props)) names.add(k);
+    }
+    const modal = new Modal(this.app);
+    modal.setTitle("文章分类与标签");
+    const root = modal.contentEl;
+    root.createEl("p", {
+      text: "保存后，下次构建会公开已选文章中这些属性的全部值。建议使用 blog_category 和 blog_tags，避免公开私人 tags。留空即关闭。",
+    });
+    const list = root.createEl("datalist", {
+      attr: { id: "corkoro-properties" },
+    });
+    for (const value of [...names].sort()) list.createEl("option", { value });
+    const field = (name: string, value: string | undefined) => {
+      let input!: HTMLInputElement;
+      new Setting(root).setName(name).addText((t) => {
+        input = t.inputEl;
+        input.setAttribute("list", list.id);
+        input.setAttribute("aria-label", name);
+        t.setPlaceholder("选择或输入属性名").setValue(value ?? "");
+      });
+      return input;
+    };
+    const category = field("分类属性", mapping?.category),
+      tags = field("标签属性", mapping?.tags);
+    const status = root.createEl("p", { attr: { role: "status" } });
+    new Setting(root).addButton((b) =>
+      b
+        .setButtonText("保存公开属性")
+        .setCta()
+        .onClick(async () => {
+          const a = category.value.trim(),
+            t = tags.value.trim();
+          const next =
+            a || t
+              ? { ...(a && { category: a }), ...(t && { tags: t }) }
+              : null;
+          if (!taxonomySettings.nullable().safeParse(next).success) {
+            status.setText("请填写有效且不同的属性名。");
+            return;
+          }
+          b.setDisabled(true);
+          try {
+            if ((await this.configFile()) !== filename)
+              throw new Error("配置路径已变化");
+            const result = await runCli(this.settings, "content taxonomy", [
+              JSON.stringify(next),
+              "--config",
+              filename,
+              "--version",
+              hash(bytes),
+            ]);
+            if (!result.ok) throw new Error(describeDiagnostics(result));
+            modal.close();
+            new Notice("设置已保存。请查看发布计划，再重新构建。");
+          } catch (error) {
+            status.setText(
+              String(error) +
+                "。请重新打开设置核对配置，并确认 CLI 与插件配套。",
+            );
+          }
+        }),
+    );
+    modal.open();
+  }
+
   async checkConnection() {
     await checkDesktopProtocol(this.settings);
     return this.inspectVault();
@@ -243,6 +323,18 @@ class CorkoroSettingsTab extends PluginSettingTab {
       "发布分支",
       "填写要比较的现有本地分支，例如 gh-pages。",
     );
+    new Setting(this.containerEl)
+      .setName("文章分类与标签")
+      .setDesc("选择已选文章中要公开的属性。")
+      .addButton((b) =>
+        b.setButtonText("设置公开属性").onClick(async () => {
+          try {
+            await this.plugin.taxonomySettings();
+          } catch (error) {
+            new Notice(String(error));
+          }
+        }),
+      );
     this.githubSettings();
     const connection = new Setting(this.containerEl).setName("CLI 连接");
     connection.addButton((button) =>

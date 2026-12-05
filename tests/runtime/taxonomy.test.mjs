@@ -55,7 +55,39 @@ test("CLI previews and builds public topics and removes empty indexes", (t) => {
       "---\nblog_tags: PRIVATE_VALUE\n---\n# 页面",
     );
   assert.equal(run("plan").articles[0].taxonomy, undefined);
-  c.site.taxonomy = { category: "blog_category", tags: "blog_tags" };
+  const mapping = { category: "blog_category", tags: "blog_tags" };
+  const invoke = (...args) => {
+    const r = spawnSync(
+      process.execPath,
+      [
+        "dist/tools/cli/src/main.js",
+        "content",
+        ...args,
+        "--config",
+        config,
+        "--json",
+      ],
+      { encoding: "utf8" },
+    );
+    const result = JSON.parse(r.stdout);
+    assert.equal(r.status, result.exitCode);
+    return result;
+  };
+  const old = invoke("list").configVersion;
+  const save = (value, version) =>
+    invoke("taxonomy", JSON.stringify(value), "--version", version);
+  assert.equal(save({ category: "x", tags: "x" }, old).exitCode, 2);
+  const updated = save(mapping, old);
+  assert.equal(updated.effect, "committed");
+  assert.equal(save(null, old).diagnostics[0].code, "CONFIG_CHANGED");
+  assert.equal(save(mapping, updated.configVersion).data.changed, false);
+  assert.deepEqual(JSON.parse(read(config)), {
+    ...c,
+    site: { ...c.site, taxonomy: mapping },
+  });
+  assert.equal(save(null, updated.configVersion).effect, "committed");
+  assert.deepEqual(JSON.parse(read(config)), c);
+  c.site.taxonomy = mapping;
   assert.deepEqual(run("plan").articles[0].taxonomy, {
     category: "技术/工具",
     tags: ["<note>", "é"],
