@@ -154,3 +154,7 @@ github push <repo> <remote> <branch> <output-directory> <expected-remote-commit>
 ```
 
 remotes 返回可选择的远端名称和推送地址。clone 在新目录建立只含指定分支的裸仓库，test 检查本地分支存在并返回远端提交号。push 重新捕获构建、匹配快照标识并复用 upload:site 的远端基准检查。成功时标准输出为操作结果 JSON；失败返回非零退出码和带 diagnostics 的 JSON，退出 5 时须先重新核对远端提交号。
+
+## 设置文章公开属性
+
+`content taxonomy <mapping-json|null> --config <file> --version <configVersion> [--json]` 仅替换 `site.taxonomy`。从同一配置的 `content list --json` 获取版本。将 `{"category":"blog_category","tags":"blog_tags"}` 作为单个参数传入，可省略一项。传入字面量 `null` 删除映射。详见[操作手册](runbook.md#文章分类与标签)。

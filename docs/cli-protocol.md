@@ -133,3 +133,5 @@ build 使用同一 envelope；data 为 { buildId, outputDirectory, siteDirectory
 ## preview 扩展（2026-11-14）
 
 参数与长运行就绪语义见 [CLI 契约](cli.md) 和 [预览决策](decisions/0013-local-preview.md)。使用统一 envelope，启动成功 data={url, buildId}、effect=none、configVersion=null；启动失败 data=null。七命令有限模型不覆盖 HTTP 服务生命周期。
+
+`content taxonomy` 成功返回 `data: { taxonomy, changed }`，关闭时 taxonomy 为 null。无变化返回 effect none。版本不匹配返回 CONFIG_CHANGED（4），非法映射返回 INVALID_ARGUMENT（2）。提交未知按配置事务规则重读。

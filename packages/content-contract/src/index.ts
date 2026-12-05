@@ -149,6 +149,7 @@ export const commandSchema = z.enum([
   "build",
   "inspect",
   "init",
+  "content taxonomy",
   "content list",
   "content add",
   "content remove",
@@ -422,6 +423,12 @@ export const envelopeSchema = z
       case "plan":
         schema = planSchema;
         break;
+      case "content taxonomy":
+        schema = z.strictObject({
+          taxonomy: taxonomySettings.nullable(),
+          changed: z.boolean(),
+        });
+        break;
       case "content list":
         schema = z.strictObject({ entries: z.array(entrySchema) });
         break;
@@ -441,6 +448,12 @@ export const envelopeSchema = z
 export type Envelope = z.infer<typeof envelopeSchema>;
 
 // The JSON visitor detects duplicate decoded keys (including escaped spellings).
+export function parseMapping(value: string) {
+  return taxonomySettings
+    .nullable()
+    .parse(parseJson(new TextEncoder().encode(value)));
+}
+
 export function parseJson(bytes: Uint8Array): unknown {
   let input = new TextDecoder("utf-8", { fatal: true })
     .decode(bytes)
@@ -501,6 +514,10 @@ export const requestSchema = z
     port: z.number().int().min(0).max(65535).optional(),
     slug: slugSchema.optional(),
     id: idSchema.optional(),
+    version: z
+      .string()
+      .regex(/^sha256:[a-f0-9]{64}$/)
+      .optional(),
     target: z.string().min(1).optional(),
   })
   .superRefine((r, ctx) => {
@@ -534,9 +551,18 @@ export const requestSchema = z
                   ? ["source", "format", "config", "outDir"]
                   : r.command === "content add"
                     ? ["config", "slug", "target"]
-                    : r.command === "content remove"
-                      ? ["config", "target"]
-                      : ["config"];
+                    : r.command === "content taxonomy"
+                      ? ["config", "version", "target"]
+                      : r.command === "content remove"
+                        ? ["config", "target"]
+                        : ["config"];
+    if (r.command === "content taxonomy") {
+      try {
+        parseMapping(r.target ?? "");
+      } catch {
+        ctx.addIssue({ code: "custom", message: "Invalid taxonomy mapping" });
+      }
+    }
     const allowed = new Set([
       ...required,
       ...(r.command === "preview" ? ["port"] : []),

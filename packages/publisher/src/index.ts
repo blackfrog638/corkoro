@@ -3,6 +3,7 @@ import path from "node:path";
 import { randomUUID } from "node:crypto";
 import {
   configSchema,
+  parseMapping,
   requestSchema,
   envelopeSchema,
   entrySchema,
@@ -41,6 +42,7 @@ export type Request = {
   port?: number;
   slug?: string;
   id?: string;
+  version?: string;
   target?: string;
 };
 export async function execute(
@@ -81,9 +83,12 @@ export async function execute(
       result.exitCode = diagnosticExitCode(result.diagnostics);
     } else {
       let filename = path.resolve(req.config!);
-      const write = ["init", "content add", "content remove"].includes(
-        req.command,
-      );
+      const write = [
+        "init",
+        "content add",
+        "content remove",
+        "content taxonomy",
+      ].includes(req.command);
       if (write) {
         transaction = await openTransaction(filename, signal);
         filename = transaction.target;
@@ -127,6 +132,21 @@ export async function execute(
         c = loaded.config;
         original = loaded.bytes;
         result.configVersion = loaded.version;
+        if (req.command === "content taxonomy") {
+          if (req.version !== loaded.version)
+            throw new Failure(
+              "CONFIG_CHANGED",
+              4,
+              "配置已更改，请重新打开分类与标签设置。",
+            );
+          const taxonomy = parseMapping(req.target!);
+          const changed =
+            c.site.taxonomy?.category !== taxonomy?.category ||
+            c.site.taxonomy?.tags !== taxonomy?.tags;
+          if (taxonomy) c.site.taxonomy = taxonomy;
+          else delete c.site.taxonomy;
+          result.data = { taxonomy, changed };
+        }
         if (req.command === "content list")
           result.data = { entries: c.publication.entries };
         if (req.command === "check" || req.command === "plan") {
