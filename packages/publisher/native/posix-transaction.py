@@ -67,7 +67,9 @@ def commit():
     if request.get("action") == "install-state":
         result = exclusive(parent_fd, os.fsencode(os.path.basename(request["stage"])),
                            parent_fd, b".corkoro-state", 1 if linux else 4)
-        if result and ctypes.get_errno() != errno.EEXIST:
+        # A competing initializer may already have populated the destination.
+        # The caller still verifies its marker and acquires the normal lock.
+        if result and ctypes.get_errno() not in (errno.EEXIST, errno.ENOTEMPTY):
             raise OSError(ctypes.get_errno(), "install transaction directory")
         reply(status="ready")
         request = json.loads(input())

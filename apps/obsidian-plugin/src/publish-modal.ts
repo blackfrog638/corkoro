@@ -33,6 +33,7 @@ export class PublishModal extends Modal {
   private failed = false;
   private context?: Context;
   private selection?: z.infer<typeof syncedSelection>;
+  private showConfig = false;
   private missing = false;
   private query = "";
   private queued = false;
@@ -51,6 +52,7 @@ export class PublishModal extends Modal {
   }
 
   onOpen() {
+    this.showConfig = false;
     this.visible = true;
     this.message = "";
     this.query = "";
@@ -101,6 +103,22 @@ export class PublishModal extends Modal {
     }
 
     const settings = this.plugin.settings;
+    if (this.context) {
+      const details = root.createEl("details");
+      details.open = this.showConfig;
+      details.ontoggle = () => {
+        if (details.isConnected) this.showConfig = details.open;
+      };
+      details.createEl("summary", {
+        text: "网站配置 · " + settings.configPath,
+      });
+      const refresh = details.createEl("button", {
+        text: this.selection ? "刷新并同步选文" : "刷新配置",
+      });
+      refresh.disabled = this.busy;
+      refresh.onclick = () => void this.act(() => this.load());
+      details.createEl("pre", { text: this.context.json });
+    }
     if (!this.selection || !this.context) {
       const row = new Setting(root)
         .setName("网站配置")
@@ -139,7 +157,7 @@ export class PublishModal extends Modal {
           .setDesc(
             "目录 " +
               ctx.root +
-              "。启用后，只有此属性为 true 的文章纳入清单。false 或缺少属性会停用文章。可在设置中更换属性名。",
+              "。启用后显示文章清单、构建预览和发布入口。只有此属性为 true 的文章纳入清单。false 或缺少属性会停用文章。可在设置中更换属性名。",
           )
           .addButton((b) =>
             b
@@ -371,6 +389,28 @@ export class PublishModal extends Modal {
     summary.createEl("p", {
       text: `基准提交 ${report.commit} · 构建 ${report.buildId.slice(7, 19)}`,
     });
+    const paths = new Map(
+      this.selection!.entries.map((e) => [
+        e.slug.normalize("NFC") + "/index.html",
+        e.source,
+      ]),
+    );
+    const changes = summary.createEl("details");
+    changes.open = true;
+    changes.createEl("summary", {
+      text: "已登记文章的页面变化 · 对比本地发布分支",
+    });
+    const changed = changes.createEl("ul", { cls: "corkoro-plan" });
+    for (const [label, files] of [
+      ["新增", report.add],
+      ["更新", report.update],
+      ["移除", report.remove],
+    ] as const)
+      for (const file of files) {
+        const source = paths.get(file.normalize("NFC"));
+        if (source) changed.createEl("li", { text: label + " · " + source });
+      }
+    if (!changed.children.length) changes.remove();
     const identities = summary.createEl("details");
     identities.createEl("summary", { text: "构建和快照信息" });
     identities.createEl("p", { text: outputDirectory });
@@ -760,6 +800,10 @@ export class PublishModal extends Modal {
       list.createEl("li", {
         text: [
           `文章 · ${article.source} → /${article.slug}/`,
+          article.details?.title,
+          article.details?.date,
+          article.details?.summary,
+          article.details?.cover && "封面 " + article.details.cover,
           article.taxonomy?.category && "分类 " + article.taxonomy.category,
           article.taxonomy?.tags &&
             "标签 " + JSON.stringify(article.taxonomy.tags),

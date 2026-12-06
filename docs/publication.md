@@ -182,3 +182,5 @@ Vault 内单个配置文件的 publication.entries 是当前站点唯一的文�
 ## 显式属性选文
 
 [决策 0020](decisions/0020-property-selection.md)增加显式选择操作 `content sync`。桌面用户首次为指定配置、源目录和属性启用该操作后，插件自动更新清单。单独执行 inspect、check、plan、build 不会触发此操作。
+
+0.8.0 的 `content taxonomy` 映射新增 date、summary、cover、title、slug。网址由显式选文同步更新，其他字段随已选文章构建。见[决策 0021](decisions/0021-article-details.md)。

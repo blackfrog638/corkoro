@@ -18,7 +18,7 @@ import {
 import { cancelled, diag, failure, Failure } from "./errors.js";
 import { parseMarkdown, type Reference } from "./markdown.js";
 import { validateAsset } from "./assets.js";
-import { readTaxonomy } from "./taxonomy.js";
+import { readDetails, readTaxonomy } from "./taxonomy.js";
 
 const relative = (root: string, p: string) =>
   path.relative(root, p).split(path.sep).join("/");
@@ -193,6 +193,8 @@ export async function analyze(
           }
           const taxonomy = readTaxonomy(first.value, c.site.taxonomy);
           if (taxonomy) article.taxonomy = taxonomy;
+          const details = readDetails(first.value, c.site.taxonomy);
+          if (details) article.details = details;
         } catch (error) {
           diagnostics.push({
             ...diag(
@@ -383,6 +385,43 @@ export async function analyze(
             },
           });
         }
+      }
+    }
+    for (const article of plan.articles) {
+      const cover = article.details?.cover;
+      if (!cover) continue;
+      cancelled(signal);
+      try {
+        const file =
+          cover.startsWith("[[") && cover.endsWith("]]")
+            ? cover.slice(2, -2)
+            : cover;
+        if (
+          !file ||
+          path.isAbsolute(file) ||
+          file.includes(":") ||
+          file.includes("\\") ||
+          file.split("/").includes("..")
+        )
+          throw new Failure("PATH_OUT_OF_SCOPE", 3);
+        await captureAsset(
+          path.resolve(root, file),
+          reason("REFERENCED_ASSET", "cover", article.id),
+        );
+      } catch (e) {
+        const err = failure(e, "MISSING_TARGET");
+        if (err.exitCode !== 3) throw err;
+        diagnostics.push({
+          ...diag(err.code, "error", "请核对封面路径与允许的附件目录。"),
+          location: {
+            kind: "source",
+            path: article.source,
+            assetRoot: null,
+            pointer: null,
+            line: 1,
+            column: 1,
+          },
+        });
       }
     }
     if (c.site.profile?.avatar) {

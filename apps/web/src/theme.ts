@@ -40,7 +40,20 @@ export function defaultPages(bundle: ContentBundle) {
   const profile = site.profile
     ? `<aside class="profile" aria-label="作者资料">${site.profile.avatar ? `<img class="avatar" src="${e(local("/assets/" + site.profile.avatar))}" alt="${e(site.profile.name)}" width="68" height="68">` : ""}<h2>${e(site.profile.name)}</h2><p>${e(site.profile.bio)}</p>${site.profile.socials.length ? `<div class="socials">${site.profile.socials.map((s) => `<a href="${e(s.url)}">${e(s.label)}</a>`).join("")}</div>` : ""}</aside>`
     : "";
-  const articles = documents.filter((d) => d.kind === "article");
+  const articles = documents
+    .filter((d) => d.kind === "article")
+    .sort((a, b) =>
+      (b.details?.date ?? "").localeCompare(a.details?.date ?? ""),
+    );
+  const media = (doc: (typeof documents)[number]) => {
+    const { date, cover } = doc.details ?? {};
+    return (
+      (date ? `<time datetime="${e(date)}">${e(date)}</time>` : "") +
+      (cover
+        ? `<img style="display:block;width:100%;max-height:20rem;object-fit:cover;border-radius:.6rem;margin-block:.8rem" loading="lazy" src="${e(local("/assets/" + cover))}" alt="${e(doc.title)}">`
+        : "")
+    );
+  };
   const articleList = articles.length
     ? `<section id="articles" aria-labelledby="articles-title"><div class="section-title"><h2 id="articles-title">文章</h2><span>${articles.length} 篇</span></div><ol class="article-list">${articles
         .map((doc, index) => {
@@ -54,9 +67,10 @@ export function defaultPages(bundle: ContentBundle) {
             : "";
           const characters = Array.from(text);
           const excerpt =
+            doc.details?.summary ??
             characters.slice(0, 140).join("") +
-            (characters.length > 140 ? "…" : "");
-          return `<li class="article-row"><span class="article-number" aria-hidden="true">${String(index + 1).padStart(2, "0")}</span><div><h3><a href="${e(local(doc.route))}">${e(doc.title)}</a></h3>${excerpt ? `<p>${e(excerpt)}</p>` : ""}${badges(doc)}</div></li>`;
+              (characters.length > 140 ? "…" : "");
+          return `<li class="article-row"><span class="article-number" aria-hidden="true">${String(index + 1).padStart(2, "0")}</span><div><h3><a href="${e(local(doc.route))}">${e(doc.title)}</a></h3>${media(doc)}${excerpt ? `<p>${e(excerpt)}</p>` : ""}${badges(doc)}</div></li>`;
         })
         .join("")}</ol></section>`
     : "";
@@ -79,7 +93,15 @@ export function defaultPages(bundle: ContentBundle) {
       /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(slug)
     )
       throw new Error("SITE_ROUTE_UNSUPPORTED");
-    const body = bodies.get(doc.id)!;
+    const body = structuredClone(bodies.get(doc.id)!);
+    if (doc.details?.title && "children" in body) {
+      // Keep the source body intact while replacing the displayed heading.
+      const heading = body.children.find(
+        (n) => n.type === "heading" && n.depth === 1 && plainText(n).trim(),
+      );
+      if (heading?.type === "heading")
+        heading.children = [{ type: "text", value: doc.title }];
+    }
     const hasTitle =
       "children" in body &&
       body.children.some(
@@ -90,7 +112,7 @@ export function defaultPages(bundle: ContentBundle) {
       html: layout(
         doc.title,
         doc.route,
-        `<div class="reading"><a class="back-link" href="${e(local("/"))}">← 返回首页</a>${badges(doc)}<article class="prose" data-content-id="${e(doc.id)}"><p class="eyebrow">${doc.kind === "article" ? "文章" : "页面"}</p>${hasTitle ? "" : `<h1>${e(doc.title)}</h1>`}${render(body)}</article>${doc.kind === "article" && site.commentsOrigin ? `<section id="comments" data-api="${e(site.commentsOrigin)}" data-id="${e(doc.id)}"><h2>评论</h2><p aria-live="polite" data-list-status>正在加载评论…</p><ol></ol><button type="button" data-more hidden>加载更多</button><form hidden><label>显示名<input name="displayName" maxlength="80" required autocomplete="nickname"></label><label>留言<textarea name="body" maxlength="4000" required rows="4"></textarea></label><button>提交评论</button><p role="status"></p></form><noscript>请启用 JavaScript 查看评论。</noscript></section><script type="module" src="${e(local("/comment-client.js"))}"></script>` : ""}</div>`,
+        `<div class="reading"><a class="back-link" href="${e(local("/"))}">← 返回首页</a>${badges(doc)}<article class="prose" data-content-id="${e(doc.id)}"><p class="eyebrow">${doc.kind === "article" ? "文章" : "页面"}</p>${hasTitle ? "" : `<h1>${e(doc.title)}</h1>`}${media(doc)}${doc.details?.summary ? `<p>${e(doc.details.summary)}</p>` : ""}${render(body)}</article>${doc.kind === "article" && site.commentsOrigin ? `<section id="comments" data-api="${e(site.commentsOrigin)}" data-id="${e(doc.id)}"><h2>评论</h2><p aria-live="polite" data-list-status>正在加载评论…</p><ol></ol><button type="button" data-more hidden>加载更多</button><form hidden><label>显示名<input name="displayName" maxlength="80" required autocomplete="nickname"></label><label>留言<textarea name="body" maxlength="4000" required rows="4"></textarea></label><button>提交评论</button><p role="status"></p></form><noscript>请启用 JavaScript 查看评论。</noscript></section><script type="module" src="${e(local("/comment-client.js"))}"></script>` : ""}</div>`,
       ),
     });
   }

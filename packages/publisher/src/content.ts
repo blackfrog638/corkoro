@@ -228,8 +228,18 @@ export function createContentBundle(config: Config, analysis: Analysis) {
   for (const doc of analysis.documents.values()) {
     const { body, headingTitle } = convertDocument(doc, assetIds);
     const article = articles.get(doc.id);
-    const title = headingTitle ||
-      (article && path.posix.basename(doc.source, ".md").trim()) || doc.id;
+    const details = article?.details && { ...article.details };
+    if (details?.cover) {
+      const asset = analysis.plan.assets.find((a) =>
+        a.reasons.some((r) => r.field === "cover" && r.fromId === doc.id),
+      )!;
+      details.cover = assetIds.get(asset.assetRoot + ":" + asset.path)!;
+    }
+    const title =
+      details?.title ||
+      headingTitle ||
+      (article && path.posix.basename(doc.source, ".md").trim()) ||
+      doc.id;
     const segment = article
       ? article.slug
       : pages.get(doc.id)!.route.slice(1, -1);
@@ -237,6 +247,7 @@ export function createContentBundle(config: Config, analysis: Analysis) {
     payload.manifest.documents.push({
       id: doc.id,
       kind: article ? "article" : "page",
+      ...(details ? { details } : {}),
       ...(article?.taxonomy ? { taxonomy: article.taxonomy } : {}),
       route: `/${encodeURIComponent(segment)}/`,
       title,

@@ -1,5 +1,9 @@
 import { z } from "zod";
-import { articleTaxonomy, taxonomySettings } from "./taxonomy.js";
+import {
+  articleDetails,
+  articleTaxonomy,
+  taxonomySettings,
+} from "./taxonomy.js";
 import { visit } from "jsonc-parser";
 import path from "node:path";
 import { commentsOriginSchema, siteAddressSchema } from "./site.js";
@@ -245,6 +249,7 @@ export const planSchema = z
         source: z.string(),
         slug: slugSchema,
         taxonomy: articleTaxonomy.optional(),
+        details: articleDetails.optional(),
         reason: reasonSchema,
       }),
     ),

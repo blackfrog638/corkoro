@@ -168,7 +168,15 @@ export default class CorkoroPlugin extends Plugin {
     if (!selectionProperty.safeParse(key).success)
       throw new Error("请在设置中指定有效的选文属性名。");
     const scope = JSON.stringify([filename, root, key]);
-    return { filename, root, vault, key, scope, version: hash(bytes) };
+    return {
+      filename,
+      root,
+      vault,
+      key,
+      scope,
+      json: bytes.toString("utf8"),
+      version: hash(bytes),
+    };
   }
 
   async setSelected(
@@ -228,10 +236,10 @@ export default class CorkoroPlugin extends Plugin {
       if (props) for (const k of Object.keys(props)) names.add(k);
     }
     const modal = new Modal(this.app);
-    modal.setTitle("文章分类与标签");
+    modal.setTitle("文章公开属性");
     const root = modal.contentEl;
     root.createEl("p", {
-      text: "保存后，下次构建会公开已选文章中这些属性的全部值。建议使用 blog_category 和 blog_tags，避免公开私人 tags。留空即关闭。",
+      text: "保存后，下次构建会公开已选文章中这些属性的全部值。日期填 YYYY-MM-DD，封面填源目录相对路径。更改网址后缀会让旧链接失效。留空即关闭。",
     });
     const list = root.createEl("datalist", {
       attr: { id: "corkoro-properties" },
@@ -247,20 +255,29 @@ export default class CorkoroPlugin extends Plugin {
       });
       return input;
     };
-    const category = field("分类属性", mapping?.category),
-      tags = field("标签属性", mapping?.tags);
+    const labels = {
+      category: "分类",
+      tags: "标签",
+      date: "发布时间",
+      cover: "封面",
+      summary: "简介",
+      title: "文章标题",
+      slug: "网址后缀",
+    } as const;
+    const inputs = Object.entries(labels).map(([key, label]) => ({
+      key,
+      input: field(label, mapping?.[key as keyof typeof labels]),
+    }));
     const status = root.createEl("p", { attr: { role: "status" } });
     new Setting(root).addButton((b) =>
       b
         .setButtonText("保存公开属性")
         .setCta()
         .onClick(async () => {
-          const a = category.value.trim(),
-            t = tags.value.trim();
-          const next =
-            a || t
-              ? { ...(a && { category: a }), ...(t && { tags: t }) }
-              : null;
+          const values = inputs
+            .filter((x) => x.input.value.trim())
+            .map((x) => [x.key, x.input.value.trim()]);
+          const next = values.length ? Object.fromEntries(values) : null;
           if (!taxonomySettings.nullable().safeParse(next).success) {
             status.setText("请填写有效且不同的属性名。");
             return;
@@ -397,7 +414,7 @@ class CorkoroSettingsTab extends PluginSettingTab {
       "填写要比较的现有本地分支，例如 gh-pages。",
     );
     new Setting(this.containerEl)
-      .setName("文章分类与标签")
+      .setName("文章公开属性")
       .setDesc("选择已选文章中要公开的属性。")
       .addButton((b) =>
         b.setButtonText("设置公开属性").onClick(async () => {

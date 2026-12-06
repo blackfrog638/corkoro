@@ -12,7 +12,13 @@ import {
 import { cancelled, Failure } from "./errors.js";
 import { canonical, forbidden, readStable, regularSource } from "./files.js";
 
-function selected(bytes: Buffer, field: string, source: string) {
+function selected(
+  bytes: Buffer,
+  field: string,
+  source: string,
+  slugField: string | undefined,
+  slugs: Map<string, string>,
+) {
   const text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
   if (!/^---\r?\n/.test(text)) return false;
   const match = /^---\r?\n([\s\S]*?)^---(?:\r?\n|$)/m.exec(text);
@@ -37,6 +43,25 @@ function selected(bytes: Buffer, field: string, source: string) {
       3,
       source + " 的「" + field + "」须为布尔值 true 或 false。",
     );
+  if (node.value && slugField) {
+    const slug = doc.get(slugField, true);
+    if (
+      slug &&
+      !(isScalar(slug) && (slug.value === null || slug.value === ""))
+    ) {
+      if (
+        !isScalar(slug) ||
+        slug.tag ||
+        !slugSchema.safeParse(slug.value).success
+      )
+        throw new Failure(
+          "UNSUPPORTED_SYNTAX",
+          3,
+          source + " 的网址后缀无效。",
+        );
+      slugs.set(source, String(slug.value));
+    }
+  }
   return node.value;
 }
 
@@ -59,6 +84,7 @@ export async function syncSelection(
     )),
   ]);
   const sources: string[] = [];
+  const slugs = new Map<string, string>();
   const wanted = new Set<string>();
   async function walk(dir: string) {
     for (const file of await fs.readdir(dir, { withFileTypes: true })) {
@@ -89,7 +115,16 @@ export async function syncSelection(
         );
       sources.push(source);
       try {
-        if (selected(await readStable(full), field, source)) wanted.add(source);
+        if (
+          selected(
+            await readStable(full),
+            field,
+            source,
+            config.site.taxonomy?.slug,
+            slugs,
+          )
+        )
+          wanted.add(source);
       } catch (error) {
         if (error instanceof Failure) throw error;
         throw new Failure("IO_ERROR", 4, "无法读取笔记 " + source);
@@ -125,15 +160,31 @@ export async function syncSelection(
       ...entries.map((e) => "/" + e.slug + "/"),
     ].map(routeKey),
   );
+  for (const [source, slug] of slugs) {
+    const existing = entries.find((e) => e.source === source);
+    if (existing?.slug === slug) continue;
+    const key = routeKey("/" + slug + "/");
+    if (
+      used.has(key) &&
+      (!existing || routeKey("/" + existing.slug + "/") !== key)
+    )
+      throw new Failure("DUPLICATE_ROUTE", 3, source + " 的网址后缀已占用。");
+    used.add(key);
+    if (existing) {
+      existing.slug = slug;
+      changed = true;
+    }
+  }
   for (const source of sources) {
     if (!wanted.has(source)) continue;
     const id = randomUUID();
     const title = path.posix.basename(source, ".md");
     const slug =
-      slugSchema.safeParse(title).success &&
+      slugs.get(source) ??
+      (slugSchema.safeParse(title).success &&
       !used.has(routeKey("/" + title + "/"))
         ? title
-        : id;
+        : id);
     used.add(routeKey("/" + slug + "/"));
     entries.push({ source, id, slug, publish: true });
     changed = true;

@@ -46,7 +46,7 @@ test("CLI previews and builds public topics and removes empty indexes", (t) => {
   };
   const first = path.join(vault, "文章/起步.md");
   const input =
-    "---\nblog_category: 技术/工具\nblog_tags: ['<note>', é, ' e\u0301 ']\ntags: PRIVATE_VALUE\n---\n" +
+    "---\npublished: 2026-12-01\nintro: <简介>\nheadline: 示例标题\nimage: attachments/diagram.svg\nblog_category: 技术/工具\nblog_tags: ['<note>', é, ' e\u0301 ']\ntags: PRIVATE_VALUE\n---\n" +
     read(first);
   fs.writeFileSync(first, input);
   for (const file of ["网站/关于.md", "未选择.md"])
@@ -55,7 +55,14 @@ test("CLI previews and builds public topics and removes empty indexes", (t) => {
       "---\nblog_tags: PRIVATE_VALUE\n---\n# 页面",
     );
   assert.equal(run("plan").articles[0].taxonomy, undefined);
-  const mapping = { category: "blog_category", tags: "blog_tags" };
+  const mapping = {
+    date: "published",
+    summary: "intro",
+    title: "headline",
+    cover: "image",
+    category: "blog_category",
+    tags: "blog_tags",
+  };
   const invoke = (...args) => {
     const r = spawnSync(
       process.execPath,
@@ -92,8 +99,22 @@ test("CLI previews and builds public topics and removes empty indexes", (t) => {
     category: "技术/工具",
     tags: ["<note>", "é"],
   });
+  const second = path.join(vault, "文章/相关阅读.md");
+  fs.writeFileSync(second, "---\npublished: 2026-12-06\n---\n" + read(second));
+  assert.ok(
+    run("plan").assets.some((a) => a.reasons.some((r) => r.field === "cover")),
+  );
   let site = run("build").siteDirectory;
   const html = (route) => read(path.join(site, route, "index.html"));
+  assert.ok(
+    html("").indexOf("/blog/related/") < html("").indexOf("/blog/first-post/"),
+  );
+  for (const route of ["", "first-post"]) {
+    assert.match(html(route), /示例标题/);
+    assert.match(html(route), /&lt;简介&gt;/);
+    assert.match(html(route), /2026-12-01/);
+    assert.ok(html(route).includes("/blog/assets/"));
+  }
   const tags = html("topics/tags");
   assert.match(tags, /&lt;note&gt;（1 篇）/);
   assert.ok(tags.includes("/blog/first-post/"));
@@ -104,6 +125,13 @@ test("CLI previews and builds public topics and removes empty indexes", (t) => {
     assert.ok(tags.includes('id="' + id + '"'));
   }
   assert.equal(read(first), input);
+  for (const invalid of [
+    input.replace("2026-12-01", "2026-02-30"),
+    input.replace("attachments/diagram.svg", "../outside.svg"),
+  ]) {
+    fs.writeFileSync(first, invalid);
+    run("plan", false);
+  }
   fs.writeFileSync(first, input.replace("技术/工具", "[invalid]"));
   run("build", false);
   assert.equal(html("topics/tags"), tags);

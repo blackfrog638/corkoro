@@ -116,3 +116,5 @@ Windows 本地固定 NTFS、Linux 本地 ext4、macOS 本地 APFS（两种大小
 第一至三阶段已有真实 CLI、内容包提交与故障恢复、Astro 渲染、搜索及完整站点的 Windows 验收记录。这些用例是新平台的回归基线。Linux 和 macOS 的支持范围随目标卷上的实际执行结果更新。
 
 文档/示例检查与独立有限模型的范围见 [状态机审查](state-machine.md)。模型枚举不代表真实 CLI、文件系统并发或网站构建已通过；实现时还需把模型守卫与实际函数和故障点对应。
+
+0.8.0 的 `content taxonomy` 映射新增 date、summary、cover、title、slug。网址由显式选文同步更新，其他字段随已选文章构建。见[决策 0021](decisions/0021-article-details.md)。

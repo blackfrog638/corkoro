@@ -162,3 +162,5 @@ remotes 返回可选择的远端名称和推送地址。clone 在新目录建立
 ## 批量同步选文
 
 `content sync <property> --source <absolute-root> --version <configVersion> --config <file> [--json]` 显式授权用指定的布尔属性更新整份文章清单。source 必须等于配置源目录的真实绝对路径。版本来自 content list。属性名以文字或下划线开头，可含数字、空格、短横线，不可含首尾空格或使用对象原型保留名。未指定属性名无法执行。详见[选文决策](decisions/0020-property-selection.md)。
+
+0.8.0 的 `content taxonomy` 映射新增 date、summary、cover、title、slug。网址由显式选文同步更新，其他字段随已选文章构建。见[决策 0021](decisions/0021-article-details.md)。

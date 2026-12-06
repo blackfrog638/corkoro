@@ -599,6 +599,7 @@ test(
         .every((r) =>
           ["CONFIG_BUSY", "CONFIG_EXISTS"].includes(r.diagnostics[0].code),
         ),
+      JSON.stringify(results.map(r => r.diagnostics)),
     );
     assert.equal(
       (await run(["content", "list", "--config", s.config])).data.entries
@@ -888,6 +889,16 @@ test("explicit property sync is atomic, scoped and preserves identity", async (t
   const final = JSON.parse(await fs.readFile(s.config, "utf8"));
   assert.deepEqual(final.site, config.site);
   assert.deepEqual(final.theme, config.theme);
+  final.site.taxonomy={slug:"网址"};
+  await fs.writeFile(s.config,JSON.stringify(final));
+  await put("一.md","true\n网址: search");
+  assert.equal((await sync()).ok,false);
+  await put("一.md","true\n网址: custom");
+  const custom=(await sync()).data.entries.find(e=>e.source==="一.md");
+  const previous=first.data.entries.find(e=>e.source==="一.md");
+  assert.equal(custom.id,previous.id);
+  assert.equal(custom.slug,"custom");
+  previous.slug="custom";
   await fs.rename(path.join(root, "一.md"), path.join(root, "改名.md"));
   const renamed = await sync();
   assert.equal(renamed.ok, false);
