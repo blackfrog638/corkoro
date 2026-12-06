@@ -13,6 +13,7 @@ import {
   type Envelope,
 } from "../../content-contract/src/index.js";
 import { loadConfig, validatePaths, regularSource, hash } from "./files.js";
+import { syncSelection } from "./selection.js";
 import { inspect } from "./inspect.js";
 import { analyze } from "./planning.js";
 import { openTransaction } from "./transaction.js";
@@ -87,6 +88,7 @@ export async function execute(
         "init",
         "content add",
         "content remove",
+        "content sync",
         "content taxonomy",
       ].includes(req.command);
       if (write) {
@@ -132,6 +134,21 @@ export async function execute(
         c = loaded.config;
         original = loaded.bytes;
         result.configVersion = loaded.version;
+        if (req.command === "content sync") {
+          if (req.version !== loaded.version)
+            throw new Failure(
+              "CONFIG_CHANGED",
+              4,
+              "网站配置已更改，请重新同步。",
+            );
+          result.data = await syncSelection(
+            c,
+            filename,
+            req.source!,
+            req.target!,
+            signal,
+          );
+        }
         if (req.command === "content taxonomy") {
           if (req.version !== loaded.version)
             throw new Failure(

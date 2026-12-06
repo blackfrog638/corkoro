@@ -12,6 +12,7 @@ import {
 } from "obsidian";
 import {
   configSchema,
+  selectionProperty,
   parseJson,
 } from "../../../packages/content-contract/src/index.js";
 import { taxonomySettings } from "../../../packages/content-contract/src/taxonomy.js";
@@ -38,6 +39,11 @@ interface CorkoroSettings extends CliLocation {
   publishBranch: string;
   remote: string;
   receipt: string;
+  selectionKey: string;
+  selectionScope: string;
+  builtSelection: string;
+  builtArticles: string;
+  committedSelection: string;
 }
 
 const defaults: CorkoroSettings = {
@@ -49,6 +55,11 @@ const defaults: CorkoroSettings = {
   publishBranch: "",
   remote: "",
   receipt: "",
+  selectionKey: "blog_publish",
+  selectionScope: "",
+  builtSelection: "",
+  builtArticles: "",
+  committedSelection: "",
 };
 
 function relativeInside(directory: string, file: string) {
@@ -77,15 +88,26 @@ export default class CorkoroPlugin extends Plugin {
       if (typeof saved?.[key] === "string") this.settings[key] = saved[key];
     }
     this.addSettingTab(new CorkoroSettingsTab(this));
+    const open = () => {
+      if (this.modal?.visible) return;
+      this.modal ??= new PublishModal(this);
+      this.modal.open();
+    };
     this.addCommand({
       id: "open-publishing",
       name: "打开博客面板",
-      callback: () => {
-        if (this.modal?.visible) return;
-        this.modal ??= new PublishModal(this);
-        this.modal.open();
-      },
+      callback: open,
     });
+    this.addRibbonIcon("book-open", "打开 Corkoro 博客面板", open);
+    const changed = (file: { path: string }) => {
+      if (file.path.endsWith(".md")) this.modal?.notesChanged();
+    };
+    this.registerEvent(this.app.vault.on("modify", changed));
+    this.registerEvent(this.app.vault.on("create", changed));
+    this.registerEvent(this.app.vault.on("delete", changed));
+    this.registerEvent(
+      this.app.vault.on("rename", () => this.modal?.notesChanged()),
+    );
   }
 
   onunload() {
@@ -131,6 +153,52 @@ export default class CorkoroPlugin extends Plugin {
     const source = await realpath(path.resolve(this.vaultDirectory, vaultPath));
     relativeInside(await realpath(this.vaultDirectory), source);
     return relativeInside(root, source);
+  }
+
+  async selectionContext() {
+    const filename = await this.configFile();
+    const bytes = await readFile(filename);
+    const config = configSchema.parse(parseJson(bytes));
+    const vault = await realpath(this.vaultDirectory);
+    const root = await realpath(
+      path.resolve(path.dirname(filename), config.source.root),
+    );
+    if (vault !== root) relativeInside(vault, root);
+    const key = this.settings.selectionKey;
+    if (!selectionProperty.safeParse(key).success)
+      throw new Error("请在设置中指定有效的选文属性名。");
+    const scope = JSON.stringify([filename, root, key]);
+    return { filename, root, vault, key, scope, version: hash(bytes) };
+  }
+
+  async setSelected(
+    source: string,
+    publish: boolean,
+    scope: string,
+    version: string,
+  ) {
+    await this.assertEditorsSaved();
+    const ctx = await this.selectionContext();
+    if (
+      ctx.scope !== scope ||
+      ctx.version !== version ||
+      this.settings.selectionScope !== scope
+    )
+      throw new Error("选文配置已变化，请重新同步。");
+    const full = path.resolve(ctx.root, source);
+    const vaultPath = relativeInside(ctx.vault, full);
+    const file = this.app.vault.getFileByPath(vaultPath);
+    if (
+      !file ||
+      forbidden(full) ||
+      (await lstat(full)).nlink !== 1 ||
+      (await this.articleSource(ctx.filename, vaultPath)) !== source
+    )
+      throw new Error("笔记路径已变化，请重新同步。");
+    await this.app.fileManager.processFrontMatter(file, (properties) => {
+      if (file.path !== vaultPath) throw new Error("笔记已移动。");
+      properties[ctx.key] = publish;
+    });
   }
 
   async configuredOutput() {
@@ -309,6 +377,11 @@ class CorkoroSettingsTab extends PluginSettingTab {
       "在当前 Vault 内选择一个 JSON 配置文件。可以使用 Vault 相对路径。",
     );
     this.addText(
+      "selectionKey",
+      "是否发布 · 笔记属性名",
+      "使用复选框属性，例如 blog_publish。首次在博客面板启用后，仅布尔值 true 纳入发布。",
+    );
+    this.addText(
       "outputDirectory",
       "初次建站的输出目录",
       "填写 Vault 外的绝对路径。已有站点使用配置内的输出目录。",
@@ -345,7 +418,7 @@ class CorkoroSettingsTab extends PluginSettingTab {
           const result = await this.plugin.checkConnection();
           connection.setDesc(
             result.ok
-              ? "CLI 桌面协议 2 兼容，已扫描当前 Vault。"
+              ? "CLI 桌面协议 3 兼容，已扫描当前 Vault。"
               : describeDiagnostics(result),
           );
         } catch (error) {

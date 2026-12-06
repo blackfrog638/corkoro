@@ -34,6 +34,7 @@ for source in filter(None, tracked):
         files["dist/" + compiled] = root / "dist" / compiled
 
 guide = (root / "docs/obsidian-plugin-guide.md").read_text("utf-8")
+guide = guide.replace("](../tools/desktop/INSTALL.md)", "](../README.md)")
 version_url = f"https://github.com/blackfrog638/corkoro/blob/obsidian-{version}/"
 for link in ("../examples/site/README.md", "publication.md", "runbook.md"):
     target = (root / "docs" / link).resolve().relative_to(root).as_posix()

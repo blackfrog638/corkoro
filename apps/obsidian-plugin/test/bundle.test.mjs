@@ -81,6 +81,23 @@ test("configuration aliases keep article selection inside the canonical Vault", 
   );
   assert.equal(await plugin.articleSource(filename, "内容/同名.md"), "同名.md");
   await assert.rejects(plugin.articleSource(filename, "同名.md"), /指定目录内/);
+  plugin.app.workspace = { getLeavesOfType: () => [] };
+  const properties = { private: "keep" };
+  plugin.app.vault.getFileByPath = (name) =>
+    name === "内容/同名.md" ? { path: name } : null;
+  plugin.app.fileManager = {
+    processFrontMatter: async (_, update) => update(properties),
+  };
+  const { scope, version } = await plugin.selectionContext();
+  const toggle = (value) => plugin.setSelected("同名.md", value, scope, version);
+  await assert.rejects(toggle(true), /配置已变化/);
+  plugin.settings.selectionScope = scope;
+  await toggle(true);
+  assert.deepEqual(properties, { private: "keep", blog_publish: true });
+  await toggle(false);
+  assert.deepEqual(properties, { private: "keep", blog_publish: false });
+  plugin.settings.selectionKey = "other";
+  await assert.rejects(toggle(true), /配置已变化/);
   plugin.settings.configPath = "外部入口/未创建/配置.json";
   await assert.rejects(plugin.configFile(), /指定目录内/);
 });
@@ -96,7 +113,7 @@ test("connection check rejects legacy CLIs before inspecting the Vault", async (
   plugin.inspectVault = () => ++scans;
   for (const response of [
     "0.0.0",
-    '{"application":"corkoro","desktopProtocol":3}',
+    '{"application":"corkoro","desktopProtocol":2}',
   ]) {
     await writeFile(
       plugin.settings.cliPath,
@@ -107,7 +124,7 @@ test("connection check rejects legacy CLIs before inspecting the Vault", async (
   assert.equal(scans, 0);
   await writeFile(
     plugin.settings.cliPath,
-    'console.log(JSON.stringify({application:"corkoro",desktopProtocol:2}))',
+    'console.log(JSON.stringify({application:"corkoro",desktopProtocol:3}))',
   );
   assert.equal(await plugin.checkConnection(), 1);
 });

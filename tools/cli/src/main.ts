@@ -41,7 +41,7 @@ function parse(): Request | "help" | "version" {
         ].includes(args[0]!)) ||
       (args.length === 3 &&
         ((args[0] === "content" &&
-          ["list", "add", "remove", "taxonomy"].includes(args[1]!)) ||
+          ["list", "add", "remove", "sync", "taxonomy"].includes(args[1]!)) ||
           (args[0] === "comments" &&
             ["list", "approve", "reject", "export", "restore"].includes(
               args[1]!,
@@ -78,6 +78,7 @@ function parse(): Request | "help" | "version" {
     ],
     inspect: ["source", "format", "json"],
     init: ["source", "config", "out-dir", "format", "json"],
+    "content sync": ["config", "version", "source", "json"],
     "content taxonomy": ["config", "version", "json"],
     "content list": ["config", "json"],
     "content add": ["config", "slug", "id", "json"],
@@ -124,7 +125,12 @@ function parse(): Request | "help" | "version" {
   if (
     required.some((k) => !values[k]) ||
     positions.length !==
-      (["content add", "content remove", "content taxonomy"].includes(command)
+      ([
+        "content add",
+        "content remove",
+        "content sync",
+        "content taxonomy",
+      ].includes(command)
         ? 1
         : 0) ||
     positions.some((s) => !s)
@@ -161,7 +167,7 @@ function parse(): Request | "help" | "version" {
 try {
   if (args.length === 2 && args[0] === "capabilities" && args[1] === "--json") {
     process.stdout.write(
-      JSON.stringify({ application: "corkoro", desktopProtocol: 2 }) + "\n",
+      JSON.stringify({ application: "corkoro", desktopProtocol: 3 }) + "\n",
     );
   } else if (args[0] === "github" && args.at(-1) === "--json") {
     const data = await (await import("./github.js")).github(args.slice(1, -1));
@@ -184,7 +190,7 @@ try {
     const request = parse();
     if (request === "help")
       process.stdout.write(
-        "Corkoro local CLI\ncapabilities --json\ngithub remotes|clone|test|push <arguments> --json (see docs/cli.md)\ninspect --source <dir> --format <format> [--json]\ninit --source <dir> --config <file> --out-dir <dir> --format <format> [--json]\ncontent taxonomy <mapping-json|null> --version <configVersion> --config <file> [--json]\ncontent list --config <file> [--json]\ncontent add <source.md> --slug <slug> [--id <id>] --config <file> [--json]\ncontent remove <id> --config <file> [--json]\ncheck --config <file> [--json]\nplan --config <file> [--json]\nbuild --config <file> [--json]\npreview --out-dir <dir> [--port <port>] [--json]\ncompare-site --out-dir <dir> --repo <local-repo> --branch <branch> [--json]\ndeploy (--snapshot <file> | --out-dir <dir>) --repo <local-repo> --branch <branch> --expected <commit> --deployment-id <id> [--json]\nstatus --repo <owner/name> --branch <branch> --expected <commit> [--json]\ncomments export|restore --db <local-sqlite> --file <backup.json> [--json]\ncomments list --origin <url> [--after <id>] [--json]\ncomments approve|reject <id> --origin <url> [--json]\n",
+        "Corkoro local CLI\ncapabilities --json\ngithub remotes|clone|test|push <arguments> --json (see docs/cli.md)\ninspect --source <dir> --format <format> [--json]\ninit --source <dir> --config <file> --out-dir <dir> --format <format> [--json]\ncontent sync <property> --source <absolute-root> --version <configVersion> --config <file> [--json]\ncontent taxonomy <mapping-json|null> --version <configVersion> --config <file> [--json]\ncontent list --config <file> [--json]\ncontent add <source.md> --slug <slug> [--id <id>] --config <file> [--json]\ncontent remove <id> --config <file> [--json]\ncheck --config <file> [--json]\nplan --config <file> [--json]\nbuild --config <file> [--json]\npreview --out-dir <dir> [--port <port>] [--json]\ncompare-site --out-dir <dir> --repo <local-repo> --branch <branch> [--json]\ndeploy (--snapshot <file> | --out-dir <dir>) --repo <local-repo> --branch <branch> --expected <commit> --deployment-id <id> [--json]\nstatus --repo <owner/name> --branch <branch> --expected <commit> [--json]\ncomments export|restore --db <local-sqlite> --file <backup.json> [--json]\ncomments list --origin <url> [--after <id>] [--json]\ncomments approve|reject <id> --origin <url> [--json]\n",
       );
     else if (request === "version") process.stdout.write("0.0.0\n");
     else if (request.command === "preview") {
