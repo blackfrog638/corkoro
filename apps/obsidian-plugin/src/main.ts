@@ -1,3 +1,4 @@
+import { CommentsModal } from "./comments.js";
 import { githubUrl } from "../../../packages/content-contract/src/github.js";
 import { lstat, readFile, realpath } from "node:fs/promises";
 import path from "node:path";
@@ -174,6 +175,7 @@ export default class CorkoroPlugin extends Plugin {
       vault,
       key,
       scope,
+      config,
       address: config.site.address,
       json: bytes.toString("utf8"),
       version: hash(bytes),
@@ -427,6 +429,13 @@ class CorkoroSettingsTab extends PluginSettingTab {
         }),
       );
     this.githubSettings();
+    new Setting(this.containerEl)
+      .setName("评论服务")
+      .addButton((b) =>
+        b
+          .setButtonText("设置与测试连接")
+          .onClick(() => new CommentsModal(this.plugin, true).open()),
+      );
     const connection = new Setting(this.containerEl).setName("CLI 连接");
     connection.addButton((button) =>
       button.setButtonText("测试连接").onClick(async () => {

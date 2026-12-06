@@ -170,6 +170,7 @@ export const commandSchema = z.enum([
   "init",
   "content sync",
   "content taxonomy",
+  "content comments",
   "content list",
   "content add",
   "content remove",
@@ -463,6 +464,12 @@ export const envelopeSchema = z
       case "plan":
         schema = planSchema;
         break;
+      case "content comments":
+        schema = z.strictObject({
+          commentsOrigin: commentsOriginSchema.nullable(),
+          changed: z.boolean(),
+        });
+        break;
       case "content taxonomy":
         schema = z.strictObject({
           taxonomy: taxonomySettings.nullable(),
@@ -598,7 +605,8 @@ export const requestSchema = z
                       ? ["config", "slug", "target"]
                       : r.command === "content sync"
                         ? ["config", "source", "version", "target"]
-                        : r.command === "content taxonomy"
+                        : r.command === "content taxonomy" ||
+                            r.command === "content comments"
                           ? ["config", "version", "target"]
                           : r.command === "content remove"
                             ? ["config", "target"]
@@ -609,6 +617,12 @@ export const requestSchema = z
         !path.isAbsolute(r.source ?? ""))
     )
       ctx.addIssue({ code: "custom", message: "Invalid selection scope" });
+    if (
+      r.command === "content comments" &&
+      r.target !== "null" &&
+      !commentsOriginSchema.safeParse(r.target).success
+    )
+      ctx.addIssue({ code: "custom", message: "Invalid comments origin" });
     if (r.command === "content taxonomy") {
       try {
         parseMapping(r.target ?? "");

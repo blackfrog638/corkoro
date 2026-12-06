@@ -37,7 +37,10 @@ async function setup(root: HTMLElement) {
           body = document.createElement("p");
         name.textContent = item.displayName;
         body.textContent = item.body;
-        li.append(name, body);
+        const time = document.createElement("time");
+        time.dateTime = item.createdAt;
+        time.textContent = new Date(item.createdAt).toLocaleString("zh-CN");
+        li.append(name, " · ", time, body);
         list.append(li);
         after = item.id;
       }
