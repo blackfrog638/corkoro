@@ -50,7 +50,7 @@ test("CLI previews and builds public topics and removes empty indexes", (t) => {
   const first = path.join(vault, "文章/起步.md");
   const input =
     "---\npublished: 2026-12-01\nintro: <简介>\nheadline: 示例标题\nimage: attachments/diagram.svg\nblog_category: 技术/工具\nblog_tags: ['<note>', é, ' e\u0301 ']\ntags: PRIVATE_VALUE\n---\n" +
-    read(first);
+    read(first) + "\n\n<streambuf::const_buffers_type> $[x](\\frac{x}{G(x)})$\n";
   fs.writeFileSync(first, input);
   for (const file of ["网站/关于.md", "未选择.md"])
     fs.writeFileSync(
@@ -119,6 +119,8 @@ test("CLI previews and builds public topics and removes empty indexes", (t) => {
     assert.match(html(route), /2026-12-01/);
     assert.ok(html(route).includes("/blog/assets/"));
   }
+  assert.ok(html("first-post").includes("&lt;streambuf::const_buffers_type&gt;"));
+  assert.ok(html("first-post").includes("$[x](\\frac{x}{G(x)})$"));
   const tags = html("topics/tags");
   assert.match(tags, /&lt;note&gt;（1 篇）/);
   assert.ok(tags.includes("/blog/first-post/"));

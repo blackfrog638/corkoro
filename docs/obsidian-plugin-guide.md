@@ -1,6 +1,6 @@
 # Corkoro Obsidian 桌面插件使用手册
 
-适用于源码桌面包 0.9.0（桌面协议 3）。更新于 2026 年 12 月 6 日。后文旧版实测与截图保留对应版本的操作名称。
+适用于源码桌面包 0.9.1（桌面协议 3）。更新于 2026 年 12 月 6 日。后文旧版实测与截图保留对应版本的操作名称。
 
 Corkoro 可以在 Obsidian 中选择要公开的文章、检查引用、构建并预览静态博客。要发布到 GitHub Pages，由你准备博客仓库，在插件中核对差异并提交本地分支，随后确认推送并查询 Pages 状态。
 
@@ -17,7 +17,7 @@ flowchart LR
 
 使用 Obsidian 桌面版 1.14.4 或更新版本。第一次验收建议新建独立的测试 Vault，在 Obsidian 中打开一次，再关闭该库。
 
-在源码根目录执行 `pnpm run package:desktop`，将 `dist/corkoro-desktop-0.9.0.zip` 解压到 Vault 外的固定目录。准备 Node 26.13.0 和 pnpm 11.25.0，在解压目录运行以下命令。安装后重新打开库，启用 Corkoro 并点击「测试连接」。
+在源码根目录执行 `pnpm run package:desktop`，将 `dist/corkoro-desktop-0.9.1.zip` 解压到 Vault 外的固定目录。准备 Node 26.13.0 和 pnpm 11.25.0，在解压目录运行以下命令。安装后重新打开库，启用 Corkoro 并点击「测试连接」。
 
 ```sh
 pnpm install --prod --frozen-lockfile

@@ -16,6 +16,10 @@ const svgElements = new Set([
   "desc",
   "text",
   "tspan",
+  "defs",
+  "linearGradient",
+  "radialGradient",
+  "stop",
 ]);
 const svgAttributes = new Set([
   "xmlns",
@@ -51,6 +55,33 @@ const svgAttributes = new Set([
   "dy",
   "preserveAspectRatio",
 ]);
+
+// Normalize only at capture. Validation of sealed bundles never mutates bytes.
+export async function captureImage(filename: string, input: Buffer) {
+  let bytes = input;
+  if ([".jpg", ".jpeg"].includes(path.extname(filename).toLowerCase())) {
+    if (input[0] !== 255 || input[1] !== 216 || input[2] !== 255)
+      throw new Failure("UNSUPPORTED_ASSET", 3, "JPEG 文件头无效。");
+    const { default: sharp } = await import("sharp");
+    try {
+      bytes = await sharp(input, {
+        failOn: "warning",
+        limitInputPixels: 50_000_000,
+      })
+        .autoOrient()
+        .jpeg({ quality: 92 })
+        .toBuffer();
+    } catch {
+      throw new Failure(
+        "UNSUPPORTED_ASSET",
+        3,
+        "JPEG 无法完整解码或超过 5000 万像素。",
+      );
+    }
+  }
+  validateAsset(filename, bytes);
+  return bytes;
+}
 
 export function validateAsset(filename: string, bytes: Buffer): void {
   const reject = () => {
@@ -96,6 +127,8 @@ export function validateAsset(filename: string, bytes: Buffer): void {
   try {
     const parser = new SaxesParser({ xmlns: true });
     let root = false;
+    const gradients = new Set<string>(),
+      references = new Set<string>();
     parser.on("opentag", (tag) => {
       if (!root && tag.name !== "svg") reject();
       root = true;
@@ -105,7 +138,47 @@ export function validateAsset(filename: string, bytes: Buffer): void {
       )
         reject();
       for (const [key, attr] of Object.entries(tag.attributes)) {
-        if (!svgAttributes.has(key)) reject();
+        const gradient =
+          tag.name === "linearGradient" || tag.name === "radialGradient";
+        if (gradient && key === "id") {
+          if (
+            !/^[A-Za-z_][A-Za-z0-9_.-]*$/.test(attr.value) ||
+            gradients.has(attr.value)
+          )
+            reject();
+          gradients.add(attr.value);
+          continue;
+        }
+        if (
+          !svgAttributes.has(key) &&
+          !(
+            gradient &&
+            [
+              "gradientUnits",
+              "gradientTransform",
+              "spreadMethod",
+              "fx",
+              "fy",
+              "fr",
+            ].includes(key)
+          ) &&
+          !(
+            tag.name === "stop" &&
+            ["offset", "stop-color", "stop-opacity"].includes(key)
+          )
+        )
+          reject();
+        if (
+          (key === "fill" || key === "stroke") &&
+          !gradient &&
+          tag.name !== "stop"
+        ) {
+          const match = /^url\(#([A-Za-z_][A-Za-z0-9_.-]*)\)$/.exec(attr.value);
+          if (match) {
+            references.add(match[1]!);
+            continue;
+          }
+        }
         if (key === "xmlns") {
           if (attr.value !== "http://www.w3.org/2000/svg") reject();
         } else if (/[&<>\\]|url\s*\(|[a-z][a-z0-9+.-]*:/i.test(attr.value))
@@ -118,7 +191,7 @@ export function validateAsset(filename: string, bytes: Buffer): void {
     parser
       .write(new TextDecoder("utf-8", { fatal: true }).decode(bytes))
       .close();
-    if (!root) reject();
+    if (!root || [...references].some((id) => !gradients.has(id))) reject();
   } catch {
     reject();
   }
