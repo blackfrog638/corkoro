@@ -16,10 +16,14 @@ function capture(path: string) {
   const db = new DatabaseSync(path, { readOnly: true });
   try {
     db.exec("BEGIN");
+    const migrated = db
+      .prepare("PRAGMA table_info(comments)")
+      .all()
+      .some((row) => row.name === "hidden");
     const comments = db
       .prepare(
         `SELECT c.id,article_id AS articleId,display_name AS displayName,
- body,email,status,created_at AS createdAt,decision,reviewed_at AS reviewedAt FROM comments c
+ body,email,status,${migrated ? "hidden" : "0 AS hidden"},created_at AS createdAt,decision,reviewed_at AS reviewedAt FROM comments c
  LEFT JOIN comment_reviews r ON r.comment_id=c.id ORDER BY c.id`,
       )
       .all();
@@ -29,7 +33,7 @@ function capture(path: string) {
     if (db.prepare("PRAGMA foreign_key_check(comment_reviews)").get())
       throw new Error();
     return commentBackup.parse({
-      format: "corkoro-comments-v1",
+      format: "corkoro-comments-v2",
       sequence,
       comments,
     });
@@ -42,7 +46,7 @@ function restore(path: string, data: ReturnType<typeof capture>) {
   const db = new DatabaseSync(path);
   try {
     db.exec("BEGIN");
-    for (const name of ["0001_comments", "0002_reviews"])
+    for (const name of ["0001_comments", "0002_reviews", "0003_visibility"])
       db.exec(
         readFileSync(
           new URL(
@@ -53,7 +57,7 @@ function restore(path: string, data: ReturnType<typeof capture>) {
         ),
       );
     const insert = db.prepare(
-      "INSERT INTO comments(id,article_id,display_name,body,email,status,created_at) VALUES(?,?,?,?,?,?,?)",
+      "INSERT INTO comments(id,article_id,display_name,body,email,status,created_at,hidden) VALUES(?,?,?,?,?,?,?,?)",
     );
     const audit = db.prepare(
       "INSERT INTO comment_reviews(comment_id,decision,reviewed_at) VALUES(?,?,?)",
@@ -67,6 +71,7 @@ function restore(path: string, data: ReturnType<typeof capture>) {
         row.email,
         row.status,
         row.createdAt,
+        row.hidden ?? 0,
       );
       if (row.decision !== null)
         audit.run(row.id, row.decision, row.reviewedAt);

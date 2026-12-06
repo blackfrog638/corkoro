@@ -23,7 +23,14 @@ export const moderationCursor = commentPage.shape.after;
 export const moderationList = z.strictObject({
   comments: publicComment.array().max(50),
 });
+export const commentQueue = z.enum(["pending", "visible", "hidden"]);
+export const actionStatus = {
+  approve: "approved",
+  reject: "rejected",
+  hide: "hidden",
+  unhide: "visible",
+} as const;
 export const moderationReceipt = z.strictObject({
   id: publicComment.shape.id,
-  status: moderationDecision,
+  status: z.enum(actionStatus),
 });

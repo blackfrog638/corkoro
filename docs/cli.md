@@ -1,5 +1,7 @@
 # CLI 契约 v1
 
+`comments list` 新增 `--status pending|visible|hidden`，默认 pending。`comments hide|unhide <id> --origin <url> [--json]` 设置已批准评论的可见性。管理 HTTP 列表使用同名 status 查询参数，POST /admin/comments/{id}/hide 或 /unhide 返回 hidden 或 visible，未批准返回 409。
+
 `content comments <https-origin|null> --config <file> --version <configVersion> [--json]` 按配置版本更新 site.commentsOrigin，null 删除该字段。
 
 状态：已实现 inspect、init、content list/add/remove、check 和只读 plan；本地固定 NTFS（Windows）、ext4（Linux）及 APFS（macOS）通过各自的事务后端写入。build 已实现；deploy 已支持本地分支提交；status 支持按分支与提交查询 GitHub Pages，comments 已支持待审列表、批准和拒绝；preview 已实现。引用支持边界见 [决策 0008](decisions/0008-readonly-reference-planning.md)。仓库内运行入口见 runbook，尚未全局发布 corkoro。配置与选择语义以 [发布范围协议](publication.md) 为准。校验层次、并发、提交和证明边界见 [状态机](state-machine.md)及[决策 0005](decisions/0005-command-state-boundaries.md)。七个命令的精确封装、守卫和错误优先级以 [结果协议](cli-protocol.md) 为准；配置写入以 [事务协议](config-transactions.md) 为准。

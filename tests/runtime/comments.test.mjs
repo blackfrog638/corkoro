@@ -323,6 +323,26 @@ test("moderation CLI uses an explicit origin and verifies Worker decisions", asy
     (await run(["approve", "1", ...target])).data.status,
     "approved",
   );
+  sqlite.exec(
+    readFileSync(
+      new URL("../../apps/api/migrations/0003_visibility.sql", import.meta.url),
+      "utf8",
+    ),
+  );
+  await run(["hide", "2", ...target], 4);
+  await run(["hide", "1", ...target]);
+  await run(["hide", "1", ...target]);
+  await run(["approve", "1", ...target]);
+  assert.equal(
+    sqlite.prepare("SELECT count(*) n FROM public_comments").get().n,
+    0,
+  );
+  assert.equal(
+    (await run(["list", "--status", "hidden", ...target])).data.comments[0].id,
+    1,
+  );
+  await run(["unhide", "1", ...target]);
+  assert.equal(sqlite.prepare("SELECT id FROM public_comments").get().id, 1);
   await run(["reject", "1", ...target], 4);
   assert.equal((await run(["reject", "2", ...target])).data.status, "rejected");
   assert.deepEqual((await run(["list", ...target])).data.comments, []);

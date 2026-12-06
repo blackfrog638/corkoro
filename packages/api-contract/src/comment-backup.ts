@@ -6,6 +6,7 @@ import {
 } from "./comments.js";
 
 const row = publicComment.extend({
+  hidden: z.union([z.literal(0), z.literal(1)]).optional(),
   email: commentSubmission.shape.email.unwrap().nullable(),
   status: z.enum(["pending", "approved", "rejected"]),
   decision: moderationDecision.nullable(),
@@ -13,7 +14,7 @@ const row = publicComment.extend({
 });
 export const commentBackup = z
   .strictObject({
-    format: z.literal("corkoro-comments-v1"),
+    format: z.enum(["corkoro-comments-v1", "corkoro-comments-v2"]),
     sequence: z.number().int().nonnegative(),
     comments: z.array(row),
   })
@@ -21,6 +22,9 @@ export const commentBackup = z
     let previous = 0;
     for (const item of value.comments) {
       if (
+        (value.format === "corkoro-comments-v2") !==
+          (item.hidden !== undefined) ||
+        (item.hidden === 1 && item.status !== "approved") ||
         item.id <= previous ||
         item.id > value.sequence ||
         (item.decision === null) !== (item.reviewedAt === null) ||

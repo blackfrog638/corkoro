@@ -15,7 +15,7 @@ if (
 )
   throw new Error("请配置本地专用管理凭据，并指定证书和私钥路径");
 const sqlite = new DatabaseSync(":memory:");
-for (const file of ["0001_comments", "0002_reviews"])
+for (const file of ["0001_comments", "0002_reviews", "0003_visibility"])
   sqlite.exec(
     readFileSync(
       new URL("../apps/api/migrations/" + file + ".sql", import.meta.url),

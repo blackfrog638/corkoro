@@ -9,7 +9,7 @@ await copyFile(
   "dist/packages/publisher/native/posix-transaction.py",
 );
 await mkdir("dist/apps/api/migrations", { recursive: true });
-for (const name of ["0001_comments", "0002_reviews"])
+for (const name of ["0001_comments", "0002_reviews", "0003_visibility"])
   await copyFile(
     "apps/api/migrations/" + name + ".sql",
     "dist/apps/api/migrations/" + name + ".sql",

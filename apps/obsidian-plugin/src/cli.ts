@@ -228,8 +228,9 @@ export async function runGithub<K extends keyof typeof githubResults>(
 export async function moderate(
   location: CliLocation,
   origin: string,
-  action: "list" | "approve" | "reject",
+  action: "list" | "approve" | "reject" | "hide" | "unhide",
   id?: number,
+  queue = "pending",
 ) {
   validateLocation(location);
   const args = id
@@ -243,6 +244,7 @@ export async function moderate(
       location.cliPath,
       "comments",
       action,
+      ...(action === "list" && queue !== "pending" ? ["--status", queue] : []),
       ...args,
       "--origin",
       origin,
