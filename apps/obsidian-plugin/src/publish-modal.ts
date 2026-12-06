@@ -9,6 +9,7 @@ import {
   syncedSelection,
   planSchema,
   siteComparisonSchema,
+  articleComparison,
   type Envelope,
 } from "../../../packages/content-contract/src/index.js";
 import { z } from "zod";
@@ -41,6 +42,7 @@ export class PublishModal extends Modal {
   private timer?: ReturnType<typeof setTimeout>;
   private panelRevision = 0;
   private planData?: z.infer<typeof planSchema>;
+  private online?: { report: z.infer<typeof articleComparison>; time: string };
   private comparison?: {
     repository: string;
     outputDirectory: string;
@@ -79,6 +81,7 @@ export class PublishModal extends Modal {
   }
 
   onClose() {
+    this.online = undefined;
     this.visible = false;
     clearTimeout(this.timer);
     this.queued = false;
@@ -241,6 +244,7 @@ export class PublishModal extends Modal {
           .onClick(() =>
             this.act(async () => {
               const ctx = await this.sync();
+              this.online = undefined;
               const config = ctx.filename;
               const articles = this.selection!.entries.filter(
                 (e) => e.publish,
@@ -295,6 +299,7 @@ export class PublishModal extends Modal {
           ),
       );
     this.renderPlan();
+    this.renderOnline();
     this.renderPreview();
     if (settings.blogRepository && settings.publishBranch) {
       this.renderComparison();
@@ -334,6 +339,100 @@ export class PublishModal extends Modal {
             }
           }),
         );
+    }
+  }
+
+  private renderOnline() {
+    const site = this.context?.address;
+    if (!site?.origin.startsWith("https://")) {
+      this.contentEl.createEl("p", {
+        cls: "corkoro-hint",
+        text: "配置 HTTPS 站点地址 site.address 并构建后，可对比线上文章。",
+      });
+      return;
+    }
+    const base = site.origin + site.base;
+    new Setting(this.contentEl)
+      .setName("线上文章")
+      .setDesc("点击后读取 " + base + "content.bundle.json，与本地构建比较。")
+      .addButton((b) =>
+        b
+          .setButtonText("对比线上文章")
+          .setDisabled(this.busy)
+          .onClick(() =>
+            this.act(async () => {
+              this.online = undefined;
+              const revision = this.panelRevision;
+              const ctx = await this.sync();
+              if (
+                ctx.address?.origin !== site.origin ||
+                ctx.address.base !== site.base
+              )
+                throw new Error("站点地址已变化，请重新核对。");
+              const report = articleComparison.parse(
+                requireSuccess(
+                  await runCli(this.plugin.settings, "compare-online", [
+                    base,
+                    "--out-dir",
+                    await this.plugin.configuredOutput(),
+                  ]),
+                ),
+              );
+              this.assertBuild(ctx, report.buildId);
+              if (revision === this.panelRevision)
+                this.online = { report, time: new Date().toLocaleString() };
+              return "已读取线上公开内容包。此结果不代表 Pages 部署状态。";
+            }),
+          ),
+      );
+    if (this.online)
+      this.renderArticleChanges(
+        this.contentEl,
+        this.online.report,
+        "线上内容包 · " + this.online.time,
+      );
+  }
+
+  private renderArticleChanges(
+    root: HTMLElement,
+    report: z.infer<typeof articleComparison>,
+    label: string,
+  ) {
+    const panel = root.createEl("details");
+    panel.open = true;
+    panel.createEl("summary", {
+      text: label + " → 本地构建 · " + report.changes.length + " 篇文章有变化",
+    });
+    panel.createEl("p", {
+      cls: "corkoro-hint",
+      text:
+        "基准 " +
+        report.baselineId.slice(7, 19) +
+        " · 本地 " +
+        report.buildId.slice(7, 19) +
+        " · 仅比较文章内容、属性和网址。",
+    });
+    const list = panel.createDiv({ cls: "corkoro-plan" });
+    for (const { before, after, reused } of report.changes) {
+      const moved = before && after && before.url !== after.url;
+      const kind = !before ? "新增" : !after ? "移出" : moved ? "换址" : "更新";
+      const row = list.createDiv({ cls: "corkoro-review" });
+      row.createEl("strong", { text: kind + " · " + (after ?? before)!.title });
+      if (before && after && before.title !== after.title)
+        row.createEl("small", { text: "原标题 · " + before.title });
+      const urls = row.createDiv({ cls: "corkoro-urls" });
+      if (before && (!after || moved))
+        urls.createEl("span", { text: "原网址 · " + before.url });
+      if (after)
+        urls.createEl("span", {
+          text: (moved ? "新网址 · " : "网址 · ") + after.url,
+        });
+      if (moved || !after)
+        row.createEl("small", {
+          text: reused
+            ? "原网址将指向其他内容。"
+            : "部署后旧链接可能失效，不会自动跳转。",
+        });
     }
   }
 
@@ -389,28 +488,12 @@ export class PublishModal extends Modal {
     summary.createEl("p", {
       text: `基准提交 ${report.commit} · 构建 ${report.buildId.slice(7, 19)}`,
     });
-    const paths = new Map(
-      this.selection!.entries.map((e) => [
-        e.slug.normalize("NFC") + "/index.html",
-        e.source,
-      ]),
-    );
-    const changes = summary.createEl("details");
-    changes.open = true;
-    changes.createEl("summary", {
-      text: "已登记文章的页面变化 · 对比本地发布分支",
-    });
-    const changed = changes.createEl("ul", { cls: "corkoro-plan" });
-    for (const [label, files] of [
-      ["新增", report.add],
-      ["更新", report.update],
-      ["移除", report.remove],
-    ] as const)
-      for (const file of files) {
-        const source = paths.get(file.normalize("NFC"));
-        if (source) changed.createEl("li", { text: label + " · " + source });
-      }
-    if (!changed.children.length) changes.remove();
+    if (report.articles)
+      this.renderArticleChanges(summary, report.articles, "本地发布分支");
+    else
+      summary.createEl("p", {
+        text: "本地分支没有可验证的内容包，无法按文章比较。请核对下方文件差异。",
+      });
     const identities = summary.createEl("details");
     identities.createEl("summary", { text: "构建和快照信息" });
     identities.createEl("p", { text: outputDirectory });
@@ -833,6 +916,7 @@ export class PublishModal extends Modal {
   }
 
   private invalidate() {
+    this.online = undefined;
     this.selection = undefined;
     this.comparison = undefined;
     this.planData = undefined;

@@ -4,6 +4,9 @@ import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
 import { spawnSync } from "node:child_process";
+import { sealBundle } from "../../dist/packages/content-contract/src/bundle.js";
+import { compareArticles } from "../../dist/tools/cli/src/article-review.js";
+import { pathToFileURL } from "node:url";
 import { readTaxonomy } from "../../dist/packages/publisher/src/taxonomy.js";
 
 test("only configured text properties are public", () => {
@@ -105,6 +108,7 @@ test("CLI previews and builds public topics and removes empty indexes", (t) => {
     run("plan").assets.some((a) => a.reasons.some((r) => r.field === "cover")),
   );
   let site = run("build").siteDirectory;
+  verifyArticleReview(root, site, c.output.directory);
   const html = (route) => read(path.join(site, route, "index.html"));
   assert.ok(
     html("").indexOf("/blog/related/") < html("").indexOf("/blog/first-post/"),
@@ -140,3 +144,61 @@ test("CLI previews and builds public topics and removes empty indexes", (t) => {
   assert.ok(!fs.existsSync(path.join(site, "topics/tags/index.html")));
   assert.ok(!html("").includes("/topics/categories/"));
 });
+
+function verifyArticleReview(root, site, output) {
+  const current = JSON.parse(
+    fs.readFileSync(path.join(site, "content.bundle.json"), "utf8"),
+  );
+  const { buildId, ...payload } = structuredClone(current);
+  const [first, second] = payload.manifest.documents.filter(
+    (d) => d.kind === "article",
+  );
+  [first.route, second.route] = [second.route, first.route];
+  first.title = "旧标题";
+  const previous = sealBundle(payload);
+  const comparison = compareArticles(previous, current);
+  assert.equal(comparison.changes.length, 2);
+  assert.ok(
+    comparison.changes.every((c) => c.reused && c.before.url !== c.after.url),
+  );
+  assert.deepEqual(compareArticles(current, current).changes, []);
+  const mock = path.join(root, "fetch.mjs"),
+    base = "https://example.org/blog/";
+  const invoke = (body, target = base) => {
+    fs.writeFileSync(
+      mock,
+      `globalThis.fetch=async(url,options)=>{
+   if(url!=="${base}content.bundle.json"||options.credentials!=="omit"||options.redirect!=="error")throw Error("unexpected request");
+   return new Response(${JSON.stringify(JSON.stringify(body))});
+  }`,
+    );
+    const r = spawnSync(
+      process.execPath,
+      [
+        "--import",
+        pathToFileURL(mock).href,
+        "dist/tools/cli/src/main.js",
+        "compare-online",
+        target,
+        "--out-dir",
+        output,
+        "--json",
+      ],
+      { encoding: "utf8" },
+    );
+    const result = JSON.parse(r.stdout);
+    assert.equal(result.effect, "none");
+    return result;
+  };
+  assert.deepEqual(invoke(previous).data, comparison);
+  assert.equal(
+    invoke({ ...previous, buildId }).diagnostics[0].code,
+    "ONLINE_BASELINE_UNAVAILABLE",
+  );
+  payload.manifest.site.address.base = "/other/";
+  assert.equal(
+    invoke(sealBundle(payload)).diagnostics[0].code,
+    "ONLINE_BASELINE_UNAVAILABLE",
+  );
+  assert.equal(invoke(previous, "https://other.example/").exitCode, 2);
+}

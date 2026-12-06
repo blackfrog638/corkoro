@@ -118,3 +118,5 @@ Windows 本地固定 NTFS、Linux 本地 ext4、macOS 本地 APFS（两种大小
 文档/示例检查与独立有限模型的范围见 [状态机审查](state-machine.md)。模型枚举不代表真实 CLI、文件系统并发或网站构建已通过；实现时还需把模型守卫与实际函数和故障点对应。
 
 0.8.0 的 `content taxonomy` 映射新增 date、summary、cover、title、slug。网址由显式选文同步更新，其他字段随已选文章构建。见[决策 0021](decisions/0021-article-details.md)。
+
+0.9.0 已实现本地及线上公开内容包的文章比较，见[决策 0022](decisions/0022-article-review.md)。

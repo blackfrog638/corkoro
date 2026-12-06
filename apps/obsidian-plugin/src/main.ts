@@ -174,6 +174,7 @@ export default class CorkoroPlugin extends Plugin {
       vault,
       key,
       scope,
+      address: config.site.address,
       json: bytes.toString("utf8"),
       version: hash(bytes),
     };

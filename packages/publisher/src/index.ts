@@ -68,6 +68,7 @@ export async function execute(
     if (
       req.command === "status" ||
       req.command === "compare-site" ||
+      req.command === "compare-online" ||
       req.command === "deploy" ||
       req.command === "build" ||
       req.command === "preview"

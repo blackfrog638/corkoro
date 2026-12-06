@@ -87,3 +87,19 @@
     align-items: stretch;
   }
 }
+
+.corkoro-review {
+  display: grid;
+  gap: 0.35rem;
+  padding: 0.65rem 0;
+  border-bottom: 1px solid var(--background-modifier-border);
+  overflow-wrap: anywhere;
+}
+.corkoro-review small {
+  color: var(--text-muted);
+}
+.corkoro-urls {
+  display: grid;
+  gap: 0.5rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+}

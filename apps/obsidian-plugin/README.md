@@ -6,7 +6,7 @@
 
 从安装到发布的完整操作见[图文使用手册](../../docs/obsidian-plugin-guide.md)。
 
-0.8.0 请使用源码打包的桌面包和配套 CLI（协议 3），见[安装步骤](../../tools/desktop/INSTALL.md)。
+0.9.0 请使用源码打包的桌面包和配套 CLI（协议 3），见[安装步骤](../../tools/desktop/INSTALL.md)。
 
 ## 从源码构建与安装
 

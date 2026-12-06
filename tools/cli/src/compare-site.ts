@@ -1,3 +1,5 @@
+import { compareArticles, currentBundle } from "./article-review.js";
+import { parseBundle } from "../../../packages/publisher/src/bundle.js";
 import { captureDeployment } from "../../../apps/web/src/deployment.js";
 import {
   envelopeSchema,
@@ -23,6 +25,24 @@ export async function compareSite(req: Request, signal?: AbortSignal) {
     );
   const snapshot = await captureDeployment(req.outDir!, signal);
   const report = compare(snapshot, req.repository!, req.branch!);
+  let baseline;
+  try {
+    const entry = git([
+      "ls-tree",
+      report.commit,
+      "--",
+      "content.bundle.json",
+    ]).toString();
+    if (/^100(?:644|755) blob /.test(entry))
+      baseline = parseBundle(
+        git(["cat-file", "blob", report.commit + ":content.bundle.json"]),
+      );
+  } catch {
+    /* Unavailable or invalid bundle: retain the independent file report. */
+  }
+  const articles = baseline
+    ? compareArticles(baseline, currentBundle(snapshot))
+    : null;
   cancelled(signal);
   const ok = report.conflict.length === 0;
   return envelopeSchema.parse({
@@ -32,7 +52,7 @@ export async function compareSite(req: Request, signal?: AbortSignal) {
     exitCode: ok ? 0 : 3,
     effect: "none",
     configVersion: null,
-    data: { ...report, buildId: snapshot.buildId },
+    data: { ...report, articles, buildId: snapshot.buildId },
     diagnostics: ok
       ? []
       : [diag("DEPLOY_CONFLICT", "error", "Review conflicting site paths")],

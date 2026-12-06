@@ -160,6 +160,7 @@ export const configSchema = z
 export type Config = z.infer<typeof configSchema>;
 export type Entry = z.infer<typeof entrySchema>;
 export const commandSchema = z.enum([
+  "compare-online",
   "compare-site",
   "status",
   "deploy",
@@ -323,7 +324,23 @@ export const inspectSchema = z.strictObject({
   ),
   unexamined: z.array(z.strictObject({ source: z.string(), code: z.string() })),
 });
+const articleVersion = z.strictObject({ title: text, url: text });
+export const articleComparison = z.strictObject({
+  buildId: z.string().regex(/^sha256:[a-f0-9]{64}$/),
+  baselineId: z.string().regex(/^sha256:[a-f0-9]{64}$/),
+  changes: z.array(
+    z
+      .strictObject({
+        id: idSchema,
+        before: articleVersion.nullable(),
+        after: articleVersion.nullable(),
+        reused: z.boolean(),
+      })
+      .refine((row) => !!row.before || !!row.after),
+  ),
+});
 export const siteComparisonSchema = z.strictObject({
+  articles: articleComparison.nullable().optional(),
   branch: z.string().min(1),
   commit: z.string().regex(/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/),
   buildId: z.string().regex(/^sha256:[a-f0-9]{64}$/),
@@ -367,7 +384,7 @@ export const envelopeSchema = z
     )
       c.addIssue({ code: "custom", message: "Invalid result state" });
     if (
-      v.command === "compare-site" &&
+      (v.command === "compare-site" || v.command === "compare-online") &&
       (v.effect !== "none" || v.configVersion !== null)
     )
       c.addIssue({
@@ -381,6 +398,9 @@ export const envelopeSchema = z
     }
     let schema: z.ZodType;
     switch (v.command) {
+      case "compare-online":
+        schema = articleComparison;
+        break;
       case "compare-site": {
         const report = siteComparisonSchema.safeParse(v.data);
         if (
@@ -554,33 +574,35 @@ export const requestSchema = z
         message: "Invalid GitHub repository or commit",
       });
     const required =
-      r.command === "compare-site"
-        ? ["repository", "branch", "outDir"]
-        : r.command === "status"
-          ? ["repository", "branch", "expected"]
-          : r.command === "deploy"
-            ? [
-                r.outDir !== undefined ? "outDir" : "snapshot",
-                "repository",
-                "branch",
-                "expected",
-                "deploymentId",
-              ]
-            : r.command === "preview"
-              ? ["outDir"]
-              : r.command === "inspect"
-                ? ["source", "format"]
-                : r.command === "init"
-                  ? ["source", "format", "config", "outDir"]
-                  : r.command === "content add"
-                    ? ["config", "slug", "target"]
-                    : r.command === "content sync"
-                      ? ["config", "source", "version", "target"]
-                      : r.command === "content taxonomy"
-                        ? ["config", "version", "target"]
-                        : r.command === "content remove"
-                          ? ["config", "target"]
-                          : ["config"];
+      r.command === "compare-online"
+        ? ["outDir", "target"]
+        : r.command === "compare-site"
+          ? ["repository", "branch", "outDir"]
+          : r.command === "status"
+            ? ["repository", "branch", "expected"]
+            : r.command === "deploy"
+              ? [
+                  r.outDir !== undefined ? "outDir" : "snapshot",
+                  "repository",
+                  "branch",
+                  "expected",
+                  "deploymentId",
+                ]
+              : r.command === "preview"
+                ? ["outDir"]
+                : r.command === "inspect"
+                  ? ["source", "format"]
+                  : r.command === "init"
+                    ? ["source", "format", "config", "outDir"]
+                    : r.command === "content add"
+                      ? ["config", "slug", "target"]
+                      : r.command === "content sync"
+                        ? ["config", "source", "version", "target"]
+                        : r.command === "content taxonomy"
+                          ? ["config", "version", "target"]
+                          : r.command === "content remove"
+                            ? ["config", "target"]
+                            : ["config"];
     if (
       r.command === "content sync" &&
       (!selectionProperty.safeParse(r.target).success ||
