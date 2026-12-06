@@ -1,6 +1,9 @@
 import { isMap, isScalar, isSeq, parseDocument } from "yaml";
 import type { Config, PlanData } from "../../content-contract/src/index.js";
-import { taxonomyLabel } from "../../content-contract/src/taxonomy.js";
+import {
+  articleDetails,
+  taxonomyLabel,
+} from "../../content-contract/src/taxonomy.js";
 
 export function readTaxonomy(
   yaml: string,
@@ -39,4 +42,31 @@ export function readTaxonomy(
     ...(category ? { category } : {}),
     ...(tags.length ? { tags } : {}),
   };
+}
+
+export function readDetails(
+  yaml: string,
+  fields: NonNullable<Config["site"]["taxonomy"]>,
+) {
+  const doc = parseDocument(yaml);
+  const result: Record<string, string> = {};
+  for (const key of ["date", "summary", "cover", "title"] as const) {
+    const field = fields[key];
+    if (!field) continue;
+    const node = doc.get(field, true);
+    if (!node || (isScalar(node) && node.value === null)) continue;
+    if (!isScalar(node) || node.tag || typeof node.value !== "string")
+      throw new Error(field + " 应为文本或日期。");
+    const value = node.value.trim();
+    if (value) result[key] = value;
+  }
+  if (!Object.keys(result).length) return;
+  const parsed = articleDetails.safeParse(result);
+  if (!parsed.success)
+    throw new Error(
+      "请检查公开属性 " +
+        parsed.error.issues.map((i) => i.path.join(".")).join("、") +
+        "，日期格式为 YYYY-MM-DD。",
+    );
+  return parsed.data;
 }

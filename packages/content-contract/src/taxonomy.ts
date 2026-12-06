@@ -12,11 +12,16 @@ export const taxonomySettings = z
   .strictObject({
     category: taxonomyLabel.optional(),
     tags: taxonomyLabel.optional(),
+    date: taxonomyLabel.optional(),
+    summary: taxonomyLabel.optional(),
+    cover: taxonomyLabel.optional(),
+    title: taxonomyLabel.optional(),
+    slug: taxonomyLabel.optional(),
   })
-  .refine(
-    ({ category, tags }) => category !== tags,
-    "Specify one or two distinct YAML properties",
-  );
+  .refine((mapping) => {
+    const keys = Object.values(mapping).filter(Boolean);
+    return keys.length > 0 && new Set(keys).size === keys.length;
+  }, "Specify distinct YAML properties");
 
 export const articleTaxonomy = z
   .strictObject({
@@ -28,3 +33,10 @@ export const articleTaxonomy = z
       .optional(),
   })
   .refine(({ category, tags }) => !!(category || tags));
+
+export const articleDetails = z.strictObject({
+  date: z.iso.date().optional(),
+  title: taxonomyLabel.optional(),
+  summary: z.string().trim().min(1).max(2000).optional(),
+  cover: taxonomyLabel.optional(),
+});

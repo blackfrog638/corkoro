@@ -1,6 +1,6 @@
 # Corkoro Obsidian 桌面插件使用手册
 
-适用于源码桌面包 0.7.0（桌面协议 3）。更新于 2026 年 12 月 6 日。后文旧版实测与截图保留对应版本的操作名称。
+适用于源码桌面包 0.8.0（桌面协议 3）。更新于 2026 年 12 月 6 日。后文旧版实测与截图保留对应版本的操作名称。
 
 Corkoro 可以在 Obsidian 中选择要公开的文章、检查引用、构建并预览静态博客。要发布到 GitHub Pages，由你准备博客仓库，在插件中核对差异并提交本地分支，随后确认推送并查询 Pages 状态。
 
@@ -17,7 +17,7 @@ flowchart LR
 
 使用 Obsidian 桌面版 1.14.4 或更新版本。第一次验收建议新建独立的测试 Vault，在 Obsidian 中打开一次，再关闭该库。
 
-在源码根目录执行 `pnpm run package:desktop`，将 `dist/corkoro-desktop-0.7.0.zip` 解压到 Vault 外的固定目录。准备 Node 26.13.0 和 pnpm 11.25.0，在解压目录运行以下命令。安装后重新打开库，启用 Corkoro 并点击「测试连接」。
+在源码根目录执行 `pnpm run package:desktop`，将 `dist/corkoro-desktop-0.8.0.zip` 解压到 Vault 外的固定目录。准备 Node 26.13.0 和 pnpm 11.25.0，在解压目录运行以下命令。安装后重新打开库，启用 Corkoro 并点击「测试连接」。
 
 ```sh
 pnpm install --prod --frozen-lockfile
@@ -199,3 +199,20 @@ pnpm --silent corkoro status --repo OWNER/BLOG --branch $branch --expected $loca
 ### 0.7.0 属性选文与面板
 
 2026-12-06 在 Windows、Obsidian 1.15.1 的独立人工库，从侧边栏打开面板，初始化并启用属性选文。在 Bases 勾选两篇，面板取消后核对表格、正文和其他属性，搜索重新勾选并核对 ID。验证构建预览、本地 Git 差异和提交、删除属性后移出摘要、旧构建拦截、模拟写入失败及重试。在 650 px 与 390 px 的桌面弹窗中检查清单无横向溢出。未向线上推送或部署。
+
+## 0.8.0 文章公开属性
+
+打开「设置 → Corkoro → 文章公开属性 → 设置公开属性」。填写笔记属性名，留空关闭。例如发布时间填 blog_date，简介填 blog_summary，封面填 blog_cover，文章标题填 blog_title，网址后缀填 blog_slug。保存后在已选笔记填写对应值。
+
+```yaml
+---
+blog_publish: true
+blog_date: 2026-12-06
+blog_summary: 这篇文章介绍我的花园。
+blog_cover: attachments/garden.png
+blog_title: 花园手记
+blog_slug: garden
+---
+```
+
+封面相对配置的源根，需在 source.assetRoots 允许的目录内。日期用于首页倒序，不能预约上线。修改网址后旧链接会失效，ID 不变。标题覆盖显示，原正文仍公开。打开面板可展开「网站配置」查看 JSON 和刷新。核对计划后重新构建预览。「查看发布差异」对比本地发布分支，线上状态需单独查询。

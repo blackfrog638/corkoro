@@ -158,8 +158,8 @@ export async function execute(
             );
           const taxonomy = parseMapping(req.target!);
           const changed =
-            c.site.taxonomy?.category !== taxonomy?.category ||
-            c.site.taxonomy?.tags !== taxonomy?.tags;
+            JSON.stringify(c.site.taxonomy ?? null) !==
+            JSON.stringify(taxonomy);
           if (taxonomy) c.site.taxonomy = taxonomy;
           else delete c.site.taxonomy;
           result.data = { taxonomy, changed };

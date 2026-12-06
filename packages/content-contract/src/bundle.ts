@@ -1,4 +1,4 @@
-import { articleTaxonomy } from "./taxonomy.js";
+import { articleDetails, articleTaxonomy } from "./taxonomy.js";
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import { commentsOriginSchema, siteAddressSchema } from "./site.js";
@@ -135,9 +135,14 @@ export const manifestSchema = z.strictObject({
         route: publicRoute,
         title: text,
         taxonomy: articleTaxonomy.optional(),
+        details: articleDetails
+          .extend({ cover: assetIdSchema.optional() })
+          .optional(),
         contentHash: sha256,
       })
-      .refine((doc) => doc.kind === "article" || !doc.taxonomy),
+      .refine(
+        (doc) => doc.kind === "article" || (!doc.taxonomy && !doc.details),
+      ),
   ),
   assets: z.array(
     z.strictObject({
@@ -251,6 +256,13 @@ export const bundleSchema = bundlePayloadSchema
       if ("children" in n) n.children.forEach(walk);
     };
     bundle.documents.forEach((d) => walk(d.body));
+    for (const doc of bundle.manifest.documents) {
+      const cover = doc.details?.cover;
+      if (cover) {
+        usedAssets.add(cover);
+        if (!assetIds.has(cover)) invalid("Missing cover");
+      }
+    }
     const avatar = bundle.manifest.site.profile?.avatar;
     if (avatar) {
       usedAssets.add(avatar);
