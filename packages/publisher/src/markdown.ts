@@ -1,6 +1,8 @@
 import { fromMarkdown } from "mdast-util-from-markdown";
 import { frontmatter } from "micromark-extension-frontmatter";
 import { frontmatterFromMarkdown } from "mdast-util-frontmatter";
+import { math } from "micromark-extension-math";
+import { mathFromMarkdown } from "mdast-util-math";
 import type { Root } from "mdast";
 
 declare module "mdast" {
@@ -28,6 +30,7 @@ export type Reference = {
 type Node = {
   type: string;
   url?: string;
+  value?: string;
   identifier?: string;
   lang?: string | null;
   children?: Node[];
@@ -42,8 +45,11 @@ export function parseMarkdown(
   format: "markdown" | "obsidian-markdown",
 ): { tree: Root; references: Reference[] } {
   const tree = fromMarkdown(input, {
-    extensions: [frontmatter(["yaml", "toml"])],
-    mdastExtensions: [frontmatterFromMarkdown(["yaml", "toml"])],
+    extensions: [math(), frontmatter(["yaml", "toml"])],
+    mdastExtensions: [
+      mathFromMarkdown(),
+      frontmatterFromMarkdown(["yaml", "toml"]),
+    ],
   });
   const references: Reference[] = [];
   const protectedRanges: [number, number][] = [];
@@ -53,6 +59,20 @@ export function parseMarkdown(
     for (const child of n.children ?? []) walk(child, visit);
   };
   walk(tree, (n) => {
+    // Preserve source positions and literal syntax for conversion and wiki scanning.
+    if (n.type === "inlineMath" || n.type === "math" || n.type === "link") {
+      const raw = input.slice(n.position!.start.offset, n.position!.end.offset);
+      if (
+        n.type !== "link" ||
+        /^<[A-Za-z_]\w*(?:::[A-Za-z_]\w*)+>$/.test(raw)
+      ) {
+        const block = n.type === "math";
+        n.type = block ? "code" : "inlineCode";
+        n.value = raw;
+        delete n.children;
+        delete n.url;
+      }
+    }
     if (n.type === "definition" && !definitions.has(n.identifier!))
       definitions.set(n.identifier!, n.url!);
   });

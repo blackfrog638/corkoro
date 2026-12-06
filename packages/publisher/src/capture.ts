@@ -23,7 +23,16 @@ export async function captureContent(configPath: string, signal?: AbortSignal) {
     throw new Failure(
       errors[0]!.code,
       diagnosticExitCode(analysis.diagnostics),
-      errors.map((d) => d.message).join("\n"),
+      errors
+        .map(
+          (d) =>
+            [d.location?.path, d.location?.line, d.location?.column]
+              .filter((v) => v != null)
+              .join(":") +
+            " " +
+            d.message,
+        )
+        .join("\n"),
     );
   }
   return {

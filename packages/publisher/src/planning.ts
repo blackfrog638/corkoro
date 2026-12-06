@@ -17,7 +17,7 @@ import {
 } from "./files.js";
 import { cancelled, diag, failure, Failure } from "./errors.js";
 import { parseMarkdown, type Reference } from "./markdown.js";
-import { validateAsset } from "./assets.js";
+import { captureImage } from "./assets.js";
 import { readDetails, readTaxonomy } from "./taxonomy.js";
 
 const relative = (root: string, p: string) =>
@@ -300,8 +300,7 @@ export async function analyze(
       const item = { assetRoot, path: relative(assetRoots[assetRoot]!, real) };
       const key = `${assetRoot}:${item.path}`;
       if (!assets.has(key)) {
-        const bytes = await readStable(real);
-        validateAsset(real, bytes);
+        const bytes = await captureImage(real,await readStable(real));
         assets.set(key, bytes);
         plan.assets.push({ ...item, reasons: [] });
       }
