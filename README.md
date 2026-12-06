@@ -8,7 +8,7 @@
 
 CLI 支持检查与选择内容、生成公开内容包、构建 Astro 站点与 Pagefind 索引，以及在本地预览。发布时，`deploy` 将快照提交到指定的本地博客分支，`upload:site` 推送核对过的提交，`status` 查询 GitHub Pages 部署记录。评论公开 HTTP 接口与数据层已在 Node 和本地 SQLite 验收，管理 CLI 支持列出、批准和拒绝待审评论，以及本地 SQLite 评论备份与恢复。Cloudflare 预览环境已通过真实 Worker/D1 的提交、审核与限流验收，并完成独立 D1 备份恢复演练。文章页可通过 site.commentsOrigin 启用评论列表和待审提交表单。
 
-源码版 0.8.0 支持笔记、Bases 与面板共用选文属性，运行 `pnpm run package:desktop` 打包。
+源码版 0.9.0 支持笔记、Bases 与面板共用选文属性，运行 `pnpm run package:desktop` 打包。
 
 **旧版可直接安装 [0.6.3 桌面发行包](https://github.com/blackfrog638/corkoro/releases/tag/obsidian-0.6.3)。** 包内附插件、配套 CLI 和图文手册。安装程序会为所选 Vault 配置运行路径。[安装步骤](tools/desktop/INSTALL.md)
 

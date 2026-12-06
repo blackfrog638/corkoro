@@ -200,6 +200,7 @@ async function verifyComparison(output, snapshot) {
   assert.equal(await git("show", "publish:old.html"), "retained");
   assert.equal((await deploy(base, report.deploymentId, 0)).effect, "none");
   const after = await compare("publish", 0);
+  assert.deepEqual(after.articles.changes, []);
   assert.deepEqual([...after.add, ...after.update, ...after.conflict], []);
   assert.equal(await git("status", "--porcelain"), before);
   assert.deepEqual(
@@ -236,6 +237,7 @@ async function verifyComparison(output, snapshot) {
     "--json",
   ]);
   const diff = JSON.parse(compared.stdout).data;
+  assert.ok(diff.articles.changes.some(row=>row.id==="fixture-first" && row.before && !row.after));
   assert.ok(diff.remove.includes("first-post/index.html"));
   const published = await deploy(
     local.data.commit,

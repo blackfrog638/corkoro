@@ -1,6 +1,7 @@
 import { runModeration } from "./moderation.js";
 import { status } from "./status.js";
 import { deploy } from "./deploy.js";
+import { compareOnline } from "./article-review.js";
 import { compareSite } from "./compare-site.js";
 import { startPreview } from "../../../apps/web/src/preview.js";
 import { failure, cancelled } from "../../../packages/publisher/src/errors.js";
@@ -37,6 +38,7 @@ function parse(): Request | "help" | "version" {
           "preview",
           "status",
           "deploy",
+          "compare-online",
           "compare-site",
         ].includes(args[0]!)) ||
       (args.length === 3 &&
@@ -65,6 +67,7 @@ function parse(): Request | "help" | "version" {
     );
   command = known.data;
   const allowed: Record<string, string[]> = {
+    "compare-online": ["out-dir", "json"],
     "compare-site": ["out-dir", "repo", "branch", "json"],
     status: ["repo", "branch", "expected", "json"],
     deploy: [
@@ -107,25 +110,28 @@ function parse(): Request | "help" | "version" {
     } else positions.push(token);
   }
   const required =
-    command === "compare-site"
-      ? ["out-dir", "repo", "branch"]
-      : command === "status"
-        ? ["repo", "branch", "expected"]
-        : command === "deploy"
-          ? ["repo", "branch", "expected", "deployment-id"]
-          : command === "preview"
-            ? ["out-dir"]
-            : command === "inspect"
-              ? ["source", "format"]
-              : command === "init"
-                ? ["source", "format", "config", "out-dir"]
-                : command === "content add"
-                  ? ["config", "slug"]
-                  : ["config"];
+    command === "compare-online"
+      ? ["out-dir"]
+      : command === "compare-site"
+        ? ["out-dir", "repo", "branch"]
+        : command === "status"
+          ? ["repo", "branch", "expected"]
+          : command === "deploy"
+            ? ["repo", "branch", "expected", "deployment-id"]
+            : command === "preview"
+              ? ["out-dir"]
+              : command === "inspect"
+                ? ["source", "format"]
+                : command === "init"
+                  ? ["source", "format", "config", "out-dir"]
+                  : command === "content add"
+                    ? ["config", "slug"]
+                    : ["config"];
   if (
     required.some((k) => !values[k]) ||
     positions.length !==
       ([
+        "compare-online",
         "content add",
         "content remove",
         "content sync",
@@ -190,7 +196,7 @@ try {
     const request = parse();
     if (request === "help")
       process.stdout.write(
-        "Corkoro local CLI\ncapabilities --json\ngithub remotes|clone|test|push <arguments> --json (see docs/cli.md)\ninspect --source <dir> --format <format> [--json]\ninit --source <dir> --config <file> --out-dir <dir> --format <format> [--json]\ncontent sync <property> --source <absolute-root> --version <configVersion> --config <file> [--json]\ncontent taxonomy <mapping-json|null> --version <configVersion> --config <file> [--json]\ncontent list --config <file> [--json]\ncontent add <source.md> --slug <slug> [--id <id>] --config <file> [--json]\ncontent remove <id> --config <file> [--json]\ncheck --config <file> [--json]\nplan --config <file> [--json]\nbuild --config <file> [--json]\npreview --out-dir <dir> [--port <port>] [--json]\ncompare-site --out-dir <dir> --repo <local-repo> --branch <branch> [--json]\ndeploy (--snapshot <file> | --out-dir <dir>) --repo <local-repo> --branch <branch> --expected <commit> --deployment-id <id> [--json]\nstatus --repo <owner/name> --branch <branch> --expected <commit> [--json]\ncomments export|restore --db <local-sqlite> --file <backup.json> [--json]\ncomments list --origin <url> [--after <id>] [--json]\ncomments approve|reject <id> --origin <url> [--json]\n",
+        "Corkoro local CLI\ncapabilities --json\ngithub remotes|clone|test|push <arguments> --json (see docs/cli.md)\ninspect --source <dir> --format <format> [--json]\ninit --source <dir> --config <file> --out-dir <dir> --format <format> [--json]\ncontent sync <property> --source <absolute-root> --version <configVersion> --config <file> [--json]\ncontent taxonomy <mapping-json|null> --version <configVersion> --config <file> [--json]\ncontent list --config <file> [--json]\ncontent add <source.md> --slug <slug> [--id <id>] --config <file> [--json]\ncontent remove <id> --config <file> [--json]\ncheck --config <file> [--json]\nplan --config <file> [--json]\nbuild --config <file> [--json]\npreview --out-dir <dir> [--port <port>] [--json]\ncompare-online <https-site-base> --out-dir <dir> [--json]\ncompare-site --out-dir <dir> --repo <local-repo> --branch <branch> [--json]\ndeploy (--snapshot <file> | --out-dir <dir>) --repo <local-repo> --branch <branch> --expected <commit> --deployment-id <id> [--json]\nstatus --repo <owner/name> --branch <branch> --expected <commit> [--json]\ncomments export|restore --db <local-sqlite> --file <backup.json> [--json]\ncomments list --origin <url> [--after <id>] [--json]\ncomments approve|reject <id> --origin <url> [--json]\n",
       );
     else if (request === "version") process.stdout.write("0.0.0\n");
     else if (request.command === "preview") {
@@ -238,15 +244,17 @@ try {
       }
     } else {
       const result =
-        request.command === "compare-site"
-          ? await compareSite(request, abort.signal)
-          : request.command === "status"
-            ? await status(request, abort.signal)
-            : request.command === "deploy"
-              ? await deploy(request, abort.signal)
-              : request.command === "build"
-                ? await executeBuild(request.config!, abort.signal)
-                : await execute(request, abort.signal);
+        request.command === "compare-online"
+          ? await compareOnline(request, abort.signal)
+          : request.command === "compare-site"
+            ? await compareSite(request, abort.signal)
+            : request.command === "status"
+              ? await status(request, abort.signal)
+              : request.command === "deploy"
+                ? await deploy(request, abort.signal)
+                : request.command === "build"
+                  ? await executeBuild(request.config!, abort.signal)
+                  : await execute(request, abort.signal);
       process.exitCode = result.exitCode;
       process.stdout.write(
         json

@@ -139,3 +139,7 @@ build 使用同一 envelope；data 为 { buildId, outputDirectory, siteDirectory
 ## 桌面协议 3 扩展
 
 `content sync` 成功返回 `data: { entries, sources, changed }` 和当前 configVersion。entries 包含停用条目，sources 是可搜索的源相对路径，按字符串顺序排列，无正文和其他属性。无变化 effect 为 none。源目录不匹配返回 PATH_OUT_OF_SCOPE（3），属性格式错误返回 UNSUPPORTED_SYNTAX（3），版本冲突返回 CONFIG_CHANGED（4）。未知结果先重读清单。
+
+## 0.9.0 文章比较扩展
+
+compare-online 成功返回 buildId、baselineId 和 changes。每项包含 id、before、after、reused。版本有 title 和 url，新增的 before 或移出的 after 为 null。compare-site 在 articles 中返回同样的报告，基准不可验证时为 null。两者 effect 为 none，configVersion 为 null。线上不可验证返回 ONLINE_BASELINE_UNAVAILABLE（4），data 为 null。
