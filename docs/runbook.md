@@ -1,5 +1,7 @@
 # 开发与运维
 
+启用隐藏前先备份目标 D1，依次应用迁移至 0003_visibility，再更新管理 Worker 和配套 CLI、插件。公开 Worker 使用更新后的数据库视图。博客面板 → 审核评论 → 已公开 → 隐藏。切到「已隐藏」可恢复公开。刷新文章页验证，无需重建。新版本地备份导出 v2，支持恢复 v1、v2。
+
 在启动 Obsidian 的环境中设置配对的 CORKORO_ADMIN_ORIGIN 和 CORKORO_ADMIN_TOKEN。设置 → 评论服务保存公开地址后重新构建。逐篇检查使用已保存地址，浏览器跨域权限需从实际站点验证。博客面板 → 审核评论显示该管理服务全部待审记录。确认服务地址后再审核。
 
 本地演练先运行 pnpm build。准备浏览器信任的 127.0.0.1 PEM 证书和私钥，放在仓库外。管理员地址设为 http://127.0.0.1:8788，令牌用独立的 32 字节随机数编码成 base64url。运行 `node tools/comments-local.mjs <证书路径> <私钥路径>`。复制 tests/fixtures/vault 到测试目录，使用网站/selected.config.json，调整输出目录到 Vault 外。设置公开地址 https://127.0.0.1:8787，构建后用 preview --out-dir 指定输出目录并传 --port 4321。两篇样例可分别提交并审核。重启测试服务清空内存 SQLite，限流绑定固定放行。

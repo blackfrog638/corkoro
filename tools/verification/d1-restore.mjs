@@ -17,7 +17,7 @@ function inspect(path) {
     const reviews = all("SELECT * FROM comment_reviews ORDER BY comment_id");
     const visible = all("SELECT * FROM public_comments ORDER BY id");
     const approved = comments
-      .filter((c) => c.status === "approved")
+      .filter((c) => c.status === "approved" && !c.hidden)
       .map((c) => ({
         id: c.id,
         articleId: c.article_id,

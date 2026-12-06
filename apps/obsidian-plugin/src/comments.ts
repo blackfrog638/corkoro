@@ -3,6 +3,8 @@ import { relative, join } from "node:path";
 import type CorkoroPlugin from "./main.js";
 import { moderate, runCli } from "./cli.js";
 import {
+  actionStatus,
+  commentQueue,
   moderationList,
   moderationReceipt,
 } from "../../../packages/api-contract/src/comments.js";
@@ -15,7 +17,7 @@ export class CommentsModal extends Modal {
     super(plugin.app);
   }
   async onOpen() {
-    this.titleEl.setText(this.settings ? "评论服务" : "待审评论");
+    this.titleEl.setText(this.settings ? "评论服务" : "管理评论");
     const root = this.contentEl.createEl("fieldset", {
       cls: "corkoro-comments",
     });
@@ -112,6 +114,14 @@ export class CommentsModal extends Modal {
       return;
     }
     const location = { ...this.plugin.settings };
+    const names = { pending: "待审", visible: "已公开", hidden: "已隐藏" };
+    const picker = root.createEl("select", {
+      attr: { "aria-label": "评论状态" },
+    });
+    picker.hidden = this.settings;
+    for (const value of commentQueue.options)
+      picker.createEl("option", { value, text: names[value] });
+    picker.onchange = () => void run(load);
     const refresh = root.createEl("button", {
       text: this.settings ? "测试管理连接" : "刷新",
     });
@@ -123,8 +133,9 @@ export class CommentsModal extends Modal {
         list.empty();
         more.hidden = true;
       }
+      const queue = commentQueue.parse(picker.value);
       const { comments } = moderationList.parse(
-        await moderate(location, origin, "list", after),
+        await moderate(location, origin, "list", after, queue),
       );
       if (this.settings) {
         status.setText("管理连接成功");
@@ -152,12 +163,29 @@ export class CommentsModal extends Modal {
             new Date(item.createdAt).toLocaleString(),
         });
         card.createEl("p", { text: item.body, cls: "corkoro-message" });
-        for (const action of ["approve", "reject"] as const) {
-          const label = action === "approve" ? "批准" : "拒绝";
+        const actions = {
+          pending: ["approve", "reject"],
+          visible: ["hide"],
+          hidden: ["unhide"],
+        } as const;
+        for (const action of actions[queue]) {
+          const label = {
+            approve: "批准",
+            reject: "拒绝",
+            hide: "隐藏",
+            unhide: "恢复公开",
+          }[action];
           card.createEl("button", { text: label }).onclick = () => {
             if (
               !window.confirm(
-                label + "评论 #" + item.id + "？审核决定不可撤销。",
+                label +
+                  "评论 #" +
+                  item.id +
+                  (queue === "pending"
+                    ? "？审核决定不可撤销。"
+                    : action === "hide"
+                      ? "？之后可以恢复公开。"
+                      : "？读者将能看到这条留言。"),
               )
             )
               return;
@@ -168,8 +196,7 @@ export class CommentsModal extends Modal {
                 );
                 if (
                   receipt.id !== item.id ||
-                  receipt.status !==
-                    (action === "approve" ? "approved" : "rejected")
+                  receipt.status !== actionStatus[action]
                 )
                   throw new Error();
                 card.remove();
@@ -177,7 +204,7 @@ export class CommentsModal extends Modal {
               } catch {
                 await load();
                 status.setText(
-                  "审核结果未确认，已刷新待审列表。请仅重试原决定。",
+                  "操作结果未确认，已刷新列表。请核对状态后再操作。",
                 );
               }
             });
@@ -185,7 +212,9 @@ export class CommentsModal extends Modal {
         }
         card.createEl("hr");
       }
-      status.setText(list.childElementCount ? "" : "暂无待审评论");
+      status.setText(
+        list.childElementCount ? "" : "暂无" + names[queue] + "评论",
+      );
       more.hidden = comments.length < 50;
       more.onclick = () => void run(() => load(comments.at(-1)?.id));
     };

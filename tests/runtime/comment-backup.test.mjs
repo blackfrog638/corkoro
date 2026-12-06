@@ -18,7 +18,7 @@ test("CLI restores a consistent private archive to a fresh database", (t) => {
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const path = (name) => join(dir, name);
   const source = new DatabaseSync(path("source"));
-  for (const name of ["0001_comments", "0002_reviews"])
+  for (const name of ["0001_comments", "0002_reviews", "0003_visibility"])
     source.exec(
       readFileSync(
         new URL("../../apps/api/migrations/" + name + ".sql", import.meta.url),
@@ -32,7 +32,7 @@ test("CLI restores a consistent private archive to a fresh database", (t) => {
       )
       .run(id);
   source.exec(
-    "INSERT INTO comment_reviews(comment_id,decision) VALUES (2,'approved'),(3,'rejected'); DELETE FROM comments WHERE id=8",
+    "INSERT INTO comment_reviews(comment_id,decision) VALUES (2,'approved'),(3,'rejected'); UPDATE comments SET hidden=1 WHERE id=2; DELETE FROM comments WHERE id=8",
   );
   source.close();
   const cli = fileURLToPath(
@@ -72,7 +72,7 @@ test("CLI restores a consistent private archive to a fresh database", (t) => {
       .prepare("SELECT id FROM public_comments")
       .all()
       .map((r) => r.id),
-    [2],
+    [],
   );
   assert.equal(
     db

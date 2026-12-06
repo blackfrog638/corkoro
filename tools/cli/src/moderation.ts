@@ -1,5 +1,7 @@
 import { parseArgs } from "node:util";
 import {
+  actionStatus,
+  commentQueue,
   moderationList,
   moderationReceipt,
 } from "../../../packages/api-contract/src/comments.js";
@@ -20,7 +22,12 @@ export async function runModeration(args: string[], signal: AbortSignal) {
       options: {
         origin: { type: "string" },
         json: { type: "boolean" },
-        ...(list ? { after: { type: "string" as const } } : {}),
+        ...(list
+          ? {
+              status: { type: "string" as const },
+              after: { type: "string" as const },
+            }
+          : {}),
       },
     });
     const seen = new Set<string>();
@@ -70,6 +77,11 @@ export async function runModeration(args: string[], signal: AbortSignal) {
   url.pathname = list
     ? "/admin/comments"
     : "/admin/comments/" + Number(number) + "/" + action;
+  if (list && values.status !== undefined) {
+    const queue = commentQueue.safeParse(values.status);
+    if (!queue.success) return fail(2, "INVALID_ARGUMENT");
+    url.searchParams.set("status", queue.data);
+  }
   if (list) url.searchParams.set("after", number);
   if (signal.aborted) return fail(130, "CANCELLED");
   try {
@@ -96,7 +108,7 @@ export async function runModeration(args: string[], signal: AbortSignal) {
     if (
       "id" in data &&
       (data.id !== Number(number) ||
-        data.status !== (action === "approve" ? "approved" : "rejected"))
+        data.status !== actionStatus[action as keyof typeof actionStatus])
     )
       throw new Error();
     return { command, ok: true, exitCode: 0, data };

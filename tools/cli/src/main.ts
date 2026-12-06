@@ -47,9 +47,15 @@ function parse(): Request | "help" | "version" {
             args[1]!,
           )) ||
           (args[0] === "comments" &&
-            ["list", "approve", "reject", "export", "restore"].includes(
-              args[1]!,
-            )))))
+            [
+              "list",
+              "approve",
+              "reject",
+              "hide",
+              "unhide",
+              "export",
+              "restore",
+            ].includes(args[1]!)))))
   )
     return "help";
   let offset = 1;
@@ -184,9 +190,15 @@ try {
     process.stdout.write(JSON.stringify(data) + "\n");
   } else if (
     args[0] === "comments" &&
-    ["list", "approve", "reject", "export", "restore"].includes(
-      args[1] ?? "",
-    ) &&
+    [
+      "list",
+      "approve",
+      "reject",
+      "hide",
+      "unhide",
+      "export",
+      "restore",
+    ].includes(args[1] ?? "") &&
     !(args.length === 3 && args[2] === "--help")
   ) {
     const result = ["export", "restore"].includes(args[1]!)
@@ -200,7 +212,7 @@ try {
     const request = parse();
     if (request === "help")
       process.stdout.write(
-        "Corkoro local CLI\ncapabilities --json\ngithub remotes|clone|test|push <arguments> --json (see docs/cli.md)\ninspect --source <dir> --format <format> [--json]\ninit --source <dir> --config <file> --out-dir <dir> --format <format> [--json]\ncontent sync <property> --source <absolute-root> --version <configVersion> --config <file> [--json]\ncontent comments <https-origin|null> --version <configVersion> --config <file> [--json]\ncontent taxonomy <mapping-json|null> --version <configVersion> --config <file> [--json]\ncontent list --config <file> [--json]\ncontent add <source.md> --slug <slug> [--id <id>] --config <file> [--json]\ncontent remove <id> --config <file> [--json]\ncheck --config <file> [--json]\nplan --config <file> [--json]\nbuild --config <file> [--json]\npreview --out-dir <dir> [--port <port>] [--json]\ncompare-online <https-site-base> --out-dir <dir> [--json]\ncompare-site --out-dir <dir> --repo <local-repo> --branch <branch> [--json]\ndeploy (--snapshot <file> | --out-dir <dir>) --repo <local-repo> --branch <branch> --expected <commit> --deployment-id <id> [--json]\nstatus --repo <owner/name> --branch <branch> --expected <commit> [--json]\ncomments export|restore --db <local-sqlite> --file <backup.json> [--json]\ncomments list --origin <url> [--after <id>] [--json]\ncomments approve|reject <id> --origin <url> [--json]\n",
+        "Corkoro local CLI\ncapabilities --json\ngithub remotes|clone|test|push <arguments> --json (see docs/cli.md)\ninspect --source <dir> --format <format> [--json]\ninit --source <dir> --config <file> --out-dir <dir> --format <format> [--json]\ncontent sync <property> --source <absolute-root> --version <configVersion> --config <file> [--json]\ncontent comments <https-origin|null> --version <configVersion> --config <file> [--json]\ncontent taxonomy <mapping-json|null> --version <configVersion> --config <file> [--json]\ncontent list --config <file> [--json]\ncontent add <source.md> --slug <slug> [--id <id>] --config <file> [--json]\ncontent remove <id> --config <file> [--json]\ncheck --config <file> [--json]\nplan --config <file> [--json]\nbuild --config <file> [--json]\npreview --out-dir <dir> [--port <port>] [--json]\ncompare-online <https-site-base> --out-dir <dir> [--json]\ncompare-site --out-dir <dir> --repo <local-repo> --branch <branch> [--json]\ndeploy (--snapshot <file> | --out-dir <dir>) --repo <local-repo> --branch <branch> --expected <commit> --deployment-id <id> [--json]\nstatus --repo <owner/name> --branch <branch> --expected <commit> [--json]\ncomments export|restore --db <local-sqlite> --file <backup.json> [--json]\ncomments list [--status pending|visible|hidden] --origin <url> [--after <id>] [--json]\ncomments approve|reject|hide|unhide <id> --origin <url> [--json]\n",
       );
     else if (request === "version") process.stdout.write("0.0.0\n");
     else if (request.command === "preview") {

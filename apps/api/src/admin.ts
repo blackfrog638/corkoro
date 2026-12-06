@@ -1,4 +1,5 @@
 import {
+  commentQueue,
   moderationCursor,
   moderationDecision,
   publicComment,
@@ -40,32 +41,61 @@ export default {
       if (url.pathname === "/admin/comments") {
         if (request.method !== "GET")
           return reply(405, { error: "METHOD_NOT_ALLOWED" });
+        const queue = commentQueue.safeParse(
+          url.searchParams.get("status") ?? "pending",
+        );
         const raw = url.searchParams.get("after") ?? "0";
         const cursor = moderationCursor.safeParse(
           /^\d+$/.test(raw) ? Number(raw) : NaN,
         );
         if (
+          !queue.success ||
           !cursor.success ||
-          [...url.searchParams.keys()].some((key) => key !== "after") ||
-          url.searchParams.size > 1
+          [...url.searchParams.keys()].some(
+            (key) => key !== "after" && key !== "status",
+          ) ||
+          url.searchParams.size !== new Set(url.searchParams.keys()).size
         )
           return reply(400, { error: "INVALID_PAGE" });
         const { results } = await env.DB.prepare(
-          "SELECT id, article_id AS articleId, display_name AS displayName, body, created_at AS createdAt FROM comments WHERE status='pending' AND id>? ORDER BY id LIMIT 50",
+          "SELECT id, article_id AS articleId, display_name AS displayName, body, created_at AS createdAt FROM comments WHERE " +
+            (queue.data === "pending"
+              ? "status='pending'"
+              : queue.data === "visible"
+                ? "status='approved' AND hidden=0"
+                : "status='approved' AND hidden=1") +
+            " AND id>? ORDER BY id LIMIT 50",
         )
           .bind(cursor.data)
           .all();
         return reply(200, { comments: publicComment.array().parse(results) });
       }
-      const match = /^\/admin\/comments\/([1-9]\d*)\/(approve|reject)$/.exec(
-        url.pathname,
-      );
+      const match =
+        /^\/admin\/comments\/([1-9]\d*)\/(approve|reject|hide|unhide)$/.exec(
+          url.pathname,
+        );
       if (!match) return reply(404, { error: "NOT_FOUND" });
       if (request.method !== "POST")
         return reply(405, { error: "METHOD_NOT_ALLOWED" });
       const id = Number(match[1]);
       if (!Number.isSafeInteger(id) || url.search)
         return reply(400, { error: "INVALID_REQUEST" });
+      if (match[2] === "hide" || match[2] === "unhide") {
+        const hidden = match[2] === "hide";
+        const updated = await env.DB.prepare(
+          "UPDATE comments SET hidden=? WHERE id=? AND status='approved' RETURNING id",
+        )
+          .bind(Number(hidden), id)
+          .all();
+        if (updated.results.length)
+          return reply(200, { id, status: hidden ? "hidden" : "visible" });
+        const found = await env.DB.prepare("SELECT id FROM comments WHERE id=?")
+          .bind(id)
+          .all();
+        return found.results.length
+          ? reply(409, { error: "NOT_APPROVED" })
+          : reply(404, { error: "NOT_FOUND" });
+      }
       const decision = match[2] === "approve" ? "approved" : "rejected";
       const updated = await env.DB.prepare(
         "INSERT INTO comment_reviews (decision, comment_id) SELECT ?, id FROM comments WHERE id=? AND status='pending' RETURNING decision AS status",
