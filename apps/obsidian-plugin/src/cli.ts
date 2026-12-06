@@ -1,3 +1,4 @@
+import { env } from "node:process";
 import { githubResults } from "../../../packages/content-contract/src/github.js";
 import { promisify } from "node:util";
 import { execFile, spawn } from "node:child_process";
@@ -14,7 +15,11 @@ export interface CliLocation {
   cliPath: string;
 }
 
-const cliOptions = { shell: false, windowsHide: true } as const;
+const cliOptions = {
+  env: { ...env, CORKORO_ADMIN_TOKEN: undefined },
+  shell: false,
+  windowsHide: true,
+} as const;
 
 function validateLocation({ nodePath, cliPath }: CliLocation) {
   if (!isAbsolute(nodePath) || !isAbsolute(cliPath)) {
@@ -219,4 +224,43 @@ export async function runGithub<K extends keyof typeof githubResults>(
   return githubResults[action].parse(JSON.parse(stdout)) as ReturnType<
     (typeof githubResults)[K]["parse"]
   >;
+}
+export async function moderate(
+  location: CliLocation,
+  origin: string,
+  action: "list" | "approve" | "reject",
+  id?: number,
+) {
+  validateLocation(location);
+  const args = id
+    ? action === "list"
+      ? ["--after", String(id)]
+      : [String(id)]
+    : [];
+  const { stdout } = await promisify(execFile)(
+    location.nodePath,
+    [
+      location.cliPath,
+      "comments",
+      action,
+      ...args,
+      "--origin",
+      origin,
+      "--json",
+    ],
+    {
+      ...cliOptions,
+      env: process.env,
+      maxBuffer: 4 * 1024 * 1024,
+      timeout: 30000,
+    },
+  );
+  const reply = JSON.parse(stdout);
+  if (
+    reply.ok !== true ||
+    reply.command !== "comments " + action ||
+    reply.exitCode !== 0
+  )
+    throw new Error();
+  return reply.data as unknown;
 }

@@ -103,3 +103,17 @@
   gap: 0.5rem;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
 }
+.corkoro-message {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.corkoro-comments {
+  border: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.corkoro-comments button {
+  max-width: 100%;
+  overflow: hidden;
+  margin-inline-end: 0.5em;
+}

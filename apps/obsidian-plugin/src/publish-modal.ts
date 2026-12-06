@@ -1,3 +1,4 @@
+import { CommentsModal } from "./comments.js";
 import {
   publicationReceipt,
   githubUrl,
@@ -95,6 +96,8 @@ export class PublishModal extends Modal {
     const root = this.contentEl;
     root.empty();
     root.addClass("corkoro-panel");
+    root.createEl("button", { text: "审核评论" }).onclick = () =>
+      new CommentsModal(this.plugin).open();
     if (this.message || this.busy) {
       const status = root.createEl("pre", {
         text: this.busy ? "正在运行 Corkoro CLI…" : this.message,

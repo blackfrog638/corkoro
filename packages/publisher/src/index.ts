@@ -91,6 +91,7 @@ export async function execute(
         "content remove",
         "content sync",
         "content taxonomy",
+        "content comments",
       ].includes(req.command);
       if (write) {
         transaction = await openTransaction(filename, signal);
@@ -149,6 +150,19 @@ export async function execute(
             req.target!,
             signal,
           );
+        }
+        if (req.command === "content comments") {
+          if (req.version !== loaded.version)
+            throw new Failure(
+              "CONFIG_CHANGED",
+              4,
+              "配置已改变，请重新打开评论设置。",
+            );
+          const commentsOrigin = req.target === "null" ? null : req.target!;
+          const changed = (c.site.commentsOrigin ?? null) !== commentsOrigin;
+          if (commentsOrigin) c.site.commentsOrigin = commentsOrigin;
+          else delete c.site.commentsOrigin;
+          result.data = { commentsOrigin, changed };
         }
         if (req.command === "content taxonomy") {
           if (req.version !== loaded.version)
