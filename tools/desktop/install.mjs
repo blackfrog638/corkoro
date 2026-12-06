@@ -49,7 +49,7 @@ async function install(vaultPath, configName, upgrade) {
       windowsHide: true,
     }),
   );
-  if (result.application !== "corkoro" || result.desktopProtocol !== 2) {
+  if (result.application !== "corkoro" || result.desktopProtocol !== 3) {
     throw new Error("CLI 与插件的桌面协议不兼容。");
   }
   const plugins = path.join(config, "plugins");

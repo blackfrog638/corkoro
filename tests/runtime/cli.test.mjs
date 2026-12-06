@@ -813,3 +813,84 @@ test(
     );
   },
 );
+
+test("explicit property sync is atomic, scoped and preserves identity", async (t) => {
+  const s = await sandbox(t);
+  await init(s);
+  const root = await fs.realpath(s.vault);
+  const put = (name, flag) =>
+    fs.writeFile(
+      path.join(root, name),
+      flag === null ? "正文" : "---\n选文: " + flag + "\n---\n正文",
+    );
+  const config = JSON.parse(await fs.readFile(s.config, "utf8"));
+  config.site.pages.push({
+    source: "../页面.md",
+    id: "about",
+    route: "/about/",
+    publish: true,
+  });
+  config.site.profile = { name: "示例", bio: "简介", socials: [] };
+  config.site.friends = [{ name: "链接", url: "https://example.org" }];
+  await fs.writeFile(s.config, JSON.stringify(config));
+  await put("页面.md", "true");
+  await put("一.md", "true");
+  await put("search.md", "true");
+  await put("未选.md", null);
+  const list = () => run(["content", "list", "--config", s.config]);
+  const version = (await list()).configVersion;
+  const sync = async (v, dir = root) =>
+    run(
+      [
+        "content",
+        "sync",
+        "选文",
+        "--version",
+        v ?? (await list()).configVersion,
+        "--source",
+        dir,
+        "--config",
+        s.config,
+      ],
+      s.root,
+    );
+  const before = await notes(root);
+  assert.equal((await sync(version, s.root)).ok, false);
+  const first = await sync(version);
+  assert.equal(first.ok, true, JSON.stringify(first));
+  assert.equal(first.data.entries.length, 2);
+  assert.equal(first.data.sources.includes("页面.md"), false);
+  assert.notEqual(
+    first.data.entries.find((e) => e.source === "search.md").slug,
+    "search",
+  );
+  assert.deepEqual(await notes(root), before);
+  assert.equal((await sync(version)).ok, false);
+  assert.equal((await sync()).effect, "none");
+  await put("一.md", "false");
+  await put("search.md", '"true"');
+  const failed = await sync();
+  assert.equal(failed.ok, false);
+  assert.match(JSON.stringify(failed.diagnostics), /search.md/);
+  assert.equal((await list()).configVersion, first.configVersion);
+  await put("search.md", null);
+  const empty = await sync();
+  assert.equal(
+    empty.data.entries.some((e) => e.publish),
+    false,
+  );
+  const plan = await run(["plan", "--config", s.config]);
+  assert.equal(plan.data.articles.length, 0);
+  assert.equal(plan.data.pages.length, 1);
+  await put("一.md", "true");
+  await put("search.md", "true");
+  assert.deepEqual((await sync()).data.entries, first.data.entries);
+  const final = JSON.parse(await fs.readFile(s.config, "utf8"));
+  assert.deepEqual(final.site, config.site);
+  assert.deepEqual(final.theme, config.theme);
+  await fs.rename(path.join(root, "一.md"), path.join(root, "改名.md"));
+  const renamed = await sync();
+  assert.equal(renamed.ok, false);
+  assert.equal(renamed.effect, "none");
+  assert.deepEqual((await list()).data.entries, first.data.entries);
+});

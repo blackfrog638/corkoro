@@ -135,3 +135,7 @@ build 使用同一 envelope；data 为 { buildId, outputDirectory, siteDirectory
 参数与长运行就绪语义见 [CLI 契约](cli.md) 和 [预览决策](decisions/0013-local-preview.md)。使用统一 envelope，启动成功 data={url, buildId}、effect=none、configVersion=null；启动失败 data=null。七命令有限模型不覆盖 HTTP 服务生命周期。
 
 `content taxonomy` 成功返回 `data: { taxonomy, changed }`，关闭时 taxonomy 为 null。无变化返回 effect none。版本不匹配返回 CONFIG_CHANGED（4），非法映射返回 INVALID_ARGUMENT（2）。提交未知按配置事务规则重读。
+
+## 桌面协议 3 扩展
+
+`content sync` 成功返回 `data: { entries, sources, changed }` 和当前 configVersion。entries 包含停用条目，sources 是可搜索的源相对路径，按字符串顺序排列，无正文和其他属性。无变化 effect 为 none。源目录不匹配返回 PATH_OUT_OF_SCOPE（3），属性格式错误返回 UNSUPPORTED_SYNTAX（3），版本冲突返回 CONFIG_CHANGED（4）。未知结果先重读清单。

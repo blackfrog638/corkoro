@@ -49,6 +49,20 @@ export const entrySchema = z.strictObject({
   slug: slugSchema,
   publish: z.boolean(),
 });
+export const selectionProperty = z
+  .string()
+  .regex(/^[\p{L}_][\p{L}\p{N}_ -]*$/u)
+  .refine(
+    (key) =>
+      key === key.trim() &&
+      !Object.hasOwn(Object.prototype, key) &&
+      key !== "prototype",
+  );
+export const syncedSelection = z.strictObject({
+  entries: z.array(entrySchema),
+  sources: z.array(sourceSchema),
+  changed: z.boolean(),
+});
 const url = z
   .url()
   .refine(
@@ -149,6 +163,7 @@ export const commandSchema = z.enum([
   "build",
   "inspect",
   "init",
+  "content sync",
   "content taxonomy",
   "content list",
   "content add",
@@ -429,6 +444,9 @@ export const envelopeSchema = z
           changed: z.boolean(),
         });
         break;
+      case "content sync":
+        schema = syncedSelection;
+        break;
       case "content list":
         schema = z.strictObject({ entries: z.array(entrySchema) });
         break;
@@ -551,11 +569,19 @@ export const requestSchema = z
                   ? ["source", "format", "config", "outDir"]
                   : r.command === "content add"
                     ? ["config", "slug", "target"]
-                    : r.command === "content taxonomy"
-                      ? ["config", "version", "target"]
-                      : r.command === "content remove"
-                        ? ["config", "target"]
-                        : ["config"];
+                    : r.command === "content sync"
+                      ? ["config", "source", "version", "target"]
+                      : r.command === "content taxonomy"
+                        ? ["config", "version", "target"]
+                        : r.command === "content remove"
+                          ? ["config", "target"]
+                          : ["config"];
+    if (
+      r.command === "content sync" &&
+      (!selectionProperty.safeParse(r.target).success ||
+        !path.isAbsolute(r.source ?? ""))
+    )
+      ctx.addIssue({ code: "custom", message: "Invalid selection scope" });
     if (r.command === "content taxonomy") {
       try {
         parseMapping(r.target ?? "");

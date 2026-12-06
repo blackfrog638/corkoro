@@ -6,18 +6,16 @@ import path from "node:path";
 import { Modal, Setting } from "obsidian";
 import {
   checkSchema,
-  entrySchema,
-  inspectSchema,
+  syncedSelection,
   planSchema,
   siteComparisonSchema,
-  slugSchema,
   type Envelope,
 } from "../../../packages/content-contract/src/index.js";
 import { z } from "zod";
 import { describeDiagnostics, runCli, runGithub } from "./cli.js";
 import type CorkoroPlugin from "./main.js";
 
-const selection = z.object({ entries: z.array(entrySchema) });
+type Context = Awaited<ReturnType<CorkoroPlugin["selectionContext"]>>;
 const builtSite = z.object({
   outputDirectory: z.string(),
   buildId: z.string(),
@@ -33,10 +31,13 @@ export class PublishModal extends Modal {
   private busy = false;
   private message = "";
   private failed = false;
-  private inventory?: z.infer<typeof inspectSchema>;
-  private entries?: z.infer<typeof selection>["entries"];
-  private entriesConfig?: string;
-  private displayedConfig?: string;
+  private context?: Context;
+  private selection?: z.infer<typeof syncedSelection>;
+  private missing = false;
+  private query = "";
+  private queued = false;
+  private noteRevision = 0;
+  private timer?: ReturnType<typeof setTimeout>;
   private panelRevision = 0;
   private planData?: z.infer<typeof planSchema>;
   private comparison?: {
@@ -44,28 +45,41 @@ export class PublishModal extends Modal {
     outputDirectory: string;
     report: z.infer<typeof siteComparisonSchema>;
   };
-  private pending?: { vaultPath: string; slug: string };
 
   constructor(private readonly plugin: CorkoroPlugin) {
     super(plugin.app);
   }
 
   onOpen() {
-    const config = this.plugin.settings.configPath;
-    if (this.displayedConfig !== config) {
-      this.displayedConfig = config;
-      this.message = "";
-      this.entries = undefined;
-      this.planData = undefined;
-      this.pending = undefined;
-    }
     this.visible = true;
+    this.message = "";
+    this.query = "";
+    this.selection = undefined;
+    this.planData = undefined;
+    this.context = undefined;
+    this.missing = false;
     this.setTitle("Corkoro 博客");
-    this.render();
+    if (this.busy) {
+      this.queued = true;
+      this.render();
+    } else void this.act(() => this.load());
+  }
+
+  notesChanged() {
+    this.noteRevision++;
+    this.planData = undefined;
+    if (!this.visible) return;
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => {
+      if (this.busy) this.queued = true;
+      else if (!this.failed) void this.act(() => this.load());
+    }, 350);
   }
 
   onClose() {
     this.visible = false;
+    clearTimeout(this.timer);
+    this.queued = false;
     this.panelRevision++;
     this.comparison = undefined;
     this.contentEl.empty();
@@ -87,40 +101,24 @@ export class PublishModal extends Modal {
     }
 
     const settings = this.plugin.settings;
-    new Setting(root)
-      .setName("网站配置")
-      .setDesc(settings.configPath)
-      .addButton((button) =>
-        button
-          .setButtonText("扫描 Vault")
-          .setDisabled(this.busy)
-          .onClick(() =>
-            this.act(async () => {
-              const result = await this.plugin.inspectVault();
-              const parsed = inspectSchema.safeParse(result.data);
-              this.inventory = parsed.success ? parsed.data : undefined;
-              requireSuccess(result);
-              const candidates =
-                this.inventory?.inventory.filter(
-                  (file) => file.kind === "markdown",
-                ).length ?? 0;
-              return `CLI 连接正常，找到 ${candidates} 篇 Markdown 候选。`;
-            }),
-          ),
-      )
-      .addButton((button) =>
-        button
-          .setButtonText("初始化空清单")
-          .setDisabled(this.busy)
-          .onClick(() =>
-            this.act(async () => {
-              if (!path.isAbsolute(settings.outputDirectory))
-                throw new Error(
-                  "请先在 Corkoro 设置中填写 Vault 外的输出目录绝对路径。",
-                );
-              const config = await this.plugin.configFile();
-              await this.writeSelection(config, () =>
-                runCli(settings, "init", [
+    if (!this.selection || !this.context) {
+      const row = new Setting(root)
+        .setName("网站配置")
+        .setDesc(settings.configPath);
+      if (this.missing)
+        row.addButton((b) =>
+          b
+            .setButtonText("初始化空清单")
+            .setDisabled(this.busy)
+            .onClick(() =>
+              this.act(async () => {
+                if (!path.isAbsolute(settings.outputDirectory))
+                  throw new Error(
+                    "请先在设置中填写 Vault 外的输出目录绝对路径。",
+                  );
+                requireSuccess(await this.plugin.inspectVault());
+                const config = await this.plugin.configFile();
+                await this.writeConfig(config, "init", [
                   "--source",
                   this.plugin.vaultDirectory,
                   "--config",
@@ -129,27 +127,49 @@ export class PublishModal extends Modal {
                   settings.outputDirectory,
                   "--format",
                   "obsidian-markdown",
-                ]),
-              );
-              return "已初始化，发布清单为空。";
-            }),
-          ),
-      );
-
-    new Setting(root).setName("文章清单").addButton((button) =>
-      button
-        .setButtonText("读取清单")
-        .setDisabled(this.busy)
-        .onClick(() =>
-          this.act(async () => {
-            await this.readEntries(await this.plugin.configFile());
-            return `已读取 ${this.entries?.length ?? 0} 个清单条目。`;
-          }),
-        ),
-    );
+                ]);
+                return this.load();
+              }),
+            ),
+        );
+      const ctx = this.context;
+      if (ctx && ctx.scope !== settings.selectionScope) {
+        new Setting(root)
+          .setName("用「" + ctx.key + "」决定是否发布")
+          .setDesc(
+            "目录 " +
+              ctx.root +
+              "。启用后，只有此属性为 true 的文章纳入清单。false 或缺少属性会停用文章。可在设置中更换属性名。",
+          )
+          .addButton((b) =>
+            b
+              .setButtonText("启用属性选文")
+              .setCta()
+              .setDisabled(this.busy)
+              .onClick(() =>
+                this.act(async () => {
+                  settings.selectionScope = ctx.scope;
+                  try {
+                    await this.plugin.saveData(settings);
+                  } catch (error) {
+                    settings.selectionScope = "";
+                    throw error;
+                  }
+                  return this.load();
+                }),
+              ),
+          );
+      }
+      if (this.failed)
+        row.addButton((b) =>
+          b
+            .setButtonText("重试同步")
+            .onClick(() => this.act(() => this.load())),
+        );
+      this.renderPreview();
+      return;
+    }
     this.renderEntries();
-    this.renderPending();
-    this.renderInventory();
 
     new Setting(root)
       .setName("检查与构建")
@@ -159,7 +179,7 @@ export class PublishModal extends Modal {
           .setDisabled(this.busy)
           .onClick(() =>
             this.act(async () => {
-              await this.plugin.assertEditorsSaved();
+              await this.sync();
               const data = checkSchema.parse(
                 requireSuccess(
                   await runCli(settings, "check", [
@@ -181,7 +201,7 @@ export class PublishModal extends Modal {
           .onClick(() =>
             this.act(async () => {
               this.planData = undefined;
-              await this.plugin.assertEditorsSaved();
+              await this.sync();
               const result = await runCli(settings, "plan", [
                 "--config",
                 await this.plugin.configFile(),
@@ -202,8 +222,11 @@ export class PublishModal extends Modal {
           .setDisabled(this.busy)
           .onClick(() =>
             this.act(async () => {
-              await this.plugin.assertEditorsSaved();
-              const config = await this.plugin.configFile();
+              const ctx = await this.sync();
+              const config = ctx.filename;
+              const articles = this.selection!.entries.filter(
+                (e) => e.publish,
+              ).map((e) => [e.id, e.slug]);
               this.comparison = undefined;
               let result: Envelope;
               try {
@@ -218,6 +241,14 @@ export class PublishModal extends Modal {
                   `${describeDiagnostics(result)}\n请先用「预览已有构建」核对当前版本。`,
                 );
               const output = builtSite.parse(requireSuccess(result));
+              if (ctx.version !== result.configVersion)
+                throw new Error("构建期间配置已变化，请重新构建。");
+              settings.builtArticles = JSON.stringify({
+                scope: ctx.scope,
+                articles,
+              });
+              settings.builtSelection = this.buildKey(ctx, output.buildId);
+              await this.plugin.saveData(settings);
               const preview = await this.plugin.startPreview(
                 settings,
                 output.outputDirectory,
@@ -246,8 +277,19 @@ export class PublishModal extends Modal {
           ),
       );
     this.renderPlan();
-    this.renderComparison();
-    this.renderUpload();
+    this.renderPreview();
+    if (settings.blogRepository && settings.publishBranch) {
+      this.renderComparison();
+      this.renderUpload();
+    } else
+      root.createEl("p", {
+        cls: "corkoro-hint",
+        text: "要发布到 GitHub，请在设置里连接博客仓库和分支。",
+      });
+  }
+
+  private renderPreview() {
+    const root = this.contentEl;
 
     if (this.plugin.preview) {
       const link = root.createEl("a", {
@@ -295,6 +337,7 @@ export class PublishModal extends Modal {
                   "请先在 Corkoro 设置中填写博客仓库绝对路径和发布分支。",
                 );
               const panel = this.panelRevision;
+              const ctx = await this.sync();
               const outputDirectory = await this.plugin.configuredOutput();
               const result = await runCli(location, "compare-site", [
                 "--out-dir",
@@ -307,6 +350,7 @@ export class PublishModal extends Modal {
               if (result.data === null)
                 throw new Error(describeDiagnostics(result));
               const report = siteComparisonSchema.parse(result.data);
+              this.assertBuild(ctx, report.buildId);
               if (this.panelRevision === panel)
                 this.comparison = {
                   repository: blogRepository,
@@ -365,6 +409,8 @@ export class PublishModal extends Modal {
             .setDisabled(this.busy)
             .onClick(() =>
               this.act(async () => {
+                const ctx = await this.sync();
+                this.assertBuild(ctx, report.buildId);
                 const currentOutput = await this.plugin.configuredOutput();
                 const settings = this.plugin.settings;
                 if (
@@ -399,6 +445,11 @@ export class PublishModal extends Modal {
                   .object({ commit: z.string() })
                   .parse(requireSuccess(result));
                 if (remote.success) {
+                  settings.committedSelection = JSON.stringify([
+                    ctx.scope,
+                    ctx.version,
+                    report.deploymentId,
+                  ]);
                   settings.receipt = JSON.stringify({
                     repository,
                     branch: report.branch,
@@ -454,6 +505,12 @@ export class PublishModal extends Modal {
         .setDisabled(this.busy)
         .onClick(() =>
           this.act(async () => {
+            const ctx = await this.sync();
+            if (
+              settings.committedSelection !==
+              JSON.stringify([ctx.scope, ctx.version, r.id])
+            )
+              throw new Error("选文或配置已变化，请重新构建并核对发布差异。");
             if (
               (await this.plugin.configuredOutput()) !== r.output ||
               this.panelRevision !== revision ||
@@ -547,124 +604,158 @@ export class PublishModal extends Modal {
   }
 
   private renderEntries() {
-    for (const entry of this.entries ?? []) {
-      new Setting(this.contentEl)
-        .setName(entry.source)
-        .setDesc(`${entry.publish ? "已选" : "已停用"} · ${entry.slug}`)
-        .addButton((button) =>
-          button
-            .setButtonText(entry.publish ? "停用" : "恢复")
-            .setDisabled(this.busy)
-            .onClick(() =>
-              this.act(async () => {
-                const config = await this.plugin.configFile();
-                if (this.entriesConfig !== config)
-                  throw new Error("网站配置已切换，请重新读取清单。");
-                const args = ["--config", config];
-                await this.writeSelection(config, () =>
-                  entry.publish
-                    ? runCli(this.plugin.settings, "content remove", [
-                        entry.id,
-                        ...args,
-                      ])
-                    : runCli(this.plugin.settings, "content add", [
-                        entry.source,
-                        "--slug",
-                        entry.slug,
-                        "--id",
-                        entry.id,
-                        ...args,
-                      ]),
-                );
-                return entry.publish
-                  ? "已停用文章。重新构建后，新的本地站点将反映更改。"
-                  : "已恢复文章。";
-              }),
-            ),
-        );
-    }
-  }
-
-  private renderInventory() {
-    if (!this.inventory) return;
-    const candidates = this.contentEl.createEl("details");
-    candidates.createEl("summary", { text: "Markdown 候选" });
-    candidates.open = !this.pending;
-    for (const file of this.inventory.inventory) {
-      if (file.kind !== "markdown") continue;
-      new Setting(candidates)
-        .setName(file.source)
-        .setDesc(file.publishHint ? "笔记含公开属性" : "")
-        .addButton((button) =>
-          button
-            .setButtonText("选择")
-            .setDisabled(this.busy)
-            .onClick(() => {
-              this.pending = { vaultPath: file.source, slug: "" };
-              this.render();
-            }),
-        );
-    }
-  }
-
-  private renderPending() {
-    const pending = this.pending;
-    if (!pending) return;
-    new Setting(this.contentEl)
-      .setName(`选择 ${pending.vaultPath}`)
-      .setDesc("为该文章指定 URL 路径段。")
-      .addText((input) =>
-        input
-          .setPlaceholder("first-post")
-          .setDisabled(this.busy)
-          .setValue(pending.slug)
-          .onChange((value) => {
-            pending.slug = value;
-          }),
-      )
-      .addButton((button) =>
-        button
-          .setButtonText("加入清单")
-          .setDisabled(this.busy)
-          .onClick(() =>
-            this.act(async () => {
-              const slug = slugSchema.safeParse(pending.slug);
-              if (!slug.success)
-                throw new Error("请输入合法的文章路径段，例如 first-post。");
-              const config = await this.plugin.configFile();
-              const source = await this.plugin.articleSource(
-                config,
-                pending.vaultPath,
-              );
-              await this.writeSelection(config, () =>
-                runCli(this.plugin.settings, "content add", [
+    const ctx = this.context!;
+    const { entries, sources } = this.selection!;
+    const active = new Map(
+      entries.filter((e) => e.publish).map((e) => [e.source, e]),
+    );
+    const root = this.contentEl;
+    root.createEl("h3", { text: "纳入发布 · " + active.size + " 篇" });
+    root.createEl("p", {
+      cls: "corkoro-hint",
+      text:
+        "勾选会修改笔记的「" +
+        ctx.key +
+        "」。已上线的文章取消勾选后，下次发布成功才会下线。",
+    });
+    this.renderSelectionChanges(ctx);
+    const search = root.createEl("input", {
+      type: "search",
+      cls: "corkoro-search",
+      placeholder: "搜索笔记名称或路径，勾选加入",
+    });
+    search.setAttribute("aria-label", "搜索笔记");
+    search.value = this.query;
+    const list = root.createDiv({ cls: "corkoro-articles" });
+    const draw = () => {
+      list.empty();
+      const query = this.query.trim().toLowerCase();
+      const rows = query
+        ? sources.filter((s) => s.toLowerCase().includes(query))
+        : [...active.keys()];
+      if (!rows.length)
+        list.createEl("p", {
+          text: query
+            ? "没有匹配的笔记。"
+            : "尚未选择文章。搜索笔记或在 Bases 中勾选。",
+        });
+      let shown = 0;
+      const more = () => {
+        for (const source of rows.slice(shown, shown + 80)) {
+          shown++;
+          const label = list.createEl("label", { cls: "corkoro-article" });
+          const box = label.createEl("input", { type: "checkbox" });
+          box.checked = active.has(source);
+          box.disabled = this.busy;
+          box.setAttribute("aria-label", "纳入发布 " + source);
+          label.createEl("span", { text: source });
+          const entry = active.get(source);
+          if (entry) label.createEl("small", { text: "/" + entry.slug + "/" });
+          box.onchange = () => {
+            const checked = box.checked;
+            void this.act(async () => {
+              try {
+                await this.plugin.setSelected(
                   source,
-                  "--slug",
-                  slug.data,
-                  "--config",
-                  config,
-                ]),
-              );
-              this.pending = undefined;
-              return `已选入「${pending.vaultPath}」。`;
-            }),
-          ),
-      )
-      .addButton((button) =>
-        button
-          .setButtonText("关闭")
-          .setDisabled(this.busy)
-          .onClick(() => {
-            this.pending = undefined;
-            this.render();
-          }),
-      );
+                  checked,
+                  ctx.scope,
+                  ctx.version,
+                );
+                await this.sync();
+                if (
+                  this.selection?.entries.some(
+                    (e) => e.source === source && e.publish,
+                  ) !== checked
+                )
+                  throw new Error("笔记属性已变化。");
+                return (
+                  source +
+                  (checked
+                    ? " 已纳入下次构建。"
+                    : " 已移出。若已上线，下次发布后下线。")
+                );
+              } catch (error) {
+                this.invalidate();
+                throw new Error(
+                  source + " 未能确认选文状态。" + messageOf(error),
+                );
+              }
+            });
+          };
+        }
+        if (shown < rows.length) {
+          const button = list.createEl("button", { text: "显示更多" });
+          button.onclick = () => {
+            button.remove();
+            more();
+          };
+        }
+      };
+      more();
+    };
+    search.oninput = () => {
+      this.query = search.value;
+      draw();
+    };
+    draw();
+  }
+
+  private renderSelectionChanges(ctx: Context) {
+    const saved = this.plugin.settings.builtArticles;
+    if (!saved) return;
+    let data: unknown;
+    try {
+      data = JSON.parse(saved);
+    } catch {
+      return;
+    }
+    const baseline = z
+      .object({
+        scope: z.string(),
+        articles: z.array(z.tuple([z.string(), z.string()])),
+      })
+      .safeParse(data);
+    if (!baseline.success || baseline.data.scope !== ctx.scope) return;
+    const removed = new Map(baseline.data.articles);
+    const added: string[] = [];
+    for (const entry of this.selection!.entries) {
+      if (entry.publish && !removed.delete(entry.id)) added.push(entry.slug);
+    }
+    if (!removed.size && !added.length) return;
+    const details = this.contentEl.createEl("details");
+    details.createEl("summary", {
+      text:
+        "相比上次本地构建 · 新增 " +
+        added.length +
+        " 篇 · 移出 " +
+        removed.size +
+        " 篇",
+    });
+    const list = details.createEl("ul", { cls: "corkoro-plan" });
+    for (const slug of added)
+      list.createEl("li", { text: "新增 /" + slug + "/" });
+    for (const slug of removed.values())
+      list.createEl("li", {
+        text: "移出 /" + slug + "/ · 若已上线，下次发布后下线",
+      });
   }
 
   private renderPlan() {
     const plan = this.planData;
     if (!plan) return;
-    const list = this.contentEl.createEl("ul");
+    const details = this.contentEl.createEl("details");
+    details.open = true;
+    details.createEl("summary", {
+      text:
+        "发布计划 · " +
+        plan.articles.length +
+        " 篇文章 · " +
+        plan.pages.length +
+        " 个页面 · " +
+        plan.assets.length +
+        " 个附件",
+    });
+    const list = details.createEl("ul", { cls: "corkoro-plan" });
     for (const article of plan.articles)
       list.createEl("li", {
         text: [
@@ -697,55 +788,123 @@ export class PublishModal extends Modal {
     }
   }
 
-  private async readEntries(config: string) {
-    this.entries = undefined;
-    this.entries = selection.parse(
-      requireSuccess(
-        await runCli(this.plugin.settings, "content list", [
-          "--config",
-          config,
-        ]),
-      ),
-    ).entries;
-    this.entriesConfig = config;
+  private invalidate() {
+    this.selection = undefined;
+    this.comparison = undefined;
+    this.planData = undefined;
   }
 
-  private async writeSelection(config: string, write: () => Promise<Envelope>) {
-    this.planData = undefined;
+  private buildKey(ctx: Context, buildId: string) {
+    return JSON.stringify([ctx.scope, ctx.version, buildId]);
+  }
+
+  private assertBuild(ctx: Context, buildId: string) {
+    if (this.plugin.settings.builtSelection !== this.buildKey(ctx, buildId))
+      throw new Error("当前构建与选文或配置不一致，请重新构建并预览。");
+  }
+
+  private async load() {
+    this.missing = false;
+    try {
+      const ctx = await this.plugin.selectionContext();
+      if (ctx.scope !== this.plugin.settings.selectionScope) {
+        this.invalidate();
+        this.context = ctx;
+        return "";
+      }
+      const previous = this.context;
+      const current = await this.sync();
+      return previous?.scope === current.scope &&
+        previous.version === current.version
+        ? this.message
+        : "";
+    } catch (error) {
+      this.invalidate();
+      this.context = undefined;
+      if (
+        (error as NodeJS.ErrnoException).code === "ENOENT" &&
+        (error as NodeJS.ErrnoException).path ===
+          (await this.plugin.configFile())
+      ) {
+        this.missing = true;
+        return "尚未建站。请先初始化空清单。";
+      }
+      throw error;
+    }
+  }
+
+  private async sync(retry = true): Promise<Context> {
+    const revision = this.noteRevision;
+    clearTimeout(this.timer);
+    this.queued = false;
+    try {
+      await this.plugin.assertEditorsSaved();
+      const ctx = await this.plugin.selectionContext();
+      if (ctx.scope !== this.plugin.settings.selectionScope)
+        throw new Error("选文范围已变化，请重新打开面板。");
+      const result = await this.writeConfig(ctx.filename, "content sync", [
+        ctx.key,
+        "--config",
+        ctx.filename,
+        "--source",
+        ctx.root,
+        "--version",
+        ctx.version,
+      ]);
+      const current = await this.plugin.selectionContext();
+      if (
+        current.version !== result.configVersion ||
+        current.scope !== ctx.scope
+      )
+        throw new Error("同步期间配置已变化。");
+      if (
+        this.context?.version !== current.version ||
+        this.context.scope !== current.scope
+      )
+        this.invalidate();
+      if (this.noteRevision !== revision) {
+        if (retry) return await this.sync(false);
+        throw new Error("同步期间笔记仍在变化，请保存后重试。");
+      }
+      this.selection = syncedSelection.parse(result.data);
+      this.context = current;
+      return current;
+    } catch (error) {
+      this.invalidate();
+      throw error;
+    }
+  }
+
+  private async writeConfig(
+    config: string,
+    command: "init" | "content sync",
+    args: string[],
+  ) {
     let result: Envelope;
     try {
-      result = await write();
+      result = await runCli(this.plugin.settings, command, args);
+      if (result.effect === "unknown")
+        throw new Error(describeDiagnostics(result));
     } catch (error) {
-      await this.recheckSelection(config, messageOf(error));
-      return;
+      const current = await runCli(this.plugin.settings, "content list", [
+        "--config",
+        config,
+      ]).catch(() => undefined);
+      throw new Error(
+        messageOf(error) +
+          (current?.ok
+            ? " 已重读清单，请重试同步。"
+            : " 无法重读清单，请检查连接后重试。"),
+      );
     }
-    if (result.effect === "unknown")
-      await this.recheckSelection(config, describeDiagnostics(result));
     requireSuccess(result);
-    try {
-      await this.readEntries(config);
-    } catch (error) {
-      throw new Error(`清单操作已完成，刷新清单失败。${messageOf(error)}`);
-    }
-  }
-
-  private async recheckSelection(
-    config: string,
-    error: string,
-  ): Promise<never> {
-    let detail: string;
-    try {
-      await this.readEntries(config);
-      detail = "已重读清单，请按当前状态核对后再操作。";
-    } catch (error) {
-      detail = `无法重读清单。${messageOf(error)} 请先用「读取清单」核对状态。`;
-    }
-    throw new Error(`${error}\n${detail}`);
+    return result;
   }
 
   private async act(operation: () => Promise<string>) {
     if (this.busy) return;
     const panel = this.panelRevision;
+    if (this.failed) this.message = "";
     this.failed = false;
     this.busy = true;
     this.render();
@@ -760,6 +919,10 @@ export class PublishModal extends Modal {
     } finally {
       this.busy = false;
       this.render();
+      if (this.queued) {
+        this.queued = false;
+        if (this.visible && !this.failed) void this.act(() => this.load());
+      }
     }
   }
 }

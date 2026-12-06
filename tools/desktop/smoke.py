@@ -5,6 +5,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from urllib.parse import quote
 from urllib.request import urlopen
 from zipfile import ZipFile
 
@@ -62,21 +63,24 @@ syncBuiltinESMExports();
         result = subprocess.run([*cli, *map(str, args), "--json"], cwd=work,
                                 capture_output=True, encoding="utf-8", timeout=180)
         assert result.returncode == 0, result.stdout + result.stderr
-        return json.loads(result.stdout)["data"]
+        return json.loads(result.stdout)
 
     config = vault / "site/config.json"
     config.parent.mkdir()
-    (vault / "文章.md").write_text("# Desktop acceptance\n\nPackage smoke test.", encoding="utf-8")
+    (vault / "文章.md").write_text("---\nblog_publish: true\n---\n# Desktop acceptance\n\nPackage smoke test.", encoding="utf-8")
     (vault / "私人.md").write_text("# Private", encoding="utf-8")
     run("inspect", "--source", vault, "--format", "obsidian-markdown")
     run("init", "--source", vault, "--format", "obsidian-markdown", "--out-dir", output, "--config", config)
-    run("content", "add", "文章.md", "--slug", "desktop-test", "--config", config)
+    version = run("content", "list", "--config", config)["configVersion"]
+    selected = run("content", "sync", "blog_publish", "--source", vault.resolve(),
+                   "--version", version, "--config", config)["data"]["entries"]
+    assert len(selected) == 1 and selected[0]["source"] == "文章.md"
     run("build", "--config", config)
     preview = subprocess.Popen([*cli, "preview", "--out-dir", str(output), "--port", "0", "--json"],
                                cwd=work, stdout=subprocess.PIPE, encoding="utf-8")
     try:
         url = json.loads(preview.stdout.readline())["data"]["url"]
-        with urlopen(url + "desktop-test/", timeout=10) as page:
+        with urlopen(url + quote(selected[0]["slug"]) + "/", timeout=10) as page:
             assert b"Package smoke test" in page.read()
         with urlopen(url, timeout=10) as page:
             assert "私人".encode() not in page.read()

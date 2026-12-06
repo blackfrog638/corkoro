@@ -142,7 +142,7 @@ corkoro plan --config "E:/notes/陌生 Vault/网站/corkoro.config.json" --json
 
 ## GitHub 桌面连接命令
 
-运行 `capabilities --json` 返回 application=corkoro 和 desktopProtocol=2。协议 2 表示支持当前桌面选文、构建、预览、差异、本地提交、GitHub 连接、推送核对与 Pages 查询。探测无需 Vault 或网络。
+运行 `capabilities --json` 返回 application=corkoro 和 desktopProtocol=3。协议 3 表示支持当前桌面选文、构建、预览、差异、本地提交、GitHub 连接、推送核对与 Pages 查询。探测无需 Vault 或网络。
 
 从配置的 CLI 入口运行，参数按下列顺序传入。remote 为不含凭据的完整 GitHub HTTPS URL，以 .git 结尾。repo 为本地绝对路径，branch 为已有发布分支。
 
@@ -158,3 +158,7 @@ remotes 返回可选择的远端名称和推送地址。clone 在新目录建立
 ## 设置文章公开属性
 
 `content taxonomy <mapping-json|null> --config <file> --version <configVersion> [--json]` 仅替换 `site.taxonomy`。从同一配置的 `content list --json` 获取版本。将 `{"category":"blog_category","tags":"blog_tags"}` 作为单个参数传入，可省略一项。传入字面量 `null` 删除映射。详见[操作手册](runbook.md#文章分类与标签)。
+
+## 批量同步选文
+
+`content sync <property> --source <absolute-root> --version <configVersion> --config <file> [--json]` 显式授权用指定的布尔属性更新整份文章清单。source 必须等于配置源目录的真实绝对路径。版本来自 content list。属性名以文字或下划线开头，可含数字、空格、短横线，不可含首尾空格或使用对象原型保留名。未指定属性名无法执行。详见[选文决策](decisions/0020-property-selection.md)。

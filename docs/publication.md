@@ -178,3 +178,7 @@ Vault 内单个配置文件的 publication.entries 是当前站点唯一的文�
 10. 输出目录完全丢弃后可重建；配置和输入内保存全部身份及个人数据，默认主题来自固定工具版本。
 
 `site.taxonomy` 仅授权公开已选文章的指定属性，不改变文章选择。详见[决策 0019](decisions/0019-article-taxonomy.md)。
+
+## 显式属性选文
+
+[决策 0020](decisions/0020-property-selection.md)增加显式选择操作 `content sync`。桌面用户首次为指定配置、源目录和属性启用该操作后，插件自动更新清单。单独执行 inspect、check、plan、build 不会触发此操作。
