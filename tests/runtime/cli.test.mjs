@@ -599,6 +599,7 @@ test(
         .every((r) =>
           ["CONFIG_BUSY", "CONFIG_EXISTS"].includes(r.diagnostics[0].code),
         ),
+      JSON.stringify(results.map(r => r.diagnostics)),
     );
     assert.equal(
       (await run(["content", "list", "--config", s.config])).data.entries
