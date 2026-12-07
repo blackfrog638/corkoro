@@ -61,7 +61,7 @@ export class CommentsModal extends Modal {
     if (this.settings && ctx) {
       let address = ctx.config.site.commentsOrigin ?? "";
       new Setting(root)
-        .setName("公开服务 HTTPS 地址")
+        .setName("公开评论服务地址")
         .setDesc("留空关闭。保存后重新构建。")
         .addText((t) =>
           t.setValue(address).onChange((v) => {

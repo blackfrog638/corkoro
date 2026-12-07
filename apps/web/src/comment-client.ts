@@ -1,5 +1,9 @@
 async function setup(root: HTMLElement) {
   const endpoint = new URL("/comments", root.dataset.api);
+  if (endpoint.protocol === "http:" && location.hostname !== "127.0.0.1") {
+    root.hidden = true;
+    return;
+  }
   const articleId = root.dataset.id!;
   const list = root.querySelector("ol")!;
   const listStatus = root.querySelector<HTMLElement>("[data-list-status]")!;

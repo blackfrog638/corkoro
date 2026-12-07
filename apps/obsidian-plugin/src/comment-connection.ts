@@ -1,42 +1,14 @@
 import { Setting } from "obsidian";
 import { secretId } from "./comment-credentials.js";
-import { execFile } from "node:child_process";
-import { promisify } from "node:util";
-import { join } from "node:path";
 import type CorkoroPlugin from "./main.js";
 import { moderate } from "./cli.js";
 
-const preview = "https://corkoro-comments-admin-preview.corkoro.workers.dev";
 const labels = {
   environment: "启动环境变量",
   preview: "预览",
   production: "正式",
 };
 type Profile = keyof typeof labels;
-
-async function importPreviewToken() {
-  const script = `$ErrorActionPreference='Stop'
-$path=Join-Path $env:LOCALAPPDATA 'Corkoro/admin-preview-1cdb38.dpapi'
-Add-Type -AssemblyName System.Security
-$hex=[IO.File]::ReadAllText($path).Trim()
-$bytes=New-Object byte[] ($hex.Length/2)
-for($i=0;$i -lt $bytes.Length;$i++){$bytes[$i]=[Convert]::ToByte($hex.Substring($i*2,2),16)}
-[Console]::Write([Text.Encoding]::Unicode.GetString([Security.Cryptography.ProtectedData]::Unprotect($bytes,$null,'CurrentUser')))`;
-  const { stdout } = await promisify(execFile)(
-    join(
-      process.env.SystemRoot ?? process.env.SYSTEMROOT!,
-      "System32/WindowsPowerShell/v1.0/powershell.exe",
-    ),
-    [
-      "-NoProfile",
-      "-NonInteractive",
-      "-EncodedCommand",
-      Buffer.from(script, "utf16le").toString("base64"),
-    ],
-    { windowsHide: true, timeout: 10000 },
-  );
-  return stdout;
-}
 
 export function connectionSettings(
   root: HTMLElement,
@@ -64,7 +36,7 @@ export function connectionSettings(
     let address =
       profile === "environment"
         ? (process.env.CORKORO_ADMIN_ORIGIN ?? "")
-        : plugin.settings[key] || (profile === "preview" ? preview : "");
+        : plugin.settings[key] || "";
     if (profile !== "environment") {
       new Setting(fields).setName("管理服务地址").addText((t) =>
         t.setValue(address).onChange((v) => {
@@ -83,7 +55,7 @@ export function connectionSettings(
         });
     }
     const status = fields.createEl("p", { attr: { role: "status" } });
-    async function save(importOld: boolean) {
+    async function save(importEnvironment = false) {
       const controls = fields.querySelectorAll<HTMLInputElement>(
         "input,select,button",
       );
@@ -92,20 +64,12 @@ export function connectionSettings(
       try {
         const origin = new URL(address).origin;
         if (address !== origin && address !== origin + "/") throw new Error();
-        if (importOld && (profile !== "preview" || origin !== preview))
-          throw new Error();
-        if (importOld) failure = "无法读取 Windows 当前用户的预览凭据。";
-        const value =
-          profile === "environment"
-            ? process.env.CORKORO_ADMIN_TOKEN
-            : importOld
-              ? await importPreviewToken()
-              : token || plugin.app.secretStorage.getSecret(secretId(origin));
+        const fromEnvironment = profile === "environment" || importEnvironment;
+        const value = fromEnvironment
+          ? process.env.CORKORO_ADMIN_TOKEN
+          : token || plugin.app.secretStorage.getSecret(secretId(origin));
         if (!value || !/^[A-Za-z0-9_-]{43,128}$/.test(value)) throw new Error();
-        if (
-          profile === "environment" &&
-          origin !== process.env.CORKORO_ADMIN_ORIGIN
-        )
+        if (fromEnvironment && origin !== process.env.CORKORO_ADMIN_ORIGIN)
           throw new Error();
         failure = "管理服务连接失败，请核对地址、令牌和配套 CLI。";
         await moderate(
@@ -133,13 +97,18 @@ export function connectionSettings(
         controls.forEach((el) => (el.disabled = false));
       }
     }
-    const buttons = new Setting(fields).addButton((b) =>
-      b.setButtonText("测试并保存连接").onClick(() => save(false)),
+    const actions = new Setting(fields).addButton((b) =>
+      b.setButtonText("测试并保存连接").onClick(() => save()),
     );
-    if (process.platform === "win32" && profile === "preview")
-      buttons.addButton((b) =>
-        b.setButtonText("导入本机预览凭据").onClick(() => save(true)),
+    if (
+      profile !== "environment" &&
+      process.env.CORKORO_ADMIN_TOKEN &&
+      process.env.CORKORO_ADMIN_ORIGIN
+    ) {
+      actions.addButton((b) =>
+        b.setButtonText("导入地址匹配的启动凭据").onClick(() => save(true)),
       );
+    }
   }
   render();
 }

@@ -25,7 +25,9 @@ export const siteAddressSchema = z.strictObject({
   ),
 });
 export const commentsOriginSchema = siteAddressSchema.shape.origin.refine(
-  (value) => value.startsWith("https://"),
-  "Expected HTTPS comments origin",
+  (value) =>
+    value.startsWith("https://") ||
+    /^http:\/\/127\.0\.0\.1(?::[0-9]+)?$/.test(value),
+  "Expected HTTPS or an HTTP IPv4 loopback comments origin",
 );
 export type SiteAddress = z.infer<typeof siteAddressSchema>;

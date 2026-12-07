@@ -1,0 +1,19 @@
+{
+  "name": "REPLACE_WITH_WORKER_NAME",
+  "main": "src/admin.ts",
+  "account_id": "REPLACE_WITH_ACCOUNT_ID",
+  "compatibility_date": "2026-11-20",
+  "workers_dev": true,
+  "preview_urls": false,
+  "vars": {
+    "COMMENT_ARTICLES": []
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "REPLACE_WITH_DATABASE_NAME",
+      "database_id": "REPLACE_WITH_DATABASE_UUID",
+      "migrations_dir": "migrations"
+    }
+  ]
+}
