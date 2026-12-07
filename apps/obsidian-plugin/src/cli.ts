@@ -231,6 +231,9 @@ export async function moderate(
   action: "list" | "approve" | "reject" | "hide" | "unhide",
   id?: number,
   queue = "pending",
+  token = process.env.CORKORO_ADMIN_ORIGIN === origin
+    ? process.env.CORKORO_ADMIN_TOKEN
+    : undefined,
 ) {
   validateLocation(location);
   const args = id
@@ -252,7 +255,11 @@ export async function moderate(
     ],
     {
       ...cliOptions,
-      env: process.env,
+      env: {
+        ...process.env,
+        CORKORO_ADMIN_ORIGIN: origin,
+        CORKORO_ADMIN_TOKEN: token,
+      },
       maxBuffer: 4 * 1024 * 1024,
       timeout: 30000,
     },
