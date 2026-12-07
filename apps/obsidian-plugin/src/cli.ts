@@ -228,8 +228,16 @@ export async function runGithub<K extends keyof typeof githubResults>(
 export async function moderate(
   location: CliLocation,
   origin: string,
-  action: "list" | "approve" | "reject" | "hide" | "unhide",
-  id?: number,
+  action:
+    | "list"
+    | "approve"
+    | "reject"
+    | "hide"
+    | "unhide"
+    | "article-status"
+    | "open-article"
+    | "close-article",
+  id?: number | string,
   queue = "pending",
   token = process.env.CORKORO_ADMIN_ORIGIN === origin
     ? process.env.CORKORO_ADMIN_TOKEN

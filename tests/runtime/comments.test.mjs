@@ -31,6 +31,15 @@ function database(t) {
       };
     },
   };
+  sqlite.exec(
+    readFileSync(
+      new URL(
+        "../../apps/api/migrations/0004_article_access.sql",
+        import.meta.url,
+      ),
+      "utf8",
+    ),
+  );
   return { sqlite, db };
 }
 
@@ -131,6 +140,15 @@ test("Worker routes guard writes and return only moderated public fields", async
     "id",
   ]);
   assert.equal((await get("articleId=a&limit=1&limit=2")).status, 400);
+  env.COMMENT_LIMITER.limit = async () => {
+    sqlite.prepare("INSERT INTO comment_article_access VALUES (?,0)").run("a");
+    return { success: true };
+  };
+  assert.equal((await post(input)).status, 404);
+  assert.equal(sqlite.prepare("SELECT COUNT(*) AS n FROM comments").get().n, 1);
+  sqlite
+    .prepare("DELETE FROM comment_article_access WHERE article_id=?")
+    .run("a");
   env.COMMENT_ARTICLES = [];
   assert.equal((await get("articleId=a")).status, 404);
 });
@@ -252,6 +270,7 @@ test("moderation CLI uses an explicit origin and verifies Worker decisions", asy
     const response = await admin.fetch(
       new Request(origin + req.url, {
         method: req.method,
+        ...(req.method === "PUT" ? { body: req, duplex: "half" } : {}),
         headers: { authorization: req.headers.authorization },
       }),
       bindings,
@@ -329,6 +348,46 @@ test("moderation CLI uses an explicit origin and verifies Worker decisions", asy
       "utf8",
     ),
   );
+  const article = "article-a";
+  assert.equal(
+    (await run(["article-status", article, ...target])).data.enabled,
+    false,
+  );
+  for (const action of ["open-article", "close-article", "open-article"]) {
+    assert.equal(
+      (await run([action, article, ...target])).data.enabled,
+      action === "open-article",
+    );
+    const response = await worker.fetch(
+      new Request("https://public.invalid/comments?articleId=" + article),
+      { DB: db, COMMENT_ARTICLES: [] },
+    );
+    assert.equal(response.status, action === "open-article" ? 200 : 404);
+    const submission = await worker.fetch(
+      new Request("https://public.invalid/comments", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "CF-Connecting-IP": "127.0.0.1",
+        },
+        body: JSON.stringify({
+          articleId: article,
+          displayName: "Alice",
+          body: "hi",
+        }),
+      }),
+      {
+        DB: db,
+        COMMENT_ARTICLES: [],
+        COMMENT_LIMITER: { limit: async () => ({ success: true }) },
+      },
+    );
+    assert.equal(submission.status, action === "open-article" ? 202 : 404);
+  }
+  for (const row of sqlite
+    .prepare("SELECT id FROM comments WHERE article_id=?")
+    .all(article))
+    await run(["reject", String(row.id), ...target]);
   await run(["hide", "2", ...target], 4);
   await run(["hide", "1", ...target]);
   await run(["hide", "1", ...target]);

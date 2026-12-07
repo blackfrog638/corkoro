@@ -18,7 +18,12 @@ test("CLI restores a consistent private archive to a fresh database", (t) => {
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const path = (name) => join(dir, name);
   const source = new DatabaseSync(path("source"));
-  for (const name of ["0001_comments", "0002_reviews", "0003_visibility"])
+  for (const name of [
+    "0001_comments",
+    "0002_reviews",
+    "0003_visibility",
+    "0004_article_access",
+  ])
     source.exec(
       readFileSync(
         new URL("../../apps/api/migrations/" + name + ".sql", import.meta.url),
@@ -32,7 +37,7 @@ test("CLI restores a consistent private archive to a fresh database", (t) => {
       )
       .run(id);
   source.exec(
-    "INSERT INTO comment_reviews(comment_id,decision) VALUES (2,'approved'),(3,'rejected'); UPDATE comments SET hidden=1 WHERE id=2; DELETE FROM comments WHERE id=8",
+    "INSERT INTO comment_reviews(comment_id,decision) VALUES (2,'approved'),(3,'rejected'); UPDATE comments SET hidden=1 WHERE id=2; DELETE FROM comments WHERE id=8; INSERT INTO comment_article_access VALUES ('saved',0)",
   );
   source.close();
   const cli = fileURLToPath(
@@ -67,6 +72,12 @@ test("CLI restores a consistent private archive to a fresh database", (t) => {
     JSON.parse(readFileSync(path("backup"))),
   );
   const db = new DatabaseSync(path("restored"));
+  assert.equal(
+    db
+      .prepare("SELECT enabled FROM comment_article_access WHERE article_id=?")
+      .get("saved").enabled,
+    0,
+  );
   assert.deepEqual(
     db
       .prepare("SELECT id FROM public_comments")
@@ -83,6 +94,30 @@ test("CLI restores a consistent private archive to a fresh database", (t) => {
     9,
   );
   db.close();
+  for (const version of [1, 2]) {
+    const legacy = JSON.parse(readFileSync(path("backup")));
+    legacy.format = "corkoro-comments-v" + version;
+    delete legacy.articles;
+    if (version === 1) for (const row of legacy.comments) delete row.hidden;
+    const name = "legacy-" + version;
+    writeFileSync(path(name), JSON.stringify(legacy));
+    run("restore", name + "-db", name);
+    const restored = new DatabaseSync(path(name + "-db"));
+    try {
+      assert.equal(
+        restored
+          .prepare("SELECT COUNT(*) AS n FROM comment_article_access")
+          .get().n,
+        0,
+      );
+      assert.equal(
+        restored.prepare("SELECT COUNT(*) AS n FROM public_comments").get().n,
+        version === 1 ? 1 : 0,
+      );
+    } finally {
+      restored.close();
+    }
+  }
   const invalid = JSON.parse(readFileSync(path("backup")));
   invalid.comments[1].decision = "rejected";
   writeFileSync(path("bad"), JSON.stringify(invalid));

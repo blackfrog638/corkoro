@@ -33,7 +33,22 @@ function capture(path: string) {
     if (db.prepare("PRAGMA foreign_key_check(comment_reviews)").get())
       throw new Error();
     return commentBackup.parse({
-      format: "corkoro-comments-v2",
+      format: "corkoro-comments-v3",
+      articles: db
+        .prepare(
+          "SELECT 1 FROM sqlite_schema WHERE type='table' AND name='comment_article_access'",
+        )
+        .get()
+        ? db
+            .prepare(
+              "SELECT article_id,enabled FROM comment_article_access ORDER BY article_id",
+            )
+            .all()
+            .map((row) => ({
+              articleId: row.article_id,
+              enabled: row.enabled === 1,
+            }))
+        : [],
       sequence,
       comments,
     });
@@ -46,7 +61,12 @@ function restore(path: string, data: ReturnType<typeof capture>) {
   const db = new DatabaseSync(path);
   try {
     db.exec("BEGIN");
-    for (const name of ["0001_comments", "0002_reviews", "0003_visibility"])
+    for (const name of [
+      "0001_comments",
+      "0002_reviews",
+      "0003_visibility",
+      "0004_article_access",
+    ])
       db.exec(
         readFileSync(
           new URL(
@@ -56,6 +76,11 @@ function restore(path: string, data: ReturnType<typeof capture>) {
           "utf8",
         ),
       );
+    const access = db.prepare(
+      "INSERT INTO comment_article_access(article_id,enabled) VALUES(?,?)",
+    );
+    for (const article of data.articles ?? [])
+      access.run(article.articleId, Number(article.enabled));
     const insert = db.prepare(
       "INSERT INTO comments(id,article_id,display_name,body,email,status,created_at,hidden) VALUES(?,?,?,?,?,?,?,?)",
     );

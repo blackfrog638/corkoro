@@ -3,6 +3,7 @@ import {
   commentSubmission,
 } from "../../../packages/api-contract/src/comments.js";
 import {
+  commentsEnabled,
   listPublicComments,
   submitComment,
   type CommentDatabase,
@@ -80,8 +81,11 @@ async function comments(request: Request, env: Environment): Promise<Response> {
       const page = commentPage.safeParse(args);
       if (!page.success) return reply(400, { error: "INVALID_PAGE" });
       if (
-        !Array.isArray(env.COMMENT_ARTICLES) ||
-        !env.COMMENT_ARTICLES.includes(page.data.articleId)
+        !(await commentsEnabled(
+          env.DB,
+          page.data.articleId,
+          env.COMMENT_ARTICLES,
+        ))
       )
         return reply(404, { error: "NOT_FOUND" });
       return reply(200, {
@@ -105,8 +109,11 @@ async function comments(request: Request, env: Environment): Promise<Response> {
     const submission = await readSubmission(request);
     if (submission instanceof Response) return submission;
     if (
-      !Array.isArray(env.COMMENT_ARTICLES) ||
-      !env.COMMENT_ARTICLES.includes(submission.articleId)
+      !(await commentsEnabled(
+        env.DB,
+        submission.articleId,
+        env.COMMENT_ARTICLES,
+      ))
     )
       return reply(404, { error: "NOT_FOUND" });
     const key = request.headers.get("CF-Connecting-IP");
@@ -116,7 +123,14 @@ async function comments(request: Request, env: Environment): Promise<Response> {
       return reply(429, { error: "RATE_LIMITED" });
     if (decision.success !== true)
       return reply(503, { error: "LIMITER_UNAVAILABLE" });
-    await submitComment(env.DB, submission);
+    if (
+      !(await submitComment(
+        env.DB,
+        submission,
+        env.COMMENT_ARTICLES?.includes(submission.articleId) ?? false,
+      ))
+    )
+      return reply(404, { error: "NOT_FOUND" });
     return reply(202, { status: "pending" });
   } catch {
     return reply(503, { error: "SERVICE_UNAVAILABLE" });

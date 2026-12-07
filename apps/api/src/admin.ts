@@ -1,13 +1,15 @@
 import {
   commentQueue,
+  articleAccess,
   moderationCursor,
   moderationDecision,
   publicComment,
 } from "../../../packages/api-contract/src/comments.js";
-import type { CommentDatabase } from "./comments.js";
+import { commentsEnabled, type CommentDatabase } from "./comments.js";
 
 interface AdminEnvironment {
   DB: CommentDatabase;
+  COMMENT_ARTICLES?: string[];
   ADMIN_TOKEN_SHA256: string;
 }
 
@@ -38,6 +40,35 @@ export default {
       if (!(await authorized(request, env.ADMIN_TOKEN_SHA256)))
         return reply(401, { error: "UNAUTHORIZED" });
       const url = new URL(request.url);
+      if (url.pathname.startsWith("/admin/articles/")) {
+        const id = articleAccess.shape.articleId.safeParse(
+          url.pathname.slice("/admin/articles/".length),
+        );
+        if (!id.success || url.search)
+          return reply(400, { error: "INVALID_ARTICLE" });
+        if (request.method === "GET")
+          return reply(200, {
+            articleId: id.data,
+            enabled: await commentsEnabled(
+              env.DB,
+              id.data,
+              env.COMMENT_ARTICLES,
+            ),
+          });
+        if (request.method !== "PUT")
+          return reply(405, { error: "METHOD_NOT_ALLOWED" });
+        const body = articleAccess.safeParse(
+          await request.json().catch(() => null),
+        );
+        if (!body.success || body.data.articleId !== id.data)
+          return reply(400, { error: "INVALID_ARTICLE" });
+        await env.DB.prepare(
+          "INSERT INTO comment_article_access(article_id,enabled) VALUES(?,?) ON CONFLICT(article_id) DO UPDATE SET enabled=excluded.enabled",
+        )
+          .bind(id.data, Number(body.data.enabled))
+          .run();
+        return reply(200, body.data);
+      }
       if (url.pathname === "/admin/comments") {
         if (request.method !== "GET")
           return reply(405, { error: "METHOD_NOT_ALLOWED" });
