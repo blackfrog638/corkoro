@@ -6,6 +6,20 @@ async function setup(root: HTMLElement) {
   const more = root.querySelector<HTMLButtonElement>("[data-more]")!;
   const form = root.querySelector("form")!;
   let after = 0;
+  let closed = false;
+  function closeComments() {
+    closed = true;
+    list.replaceChildren();
+    more.hidden = true;
+    listStatus.textContent = "";
+    if (form.hidden) {
+      root.hidden = true;
+      return;
+    }
+    form.querySelector("button")!.disabled = true;
+    form.querySelector("p")!.textContent =
+      "这篇文章的评论区已关闭。你可以复制留在输入框里的文字。";
+  }
   async function load() {
     more.disabled = true;
     try {
@@ -16,12 +30,14 @@ async function setup(root: HTMLElement) {
         limit: "20",
       }).toString();
       const res = await fetch(url, { credentials: "omit", redirect: "error" });
+      if (closed) return;
       if (res.status === 404) {
-        root.hidden = true;
+        closeComments();
         return;
       }
       if (!res.ok) throw new Error();
       const { comments } = await res.json();
+      if (closed) return;
       if (!Array.isArray(comments)) throw new Error();
       for (const item of comments) {
         if (
@@ -49,6 +65,7 @@ async function setup(root: HTMLElement) {
       more.textContent = "加载更多";
       form.hidden = false;
     } catch {
+      if (closed) return;
       listStatus.textContent = "暂时无法加载评论。";
       more.hidden = false;
       more.textContent = "重新加载";
@@ -80,6 +97,10 @@ async function setup(root: HTMLElement) {
       if (res.status === 202) {
         form.reset();
         status.textContent = "已提交，审核通过后会显示在这里。";
+      } else if (res.status === 404) {
+        closeComments();
+        status.textContent =
+          "这篇文章的评论区已关闭。留言未提交，你可以复制留存。";
       } else if (res.status === 429)
         status.textContent = "提交过于频繁，请稍后再试。";
       else if (res.status === 400)
@@ -88,7 +109,7 @@ async function setup(root: HTMLElement) {
     } catch {
       status.textContent = "无法确认提交结果，你的留言已保留。";
     } finally {
-      button.disabled = false;
+      button.disabled = closed;
     }
   });
   await load();

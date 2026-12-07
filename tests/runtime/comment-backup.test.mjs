@@ -94,6 +94,30 @@ test("CLI restores a consistent private archive to a fresh database", (t) => {
     9,
   );
   db.close();
+  for (const version of [1, 2]) {
+    const legacy = JSON.parse(readFileSync(path("backup")));
+    legacy.format = "corkoro-comments-v" + version;
+    delete legacy.articles;
+    if (version === 1) for (const row of legacy.comments) delete row.hidden;
+    const name = "legacy-" + version;
+    writeFileSync(path(name), JSON.stringify(legacy));
+    run("restore", name + "-db", name);
+    const restored = new DatabaseSync(path(name + "-db"));
+    try {
+      assert.equal(
+        restored
+          .prepare("SELECT COUNT(*) AS n FROM comment_article_access")
+          .get().n,
+        0,
+      );
+      assert.equal(
+        restored.prepare("SELECT COUNT(*) AS n FROM public_comments").get().n,
+        version === 1 ? 1 : 0,
+      );
+    } finally {
+      restored.close();
+    }
+  }
   const invalid = JSON.parse(readFileSync(path("backup")));
   invalid.comments[1].decision = "rejected";
   writeFileSync(path("bad"), JSON.stringify(invalid));

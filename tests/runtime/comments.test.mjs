@@ -140,6 +140,15 @@ test("Worker routes guard writes and return only moderated public fields", async
     "id",
   ]);
   assert.equal((await get("articleId=a&limit=1&limit=2")).status, 400);
+  env.COMMENT_LIMITER.limit = async () => {
+    sqlite.prepare("INSERT INTO comment_article_access VALUES (?,0)").run("a");
+    return { success: true };
+  };
+  assert.equal((await post(input)).status, 404);
+  assert.equal(sqlite.prepare("SELECT COUNT(*) AS n FROM comments").get().n, 1);
+  sqlite
+    .prepare("DELETE FROM comment_article_access WHERE article_id=?")
+    .run("a");
   env.COMMENT_ARTICLES = [];
   assert.equal((await get("articleId=a")).status, 404);
 });
