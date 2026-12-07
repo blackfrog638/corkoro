@@ -34,6 +34,9 @@ import {
 import { PublishModal } from "./publish-modal.js";
 
 interface CorkoroSettings extends CliLocation {
+  commentProfile: string;
+  productionAdminOrigin: string;
+  previewAdminOrigin: string;
   configPath: string;
   outputDirectory: string;
   blogRepository: string;
@@ -48,6 +51,9 @@ interface CorkoroSettings extends CliLocation {
 }
 
 const defaults: CorkoroSettings = {
+  commentProfile: "environment",
+  productionAdminOrigin: "",
+  previewAdminOrigin: "",
   nodePath: "",
   cliPath: "",
   configPath: "网站/corkoro.config.json",

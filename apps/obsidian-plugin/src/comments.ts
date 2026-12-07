@@ -2,6 +2,7 @@ import { requestUrl, Modal, Setting, TFile, normalizePath } from "obsidian";
 import { relative, join } from "node:path";
 import type CorkoroPlugin from "./main.js";
 import { moderate, runCli } from "./cli.js";
+import { commentConnection, connectionSettings } from "./comment-connection.js";
 import {
   actionStatus,
   commentQueue,
@@ -21,15 +22,20 @@ export class CommentsModal extends Modal {
     const root = this.contentEl.createEl("fieldset", {
       cls: "corkoro-comments",
     });
-    const origin = process.env.CORKORO_ADMIN_ORIGIN;
+    const { origin, token } = commentConnection(this.plugin);
     root.createEl("p", {
       text:
         "管理服务 · " +
         (origin ?? "未设置") +
         " · " +
-        (process.env.CORKORO_ADMIN_TOKEN ? "已提供令牌" : "缺少令牌"),
+        (token ? "已提供令牌" : "缺少令牌"),
     });
     const status = root.createEl("p", { attr: { role: "status" } });
+    if (this.settings)
+      connectionSettings(root, this.plugin, () => {
+        this.close();
+        new CommentsModal(this.plugin, true).open();
+      });
     const run = async (task: () => Promise<void>) => {
       root.disabled = true;
       status.setText("处理中…");
@@ -107,10 +113,8 @@ export class CommentsModal extends Modal {
       }
     }
     if (!ctx) root.createEl("p", { text: "无法读取博客配置，请检查路径。" });
-    if (!origin || !process.env.CORKORO_ADMIN_TOKEN) {
-      status.setText(
-        "设置 CORKORO_ADMIN_ORIGIN 和 CORKORO_ADMIN_TOKEN 后重新启动 Obsidian。",
-      );
+    if (!origin || !token) {
+      status.setText("请在插件设置的「评论服务」中配置管理连接。");
       return;
     }
     const location = { ...this.plugin.settings };
@@ -135,7 +139,7 @@ export class CommentsModal extends Modal {
       }
       const queue = commentQueue.parse(picker.value);
       const { comments } = moderationList.parse(
-        await moderate(location, origin, "list", after, queue),
+        await moderate(location, origin, "list", after, queue, token),
       );
       if (this.settings) {
         status.setText("管理连接成功");
@@ -192,7 +196,14 @@ export class CommentsModal extends Modal {
             void run(async () => {
               try {
                 const receipt = moderationReceipt.parse(
-                  await moderate(location, origin, action, item.id),
+                  await moderate(
+                    location,
+                    origin,
+                    action,
+                    item.id,
+                    "pending",
+                    token,
+                  ),
                 );
                 if (
                   receipt.id !== item.id ||
