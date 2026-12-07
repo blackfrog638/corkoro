@@ -310,6 +310,8 @@ pnpm --silent corkoro comments restore --file "$privateBackup" --db "$newDb" --j
 
 ## Cloudflare 评论预览环境
 
+2026-12-07 为 0.10.0 验收先导出预览 D1，将备份载入内存 SQLite，核对完整性、外键及 9 条评论。应用 0003_visibility 和 0004_article_access 后更新两个预览 Worker。通过 CLI 开放专用文章 fixture-release-0.10.0，公开接口提交样例 #10。实测待审不可见、批准可见、隐藏不可见、恢复后可见。关闭该样例文章后，公开查询返回 404。
+
 2026-11-21 使用 Wrangler 4.165.0 在 corkoro.workers.dev 下部署了两个独立 Worker。预览绑定和目标账号见 apps/api/wrangler.public.preview.json 与 apps/api/wrangler.admin.preview.json。二者共用 corkoro-comments-preview D1。公开入口仅允许人工文章 fixture-first，限流配置为每键每 60 秒 5 次。仅在该预览环境使用人工数据。
 
 已核对两份远端迁移全部应用。公开读取、匿名管理访问返回 401、提交后待审不可见、批准后可见、拒绝后不可见和连续提交触发 429 均已实测。预览公开查询地址为 https://corkoro-comments-public-preview.corkoro.workers.dev/comments?articleId=fixture-first 。管理命令的 origin 为 https://corkoro-comments-admin-preview.corkoro.workers.dev 。
