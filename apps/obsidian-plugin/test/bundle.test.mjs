@@ -13,6 +13,45 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { runInNewContext } from "node:vm";
+import { commentConnection, secretId } from "../src/comment-credentials.ts";
+
+test("moderation credentials follow the configured origin and profile", () => {
+  const preview = "https://preview.example";
+  const production = "https://production.example";
+  const settings = {
+    commentProfile: "preview",
+    previewAdminOrigin: preview,
+    productionAdminOrigin: production,
+  };
+  const secrets = new Map([
+    [secretId(preview), "preview-token"],
+    [secretId(production), "production-token"],
+  ]);
+  const plugin = {
+    settings,
+    app: { secretStorage: { getSecret: (id) => secrets.get(id) } },
+  };
+  const env = {
+    CORKORO_ADMIN_ORIGIN: preview,
+    CORKORO_ADMIN_TOKEN: "legacy-token",
+  };
+  const resolve = () => commentConnection(plugin, env);
+  assert.deepEqual(resolve(), { origin: preview, token: "preview-token" });
+  settings.commentProfile = "production";
+  assert.deepEqual(resolve(), {
+    origin: production,
+    token: "production-token",
+  });
+  settings.productionAdminOrigin = "https://new.example";
+  assert.deepEqual(resolve(), {
+    origin: settings.productionAdminOrigin,
+    token: undefined,
+  });
+  settings.commentProfile = "invalid";
+  assert.deepEqual(resolve(), { origin: undefined, token: undefined });
+  settings.commentProfile = "environment";
+  assert.deepEqual(resolve(), { origin: preview, token: "legacy-token" });
+});
 
 async function loadBundle(vault) {
   class FileSystemAdapter {
@@ -89,7 +128,8 @@ test("configuration aliases keep article selection inside the canonical Vault", 
     processFrontMatter: async (_, update) => update(properties),
   };
   const { scope, version } = await plugin.selectionContext();
-  const toggle = (value) => plugin.setSelected("同名.md", value, scope, version);
+  const toggle = (value) =>
+    plugin.setSelected("同名.md", value, scope, version);
   await assert.rejects(toggle(true), /配置已变化/);
   plugin.settings.selectionScope = scope;
   await toggle(true);

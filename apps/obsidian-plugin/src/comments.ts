@@ -2,7 +2,8 @@ import { requestUrl, Modal, Setting, TFile, normalizePath } from "obsidian";
 import { relative, join } from "node:path";
 import type CorkoroPlugin from "./main.js";
 import { moderate, runCli } from "./cli.js";
-import { commentConnection, connectionSettings } from "./comment-connection.js";
+import { connectionSettings } from "./comment-connection.js";
+import { commentConnection } from "./comment-credentials.js";
 import {
   actionStatus,
   commentQueue,

@@ -1,5 +1,5 @@
 import { Setting } from "obsidian";
-import { createHash } from "node:crypto";
+import { secretId } from "./comment-credentials.js";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { join } from "node:path";
@@ -7,33 +7,12 @@ import type CorkoroPlugin from "./main.js";
 import { moderate } from "./cli.js";
 
 const preview = "https://corkoro-comments-admin-preview.corkoro.workers.dev";
-const secretId = (origin: string) =>
-  "corkoro-comments-" +
-  createHash("sha256").update(origin).digest("hex").slice(0, 40);
 const labels = {
   environment: "启动环境变量",
   preview: "预览",
   production: "正式",
 };
 type Profile = keyof typeof labels;
-
-export function commentConnection(plugin: CorkoroPlugin) {
-  const { commentProfile, previewAdminOrigin, productionAdminOrigin } =
-    plugin.settings;
-  if (commentProfile === "environment")
-    return {
-      origin: process.env.CORKORO_ADMIN_ORIGIN,
-      token: process.env.CORKORO_ADMIN_TOKEN,
-    };
-  const origin =
-    commentProfile === "preview" ? previewAdminOrigin : productionAdminOrigin;
-  return {
-    origin,
-    token: origin
-      ? (plugin.app.secretStorage.getSecret(secretId(origin)) ?? undefined)
-      : undefined,
-  };
-}
 
 async function importPreviewToken() {
   const script = `$ErrorActionPreference='Stop'
@@ -65,6 +44,7 @@ export function connectionSettings(
   onSaved: () => void,
 ) {
   let profile = plugin.settings.commentProfile as Profile;
+  if (!Object.hasOwn(labels, profile)) profile = "environment";
   let token = "";
   const fields = root.createDiv();
   function render() {
