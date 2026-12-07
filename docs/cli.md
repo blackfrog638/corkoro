@@ -1,5 +1,7 @@
 # CLI 契约 v1
 
+`comments article-status|open-article|close-article <articleId> --origin <管理地址> [--json]` 查询或设置单篇文章评论权限，使用同一套管理员认证和退出码。成功回执含 articleId 和 enabled。
+
 `comments list` 新增 `--status pending|visible|hidden`，默认 pending。`comments hide|unhide <id> --origin <url> [--json]` 设置已批准评论的可见性。管理 HTTP 列表使用同名 status 查询参数，POST /admin/comments/{id}/hide 或 /unhide 返回 hidden 或 visible，未批准返回 409。
 
 `content comments <https-origin|null> --config <file> --version <configVersion> [--json]` 按配置版本更新 site.commentsOrigin，null 删除该字段。

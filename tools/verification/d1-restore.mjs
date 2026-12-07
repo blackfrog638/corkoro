@@ -34,7 +34,7 @@ function inspect(path) {
       .get();
     if (mismatch) throw new Error("reviews");
     const schema = all(
-      "SELECT type,name,sql FROM sqlite_schema WHERE tbl_name IN ('comments','comment_reviews','public_comments') ORDER BY name",
+      "SELECT type,name,sql FROM sqlite_schema WHERE tbl_name IN ('comments','comment_reviews','public_comments','comment_article_access') ORDER BY name",
     );
     const migrations = all("SELECT * FROM d1_migrations ORDER BY id");
     const sequence =
@@ -55,7 +55,18 @@ function inspect(path) {
         .get(inserted.lastInsertRowid)
     )
       throw new Error("trigger");
-    return { schema, migrations, comments, reviews, visible, sequence };
+    const articles = schema.some((row) => row.name === "comment_article_access")
+      ? all("SELECT * FROM comment_article_access ORDER BY article_id")
+      : [];
+    return {
+      articles,
+      schema,
+      migrations,
+      comments,
+      reviews,
+      visible,
+      sequence,
+    };
   } finally {
     db.close();
   }

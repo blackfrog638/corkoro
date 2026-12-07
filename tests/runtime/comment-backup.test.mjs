@@ -18,7 +18,12 @@ test("CLI restores a consistent private archive to a fresh database", (t) => {
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const path = (name) => join(dir, name);
   const source = new DatabaseSync(path("source"));
-  for (const name of ["0001_comments", "0002_reviews", "0003_visibility"])
+  for (const name of [
+    "0001_comments",
+    "0002_reviews",
+    "0003_visibility",
+    "0004_article_access",
+  ])
     source.exec(
       readFileSync(
         new URL("../../apps/api/migrations/" + name + ".sql", import.meta.url),
@@ -32,7 +37,7 @@ test("CLI restores a consistent private archive to a fresh database", (t) => {
       )
       .run(id);
   source.exec(
-    "INSERT INTO comment_reviews(comment_id,decision) VALUES (2,'approved'),(3,'rejected'); UPDATE comments SET hidden=1 WHERE id=2; DELETE FROM comments WHERE id=8",
+    "INSERT INTO comment_reviews(comment_id,decision) VALUES (2,'approved'),(3,'rejected'); UPDATE comments SET hidden=1 WHERE id=2; DELETE FROM comments WHERE id=8; INSERT INTO comment_article_access VALUES ('saved',0)",
   );
   source.close();
   const cli = fileURLToPath(
@@ -67,6 +72,12 @@ test("CLI restores a consistent private archive to a fresh database", (t) => {
     JSON.parse(readFileSync(path("backup"))),
   );
   const db = new DatabaseSync(path("restored"));
+  assert.equal(
+    db
+      .prepare("SELECT enabled FROM comment_article_access WHERE article_id=?")
+      .get("saved").enabled,
+    0,
+  );
   assert.deepEqual(
     db
       .prepare("SELECT id FROM public_comments")

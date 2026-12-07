@@ -5,6 +5,7 @@ import { moderate, runCli } from "./cli.js";
 import { connectionSettings } from "./comment-connection.js";
 import { commentConnection } from "./comment-credentials.js";
 import {
+  articleAccess,
   actionStatus,
   commentQueue,
   moderationList,
@@ -32,6 +33,13 @@ export class CommentsModal extends Modal {
         (token ? "已提供令牌" : "缺少令牌"),
     });
     const status = root.createEl("p", { attr: { role: "status" } });
+    if (!this.settings)
+      new Setting(root).addButton((b) =>
+        b.setButtonText("管理文章评论权限").onClick(() => {
+          this.close();
+          new CommentsModal(this.plugin, true).open();
+        }),
+      );
     if (this.settings)
       connectionSettings(root, this.plugin, () => {
         this.close();
@@ -82,15 +90,82 @@ export class CommentsModal extends Modal {
           ),
         );
       const details = root.createEl("details");
-      details.createEl("summary", { text: "检查已选文章的评论权限" });
+      details.createEl("summary", { text: "管理已选文章的评论权限" });
       for (const entry of entries.filter((e) => e.publish)) {
         const row = new Setting(details)
           .setName(entry.source)
           .setDesc(entry.id);
+        let displayState: boolean | undefined;
+        if (origin && token)
+          row.addButton((b) =>
+            b.setButtonText("查询管理状态").onClick(() =>
+              run(async () => {
+                const state = articleAccess.parse(
+                  await moderate(
+                    this.plugin.settings,
+                    origin,
+                    "article-status",
+                    entry.id,
+                    "pending",
+                    token,
+                  ),
+                );
+                if (displayState !== state.enabled) {
+                  displayState = state.enabled;
+                  b.setButtonText(state.enabled ? "关闭评论" : "开放评论");
+                  row.setDesc(
+                    entry.id + " · " + (state.enabled ? "已开放" : "已关闭"),
+                  );
+                  status.setText("已读取管理状态");
+                  return;
+                }
+                const ctxNow = await this.plugin.selectionContext();
+                if (
+                  ctxNow.filename !== ctx.filename ||
+                  !ctxNow.config.publication.entries.some(
+                    (e) => e.id === entry.id && e.publish,
+                  )
+                )
+                  throw new Error();
+                const active = commentConnection(this.plugin);
+                if (active.origin !== origin || active.token !== token)
+                  throw new Error();
+                const label = state.enabled ? "关闭" : "开放";
+                if (
+                  !window.confirm(
+                    label +
+                      "「" +
+                      entry.source +
+                      "」的评论区？\n管理服务：" +
+                      origin +
+                      "\n文章 ID：" +
+                      entry.id,
+                  )
+                ) {
+                  status.setText("已取消");
+                  return;
+                }
+                await moderate(
+                  this.plugin.settings,
+                  origin,
+                  state.enabled ? "close-article" : "open-article",
+                  entry.id,
+                  "pending",
+                  token,
+                );
+                displayState = !state.enabled;
+                b.setButtonText(displayState ? "关闭评论" : "开放评论");
+                row.setDesc(
+                  entry.id + " · " + (state.enabled ? "已关闭" : "已开放"),
+                );
+                status.setText("评论权限已同步");
+              }),
+            ),
+          );
         const publicOrigin = ctx.config.site.commentsOrigin;
         if (publicOrigin)
           row.addButton((b) =>
-            b.setButtonText("检查").onClick(() =>
+            b.setButtonText("检查公开端").onClick(() =>
               run(async () => {
                 const response = await requestUrl({
                   url:

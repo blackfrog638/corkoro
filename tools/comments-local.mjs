@@ -15,7 +15,12 @@ if (
 )
   throw new Error("请配置本地专用管理凭据，并指定证书和私钥路径");
 const sqlite = new DatabaseSync(":memory:");
-for (const file of ["0001_comments", "0002_reviews", "0003_visibility"])
+for (const file of [
+  "0001_comments",
+  "0002_reviews",
+  "0003_visibility",
+  "0004_article_access",
+])
   sqlite.exec(
     readFileSync(
       new URL("../apps/api/migrations/" + file + ".sql", import.meta.url),
@@ -50,7 +55,9 @@ function listen(server, port, handler, env) {
       const request = new Request(url, {
         method: req.method,
         headers: { ...req.headers, "cf-connecting-ip": "127.0.0.1" },
-        ...(req.method === "POST" ? { body: req, duplex: "half" } : {}),
+        ...(["POST", "PUT"].includes(req.method)
+          ? { body: req, duplex: "half" }
+          : {}),
       });
       const reply = await handler.fetch(request, env);
       res
@@ -75,5 +82,6 @@ listen(
 );
 listen(http.createServer(), 8788, admin, {
   DB,
+  COMMENT_ARTICLES: ["fixture-first", "fixture-related"],
   ADMIN_TOKEN_SHA256: createHash("sha256").update(token).digest("hex"),
 });

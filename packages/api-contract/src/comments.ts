@@ -34,3 +34,7 @@ export const moderationReceipt = z.strictObject({
   id: publicComment.shape.id,
   status: z.enum(actionStatus),
 });
+export const articleAccess = z.strictObject({
+  articleId: idSchema,
+  enabled: z.boolean(),
+});
