@@ -1,0 +1,10 @@
+{
+  "account_id": "REPLACE_WITH_ACCOUNT_ID",
+  "d1_databases": [
+    {
+      "binding": "RESTORE_DB",
+      "database_name": "REPLACE_WITH_DATABASE_NAME",
+      "database_id": "REPLACE_WITH_DATABASE_UUID"
+    }
+  ]
+}

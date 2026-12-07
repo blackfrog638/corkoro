@@ -7,7 +7,7 @@
 Vault 配置增加可选 `site.address`，包含必须成对提供的 `origin` 和 `base`。例如：
 
 ```json
-{ "origin": "https://blackfrog638.github.io", "base": "/corkoro/" }
+{ "origin": "https://example.github.io", "base": "/corkoro/" }
 ```
 
 origin 必须是规范 HTTP(S) origin，不含路径、尾斜线、查询、片段或凭据。不猜测 GitHub 账号、登录状态或部署目标。base 为 `/` 或以斜线开头结尾的非空 ASCII 路径段；段内允许字母、数字、下划线、连字符及非连续的内部点。拒绝百分号、点段、反斜线、重复斜线和空白；首版不接受中文部署前缀，文章中文 slug 不受影响。

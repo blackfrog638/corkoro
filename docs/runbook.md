@@ -4,11 +4,13 @@
 
 启用隐藏前先备份目标 D1，依次应用迁移至 0003_visibility，再更新管理 Worker 和配套 CLI、插件。公开 Worker 使用更新后的数据库视图。博客面板 → 审核评论 → 已公开 → 隐藏。切到「已隐藏」可恢复公开。刷新文章页验证，无需重建。
 
-打开插件设置 → 评论服务 → 设置与测试连接。选择预览或正式，填写管理地址和令牌，点击「测试并保存连接」。令牌存入 Obsidian 密钥存储，按管理地址查找。在 Windows 上，选择预览后可点击「导入本机预览凭据」，读取当前用户已有的 Corkoro 预览 DPAPI 文件。保存成功后可从桌面正常启动 Obsidian。旧工作流可选「启动环境变量」，沿用配对的 CORKORO_ADMIN_ORIGIN 和 CORKORO_ADMIN_TOKEN。
+打开插件设置 → 评论服务 → 设置与测试连接。选择预览或正式，填写管理地址和令牌，点击「测试并保存连接」。令牌存入 Obsidian 密钥存储，按管理地址查找。也可在填写地址后点击「导入地址匹配的启动凭据」，将本次启动环境中与地址配对的令牌验证后保存。保存成功后可从桌面正常启动 Obsidian。旧工作流可选「启动环境变量」，沿用配对的 CORKORO_ADMIN_ORIGIN 和 CORKORO_ADMIN_TOKEN。
 
 公开服务地址单独保存，修改后重新构建。逐篇检查使用已保存地址，浏览器跨域权限需从实际站点验证。博客面板 → 审核评论显示所选管理服务的评论，操作前请核对地址。
 
-本地演练先运行 pnpm build。准备浏览器信任的 127.0.0.1 PEM 证书和私钥，放在仓库外。管理员地址设为 http://127.0.0.1:8788，令牌用独立的 32 字节随机数编码成 base64url。运行 `node tools/comments-local.mjs <证书路径> <私钥路径>`。复制 tests/fixtures/vault 到测试目录，使用网站/selected.config.json，调整输出目录到 Vault 外。设置公开地址 https://127.0.0.1:8787，构建后用 preview --out-dir 指定输出目录并传 --port 4321。两篇样例可分别提交并审核。重启测试服务清空内存 SQLite，限流绑定固定放行。
+本地测试先运行 `pnpm build`。生成 32 字节随机数并编码为 base64url，原令牌用于插件，服务进程通过 CORKORO_LOCAL_TOKEN_SHA256 接收它的 SHA-256 小写十六进制摘要。运行 `node tools/comments-local.mjs --database <库外专用SQLite绝对路径>`。服务仅监听回环地址，公开端为 http://127.0.0.1:8787，管理端为 http://127.0.0.1:8788。把两者分别填到站点配置和插件预览管理连接。初始文章权限为空，先在管理面板开放测试文章，再构建并预览。重启服务时传入相同数据库和摘要。浏览器可从本机 127.0.0.1 的 HTTP 预览页访问，兼容插件分配的临时端口。此演练服务的限流绑定固定放行。
+
+一次性人工样例仍可使用 `node tools/comments-local.mjs <证书路径> <私钥路径>`，并设置配对的 CORKORO_ADMIN_TOKEN 与 CORKORO_ADMIN_ORIGIN。该模式沿用内存库、两篇样例及固定的 4321 预览端口。
 
 ## 桌面平台实测范围（2026-11-19）
 
@@ -312,21 +314,21 @@ pnpm --silent corkoro comments restore --file "$privateBackup" --db "$newDb" --j
 
 2026-12-07 为 0.10.0 验收先导出预览 D1，将备份载入内存 SQLite，核对完整性、外键及 9 条评论。应用 0003_visibility 和 0004_article_access 后更新两个预览 Worker。通过 CLI 开放专用文章 fixture-release-0.10.0，公开接口提交样例 #10。实测待审不可见、批准可见、隐藏不可见、恢复后可见。关闭该样例文章后，公开查询返回 404。
 
-2026-11-21 使用 Wrangler 4.165.0 在 corkoro.workers.dev 下部署了两个独立 Worker。预览绑定和目标账号见 apps/api/wrangler.public.preview.json 与 apps/api/wrangler.admin.preview.json。二者共用 corkoro-comments-preview D1。公开入口仅允许人工文章 fixture-first，限流配置为每键每 60 秒 5 次。仅在该预览环境使用人工数据。
+每个博客环境使用自己的公开 Worker、管理 Worker 和 D1。将 apps/api 下两份 wrangler.*.preview.example.json 模板复制到同目录，把 .example.json 后缀改为 .local.json。填写自己的账号 ID、两个不同的 Worker 名称、同一个专用 D1 的名称与 UUID，以及公开 Worker 的数值限流 namespace_id。COMMENT_SITE_ORIGIN 填读者实际打开博客的来源（协议、主机及端口），例如 https://blog.example.org。路径前缀不属于来源。初始文章列表为空，可在管理面板逐篇开放。
 
-已核对两份远端迁移全部应用。公开读取、匿名管理访问返回 401、提交后待审不可见、批准后可见、拒绝后不可见和连续提交触发 429 均已实测。预览公开查询地址为 https://corkoro-comments-public-preview.corkoro.workers.dev/comments?articleId=fixture-first 。管理命令的 origin 为 https://corkoro-comments-admin-preview.corkoro.workers.dev 。
+在管理 Worker 配置指向的环境使用 `pnpm dlx wrangler@4.165.0 secret put ADMIN_TOKEN_SHA256 --config apps/api/wrangler.admin.preview.local.json` 录入本环境令牌的 SHA-256 摘要。将实际公开 Worker 地址填到 Vault 的 site.commentsOrigin，将实际管理 Worker 地址和原令牌填到插件管理连接。
 
 更新时从仓库根目录运行以下命令。管理令牌摘要由 Wrangler secret ADMIN_TOKEN_SHA256 单独管理。公开配置和管理配置中的 DB 必须指向同一预览数据库。
 
 ```powershell
-pnpm dlx wrangler@4.165.0 d1 migrations apply DB --remote --config apps/api/wrangler.public.preview.json
-pnpm dlx wrangler@4.165.0 deploy --config apps/api/wrangler.public.preview.json
-pnpm dlx wrangler@4.165.0 deploy --config apps/api/wrangler.admin.preview.json
+pnpm dlx wrangler@4.165.0 d1 migrations apply DB --remote --config apps/api/wrangler.public.preview.local.json
+pnpm dlx wrangler@4.165.0 deploy --config apps/api/wrangler.public.preview.local.json
+pnpm dlx wrangler@4.165.0 deploy --config apps/api/wrangler.admin.preview.local.json
 ```
 
 ### 文章页启用评论
 
-在 Vault 配置的 site 中填写 commentsOrigin，值为公开评论 Worker 的规范 HTTPS origin（无路径、无尾斜线）。Worker 的 COMMENT_SITE_ORIGIN 填博客的 origin；GitHub Pages 项目站使用 https://blackfrog638.github.io 。COMMENT_ARTICLES 决定哪些稳定文章 ID 开放评论。更新 Worker 配置后重新部署公开 Worker，重新构建并发布博客。省略 commentsOrigin 时站点不会加载评论客户端。
+在 Vault 配置的 site 中填写 commentsOrigin，值为公开评论 Worker 的规范 HTTPS origin（无路径、无尾斜线）。Worker 的 COMMENT_SITE_ORIGIN 填博客的 origin。COMMENT_ARTICLES 决定哪些稳定文章 ID 开放评论。更新 Worker 配置后重新部署公开 Worker，重新构建并发布博客。省略 commentsOrigin 时站点不会加载评论客户端。
 
 文章页分页读取公开评论，提交后显示待审提示。Worker 对未开放文章返回 404，页面随后隐藏评论区。浏览器访问管理接口无需启用；管理令牌仅用于管理客户端。
 
@@ -334,14 +336,14 @@ pnpm dlx wrangler@4.165.0 deploy --config apps/api/wrangler.admin.preview.json
 
 2026-11-22 已从 corkoro-comments-preview 导出完整 SQL 并恢复到独立的 corkoro-comments-restore-test。源库继续服务原有 Worker。恢复配置仅供 Wrangler 管理数据库，未绑定到任何 Worker。此次演练保留恢复库与私有导出文件；恢复库也是含私有数据的副本。
 
-在仓库外的私有目录设置两个全新的 SQL 文件路径。执行导入前核对两份配置中的账号、库名和 UUID，目标必须是单独获准的新空库。已用过的恢复库不可直接重跑导入。Wrangler 的远端导出可能短暂影响数据库请求，安排合适的演练时段。
+复制 apps/api/wrangler.restore-test.example.json 到同目录的 wrangler.restore-test.local.json，填写独立恢复库的信息。在仓库外的私有目录设置两个全新的 SQL 文件路径。执行导入前核对两份配置中的账号、库名和 UUID，目标必须是单独获准的新空库。已用过的恢复库不可直接重跑导入。Wrangler 的远端导出可能短暂影响数据库请求，安排合适的演练时段。
 
 ```powershell
-pnpm dlx wrangler@4.165.0 d1 export DB --remote --config apps/api/wrangler.public.preview.json --output "$sourceSql"
-pnpm dlx wrangler@4.165.0 d1 execute RESTORE_DB --remote --config apps/api/wrangler.restore-test.json --command "SELECT name FROM sqlite_schema WHERE name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%'"
+pnpm dlx wrangler@4.165.0 d1 export DB --remote --config apps/api/wrangler.public.preview.local.json --output "$sourceSql"
+pnpm dlx wrangler@4.165.0 d1 execute RESTORE_DB --remote --config apps/api/wrangler.restore-test.local.json --command "SELECT name FROM sqlite_schema WHERE name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%'"
 # 确认上一步未返回业务表或迁移后再执行
-pnpm dlx wrangler@4.165.0 d1 execute RESTORE_DB --remote --config apps/api/wrangler.restore-test.json --file "$sourceSql"
-pnpm dlx wrangler@4.165.0 d1 export RESTORE_DB --remote --config apps/api/wrangler.restore-test.json --output "$restoredSql"
+pnpm dlx wrangler@4.165.0 d1 execute RESTORE_DB --remote --config apps/api/wrangler.restore-test.local.json --file "$sourceSql"
+pnpm dlx wrangler@4.165.0 d1 export RESTORE_DB --remote --config apps/api/wrangler.restore-test.local.json --output "$restoredSql"
 node tools/verification/d1-restore.mjs "$sourceSql" "$restoredSql"
 ```
 
