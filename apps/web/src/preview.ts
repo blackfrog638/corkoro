@@ -69,14 +69,34 @@ export async function startPreview(output: string, port = 4321) {
     });
     res.end(req.method === "HEAD" ? undefined : bytes);
   });
-  await new Promise<void>((resolve, reject) => {
-    server.once("error", reject);
-    server.listen(port, "127.0.0.1", () => {
-      server.off("error", reject);
-      resolve();
+  const listen = () =>
+    new Promise<void>((resolve, reject) => {
+      server.once("error", reject);
+      server.listen(port, "127.0.0.1", () => {
+        server.off("error", reject);
+        resolve();
+      });
     });
-  });
-  const address = server.address();
+  await listen();
+  let address = server.address();
+  // Some Windows dynamic ranges include ports blocked by browsers (e.g. 6566).
+  for (
+    let attempt = 0;
+    port === 0 &&
+    address &&
+    typeof address !== "string" &&
+    [
+      2049, 3659, 4045, 4190, 5060, 5061, 6000, 6566, 6665, 6666, 6667, 6668,
+      6669, 6697, 10080,
+    ].includes(address.port);
+    attempt++
+  ) {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+    if (attempt >= 5)
+      throw new Failure("IO_ERROR", 4, "No browser-compatible preview port");
+    await listen();
+    address = server.address();
+  }
   if (!address || typeof address === "string") throw new Failure("IO_ERROR", 4);
   return {
     url: `http://127.0.0.1:${address.port}${base}`,

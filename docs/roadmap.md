@@ -86,6 +86,8 @@ Windows 本地固定 NTFS、Linux 本地 ext4、macOS 本地 APFS（两种大小
 
 ## 第六阶段：Obsidian 桌面入口及后续订阅
 
+0.11.0 提供原生博客工作台、当前笔记快捷操作、整站核对和评论收件箱，详见[工作台决策](decisions/0027-obsidian-workspace.md)。
+
 桌面插件 0.7.0 已实现由笔记、Bases 和博客面板读写同一选文属性，发布清单自动跟随。其他提议及验收条件见 [DESIGN.md](../apps/obsidian-plugin/DESIGN.md)。以下保留现有阶段的交付记录与约束。
 
 0.6.1 已提供包含插件和 CLI 的桌面发行包。用户可从空库开始扫描、选文、检查发布计划并预览，再连接或克隆已有 GitHub 仓库，核对差异、提交到本地分支、确认推送并查询 Pages 状态。Windows 首装发布与站点恢复结果见[图文手册的验收记录](obsidian-plugin-guide.md)。

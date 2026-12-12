@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import { Server } from "node:http";
 import { createInterface } from "node:readline";
 import { once } from "node:events";
 import { envelopeSchema } from "../../dist/packages/content-contract/src/index.js";
@@ -39,7 +40,18 @@ test("preview serves verified bytes and handles IPC", async (t) => {
         .sort((a, b) => (a.path < b.path ? -1 : 1)),
     }),
   );
+  const address = Server.prototype.address;
+  const probe = t.mock.method(
+    Server.prototype,
+    "address",
+    function () {
+      return { ...address.call(this), port: 6566 };
+    },
+    { times: 1 },
+  );
   const preview = await startPreview(root, 0);
+  probe.mock.restore();
+  assert.notEqual(new URL(preview.url).port, "6566");
   t.after(() => preview.close());
   await assert.rejects(startPreview(root, Number(new URL(preview.url).port)), {
     code: "EADDRINUSE",

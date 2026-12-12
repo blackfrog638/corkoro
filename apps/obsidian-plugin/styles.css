@@ -56,38 +56,11 @@
   color: var(--text-muted);
   font-size: var(--font-ui-small);
 }
-.corkoro-articles,
 .corkoro-plan {
   max-height: min(30vh, 18rem);
   overflow-y: auto;
   margin-block: 0.5rem 1rem;
 }
-.corkoro-article {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) minmax(0, 35%);
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.35rem;
-  border-bottom: 1px solid var(--background-modifier-border);
-  cursor: pointer;
-}
-.corkoro-article:hover,
-.corkoro-article:focus-within {
-  background: var(--background-secondary);
-}
-@container (max-width: 420px) {
-  .corkoro-article {
-    grid-template-columns: auto minmax(0, 1fr);
-  }
-  .corkoro-article small {
-    grid-column: 2;
-  }
-  .corkoro-panel .setting-item {
-    flex-direction: column;
-    align-items: stretch;
-  }
-}
-
 .corkoro-review {
   display: grid;
   gap: 0.35rem;
@@ -116,4 +89,232 @@
   max-width: 100%;
   overflow: hidden;
   margin-inline-end: 0.5em;
+}
+
+.view-content.corkoro-panel {
+  padding: 0 max(18px, calc((100% - 860px) / 2)) 48px;
+  font-size: var(--font-ui-medium);
+  overflow-y: auto;
+}
+.corkoro-panel .corkoro-nav,
+.corkoro-actions,
+.corkoro-brand,
+.corkoro-header {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-2);
+  flex-wrap: wrap;
+}
+.corkoro-panel .corkoro-nav {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--background-primary);
+  padding: 14px 0;
+  border-bottom: 1px solid var(--background-modifier-border);
+  margin-bottom: 20px;
+}
+.corkoro-brand {
+  margin-right: auto;
+  font-weight: var(--font-semibold);
+  font-size: 1.08em;
+}
+.corkoro-brand svg {
+  color: var(--interactive-accent);
+}
+.corkoro-panel button[aria-pressed],
+.corkoro-panel button.corkoro-title {
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+}
+.corkoro-panel button[aria-pressed]:hover,
+.corkoro-panel button[aria-pressed="true"] {
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+.corkoro-panel button[aria-pressed="true"] {
+  font-weight: var(--font-semibold);
+  color: var(--text-accent);
+}
+.corkoro-actions {
+  margin: 12px 0;
+}
+.corkoro-header {
+  justify-content: space-between;
+}
+.corkoro-header a {
+  font-size: var(--font-ui-small);
+  text-decoration: none;
+}
+.corkoro-hero,
+.corkoro-comments section {
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-l);
+  padding: 18px 22px;
+  margin: 12px 0;
+}
+.corkoro-hero {
+  background: linear-gradient(
+    120deg,
+    rgba(var(--interactive-accent-rgb), 0.07),
+    transparent 85%
+  );
+}
+.corkoro-hero h2 {
+  margin: 0;
+}
+.corkoro-hero .corkoro-actions {
+  margin: 20px 0 0;
+}
+.corkoro-panel summary {
+  cursor: pointer;
+  padding: 6px 0;
+}
+.corkoro-panel details details {
+  padding-left: 10px;
+}
+.corkoro-panel .setting-item {
+  padding: 14px 0;
+}
+.corkoro-event,
+.corkoro-article {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+.corkoro-event {
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
+.corkoro-status {
+  white-space: pre-wrap;
+  border-left: 3px solid var(--interactive-accent);
+  padding: 6px 12px;
+  margin-bottom: 14px;
+  font-size: var(--font-ui-small);
+  max-height: 12rem;
+  overflow: auto;
+}
+.corkoro-status.is-risk {
+  border-color: var(--text-error);
+}
+.corkoro-panel .is-risk {
+  color: var(--text-error);
+}
+.corkoro-article {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  gap: 10px;
+  align-items: center;
+  padding: 6px;
+}
+.corkoro-article:hover,
+.corkoro-article:focus-within {
+  background: var(--background-secondary);
+}
+.corkoro-panel button.corkoro-title {
+  display: block;
+  text-align: left;
+  padding: 0;
+  white-space: normal;
+  height: auto;
+  color: var(--text-normal);
+  overflow-wrap: anywhere;
+  user-select: text;
+  cursor: pointer;
+}
+.corkoro-panel button.corkoro-title:hover {
+  color: var(--text-accent);
+}
+.corkoro-article small {
+  display: block;
+  font-weight: var(--font-normal);
+  font-size: var(--font-ui-smaller);
+}
+.corkoro-badge,
+.corkoro-count {
+  background: var(--background-secondary);
+  border-radius: var(--radius-s);
+  padding: 3px 7px;
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
+.corkoro-badge.is-new,
+.corkoro-count {
+  color: var(--text-accent);
+  background: rgba(var(--interactive-accent-rgb), 0.1);
+}
+.corkoro-count {
+  margin-left: 4px;
+}
+.corkoro-panel .corkoro-comments {
+  padding: 0;
+  margin: 0;
+}
+.corkoro-comments section p:first-of-type {
+  font-size: var(--font-ui-small);
+  color: var(--text-muted);
+}
+.corkoro-comments .corkoro-message {
+  line-height: 1.65;
+  user-select: text;
+}
+.corkoro-panel .setting-item-control button,
+.corkoro-actions button {
+  max-width: 100%;
+  white-space: normal;
+  min-height: var(--input-height);
+  height: auto;
+  overflow-wrap: anywhere;
+}
+@container (max-width:480px) {
+  .corkoro-panel .setting-item {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .corkoro-hero,
+  .corkoro-comments section {
+    padding: 12px;
+  }
+  .corkoro-brand span:last-child {
+    display: none;
+  }
+  .corkoro-panel .corkoro-nav,
+  .corkoro-actions,
+  .corkoro-article {
+    gap: 4px;
+  }
+  .corkoro-panel .corkoro-nav button,
+  .corkoro-actions button {
+    padding-inline: 8px;
+  }
+}
+
+.corkoro-count:empty,
+.corkoro-panel .corkoro-comments [hidden] {
+  display: none;
+}
+.corkoro-stats {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  margin: 18px 0 10px;
+}
+.corkoro-stats > div {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  flex-wrap: wrap;
+}
+.corkoro-stats strong {
+  font-size: 1.5em;
+  font-variant-numeric: tabular-nums;
+}
+.corkoro-stats span {
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
+.corkoro-panel .corkoro-plan,
+.corkoro-panel .corkoro-comparison li,
+.corkoro-panel pre {
+  user-select: text;
 }
