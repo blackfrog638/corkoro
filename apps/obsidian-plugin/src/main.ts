@@ -5,6 +5,7 @@ import path from "node:path";
 import {
   FileSystemAdapter,
   MarkdownView,
+  TFile,
   Modal,
   Notice,
   Plugin,
@@ -31,7 +32,7 @@ import {
   type CliLocation,
   type PreviewResult,
 } from "./cli.js";
-import { PublishModal } from "./publish-modal.js";
+import { BlogView, BLOG_VIEW } from "./blog-view.js";
 
 interface CorkoroSettings extends CliLocation {
   commentProfile: string;
@@ -42,6 +43,8 @@ interface CorkoroSettings extends CliLocation {
   blogRepository: string;
   publishBranch: string;
   remote: string;
+  pushedCommit: string;
+  history: string;
   receipt: string;
   selectionKey: string;
   selectionScope: string;
@@ -61,6 +64,8 @@ const defaults: CorkoroSettings = {
   blogRepository: "",
   publishBranch: "",
   remote: "",
+  pushedCommit: "",
+  history: "[]",
   receipt: "",
   selectionKey: "blog_publish",
   selectionScope: "",
@@ -84,7 +89,28 @@ function relativeInside(directory: string, file: string) {
 
 export default class CorkoroPlugin extends Plugin {
   settings = { ...defaults };
-  private modal?: PublishModal;
+  private get views() {
+    return this.app.workspace
+      .getLeavesOfType(BLOG_VIEW)
+      .map((l) => l.view)
+      .filter((v): v is BlogView => v instanceof BlogView);
+  }
+  private async openBlog(
+    file?: TFile,
+    action?: "select" | "preview" | "comments",
+  ) {
+    const ws = this.app.workspace;
+    let leaf = ws.getLeavesOfType(BLOG_VIEW)[0];
+    if (!leaf) {
+      leaf = ws.getLeaf("tab");
+      await leaf.setViewState({ type: BLOG_VIEW, active: true });
+    }
+    await ws.revealLeaf(leaf);
+    if (leaf.view instanceof BlogView) leaf.view.navigate(file?.path, action);
+  }
+  refreshBlog() {
+    this.views.forEach((view) => view.notesChanged());
+  }
   private previewProcess?: ReturnType<typeof launchPreview>;
   preview?: PreviewResult;
   private unloaded = false;
@@ -95,11 +121,32 @@ export default class CorkoroPlugin extends Plugin {
       if (typeof saved?.[key] === "string") this.settings[key] = saved[key];
     }
     this.addSettingTab(new CorkoroSettingsTab(this));
-    const open = () => {
-      if (this.modal?.visible) return;
-      this.modal ??= new PublishModal(this);
-      this.modal.open();
-    };
+    this.registerView(BLOG_VIEW, (leaf) => new BlogView(leaf, this));
+    const open = () => this.openBlog();
+    this.registerEvent(
+      this.app.workspace.on("file-menu", (menu, file) => {
+        if (!(file instanceof TFile) || file.extension !== "md") return;
+        for (const [title, action, icon] of [
+          ["管理这篇笔记的发布", "select", "book-open"],
+          ["预览这篇文章", "preview", "eye"],
+          ["查看文章评论", "comments", "messages-square"],
+        ] as const)
+          menu.addItem((item) =>
+            item
+              .setSection("corkoro")
+              .setIcon(icon)
+              .setTitle("Corkoro · " + title)
+              .onClick(() => this.openBlog(file, action)),
+          );
+      }),
+    );
+    this.addCommand({
+      id: "current-note",
+      name: "管理当前笔记的发布",
+      editorCallback: (_, ctx) => {
+        if (ctx.file) void this.openBlog(ctx.file, "select");
+      },
+    });
     this.addCommand({
       id: "open-publishing",
       name: "打开博客面板",
@@ -107,19 +154,17 @@ export default class CorkoroPlugin extends Plugin {
     });
     this.addRibbonIcon("book-open", "打开 Corkoro 博客面板", open);
     const changed = (file: { path: string }) => {
-      if (file.path.endsWith(".md")) this.modal?.notesChanged();
+      if (file.path.endsWith(".md")) this.refreshBlog();
     };
     this.registerEvent(this.app.vault.on("modify", changed));
     this.registerEvent(this.app.vault.on("create", changed));
     this.registerEvent(this.app.vault.on("delete", changed));
-    this.registerEvent(
-      this.app.vault.on("rename", () => this.modal?.notesChanged()),
-    );
+    this.registerEvent(this.app.vault.on("rename", () => this.refreshBlog()));
   }
 
   onunload() {
     this.unloaded = true;
-    this.modal?.close();
+    this.views.forEach((view) => view.shutdown());
     void this.stopPreview();
   }
 
@@ -304,6 +349,7 @@ export default class CorkoroPlugin extends Plugin {
             ]);
             if (!result.ok) throw new Error(describeDiagnostics(result));
             modal.close();
+            this.refreshBlog();
             new Notice("设置已保存。请查看发布计划，再重新构建。");
           } catch (error) {
             status.setText(
@@ -356,12 +402,12 @@ export default class CorkoroPlugin extends Plugin {
     if (this.unloaded) return;
     const process = launchPreview(location, outputDirectory);
     this.previewProcess = process;
-    this.modal?.render();
+    this.views.forEach((view) => view.render());
     void process.closed.then(() => {
       if (this.previewProcess !== process) return;
       this.previewProcess = undefined;
       this.preview = undefined;
-      this.modal?.render();
+      this.views.forEach((view) => view.render());
     });
     try {
       const result = await process.ready;
@@ -389,38 +435,28 @@ class CorkoroSettingsTab extends PluginSettingTab {
     super(plugin.app, plugin);
   }
 
+  private previous?: string;
   display() {
+    this.previous ??= JSON.stringify(this.plugin.settings);
     this.containerEl.empty();
-    this.addText("nodePath", "Node 可执行文件", "填写本机 Node 的绝对路径。");
-    this.addText(
-      "cliPath",
-      "Corkoro CLI 入口",
-      "完整桌面包首次安装时自动填写。手动配置请选择配套运行目录中的 dist/tools/cli/src/main.js。",
-    );
+    const heading = (text: string) =>
+      new Setting(this.containerEl).setName(text).setHeading();
+    heading("网站");
     this.addText(
       "configPath",
       "网站配置文件",
       "在当前 Vault 内选择一个 JSON 配置文件。可以使用 Vault 相对路径。",
     );
     this.addText(
-      "selectionKey",
-      "是否发布 · 笔记属性名",
-      "使用复选框属性，例如 blog_publish。首次在博客面板启用后，仅布尔值 true 纳入发布。",
-    );
-    this.addText(
       "outputDirectory",
       "初次建站的输出目录",
       "填写 Vault 外的绝对路径。已有站点使用配置内的输出目录。",
     );
+    heading("文章");
     this.addText(
-      "blogRepository",
-      "博客仓库本地目录",
-      "填写博客产物仓库的绝对路径。",
-    );
-    this.addText(
-      "publishBranch",
-      "发布分支",
-      "填写要比较的现有本地分支，例如 gh-pages。",
+      "selectionKey",
+      "是否发布 · 笔记属性名",
+      "使用复选框属性，例如 blog_publish。首次在博客面板启用后，仅布尔值 true 纳入发布。",
     );
     new Setting(this.containerEl)
       .setName("文章公开属性")
@@ -434,7 +470,19 @@ class CorkoroSettingsTab extends PluginSettingTab {
           }
         }),
       );
+    heading("发布到 GitHub");
+    this.addText(
+      "blogRepository",
+      "博客仓库本地目录",
+      "填写博客产物仓库的绝对路径。",
+    );
+    this.addText(
+      "publishBranch",
+      "发布分支",
+      "填写要比较的现有本地分支，例如 gh-pages。",
+    );
     this.githubSettings();
+    heading("评论");
     new Setting(this.containerEl)
       .setName("评论服务")
       .addButton((b) =>
@@ -442,6 +490,13 @@ class CorkoroSettingsTab extends PluginSettingTab {
           .setButtonText("设置与测试连接")
           .onClick(() => new CommentsModal(this.plugin, true).open()),
       );
+    heading("高级 · 运行环境");
+    this.addText("nodePath", "Node 可执行文件", "填写本机 Node 的绝对路径。");
+    this.addText(
+      "cliPath",
+      "Corkoro CLI 入口",
+      "完整桌面包首次安装时自动填写。手动配置请选择配套运行目录中的 dist/tools/cli/src/main.js。",
+    );
     const connection = new Setting(this.containerEl).setName("CLI 连接");
     connection.addButton((button) =>
       button.setButtonText("测试连接").onClick(async () => {
@@ -465,6 +520,11 @@ class CorkoroSettingsTab extends PluginSettingTab {
     );
   }
 
+  hide() {
+    if (this.previous !== JSON.stringify(this.plugin.settings))
+      this.plugin.refreshBlog();
+    this.previous = undefined;
+  }
   private githubSettings() {
     const settings = this.plugin.settings;
     const target = new Setting(this.containerEl).setName(
