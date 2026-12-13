@@ -16,6 +16,8 @@
     "verify:obsidian": "pnpm run build:obsidian && node --test apps/obsidian-plugin/test/bundle.test.mjs",
     "test": "pnpm run build && node --test tests/runtime/*.test.mjs",
     "corkoro": "node dist/tools/cli/src/main.js",
+    "format:check": "prettier --check \"{apps,packages,tests,tools}/**/*.{ts,js,mjs,css}\"",
+    "verify:docs": "pnpm run build && node tools/verification/docs.mjs",
     "verify:model": "node tools/verification/cli-state-machine.mjs",
     "upload:site": "node tools/deployment/upload.mjs",
     "compare:site": "node tools/deployment/compare.mjs",
@@ -39,6 +41,8 @@
   "devDependencies": {
     "@types/mdast": "4.0.4",
     "@types/node": "26.6.6",
+    "github-slugger": "2.0.0",
+    "mdast-util-to-string": "4.0.0",
     "prettier": "3.6.2",
     "typescript": "7.0.2"
   }

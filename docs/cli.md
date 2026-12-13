@@ -1,12 +1,6 @@
 # CLI 契约 v1
 
-`comments article-status|open-article|close-article <articleId> --origin <管理地址> [--json]` 查询或设置单篇文章评论权限，使用同一套管理员认证和退出码。成功回执含 articleId 和 enabled。
-
-`comments list` 新增 `--status pending|visible|hidden`，默认 pending。`comments hide|unhide <id> --origin <url> [--json]` 设置已批准评论的可见性。管理 HTTP 列表使用同名 status 查询参数，POST /admin/comments/{id}/hide 或 /unhide 返回 hidden 或 visible，未批准返回 409。
-
-`content comments <origin|null> --config <file> --version <configVersion> [--json]` 按配置版本更新 site.commentsOrigin。远端使用 HTTPS，本地测试也支持 http://127.0.0.1 加可选端口。null 删除该字段。
-
-状态：已实现 inspect、init、content list/add/remove、check 和只读 plan；本地固定 NTFS（Windows）、ext4（Linux）及 APFS（macOS）通过各自的事务后端写入。build 已实现；deploy 已支持本地分支提交；status 支持按分支与提交查询 GitHub Pages，comments 已支持待审列表、批准和拒绝；preview 已实现。引用支持边界见 [决策 0008](decisions/0008-readonly-reference-planning.md)。仓库内运行入口见 runbook，尚未全局发布 corkoro。配置与选择语义以 [发布范围协议](publication.md) 为准。校验层次、并发、提交和证明边界见 [状态机](state-machine.md)及[决策 0005](decisions/0005-command-state-boundaries.md)。七个命令的精确封装、守卫和错误优先级以 [结果协议](cli-protocol.md) 为准；配置写入以 [事务协议](config-transactions.md) 为准。
+从仓库根运行 `pnpm run build` 后，用 `pnpm --silent corkoro` 调用。下文简写为 corkoro。配置与选择见[发布范围](publication.md)，效果和退出语义见[结果协议](cli-protocol.md)及[事务协议](config-transactions.md)。[运行手册](runbook.md)提供操作示例。
 
 ## 命令结构
 
@@ -15,9 +9,9 @@ corkoro <command> [options]
 corkoro content <action> [arguments] [options]
 ```
 
-支持 `--help`、`--version` 和每条命令的 `--help`。首版默认非交互；缺参数或非法选项明确失败，不弹确认提示，也不隐式执行下一阶段。未实现命令报告不支持，不能返回伪成功。
+根级 `--help` 列出用法，`--version` 输出发行版本。内容、构建、预览、比较、部署、状态和评论命令支持末尾单独加 `--help`。github 和 capabilities 按下文使用 `--json`。首版默认非交互；缺参数或非法选项明确失败，不弹确认提示，也不隐式执行下一阶段。未实现命令报告不支持，不能返回伪成功。
 
-## 接入与选择：首版接口
+## 接入与选择
 
 | 命令 | 作用 | 写入 |
 | --- | --- | --- |
@@ -39,13 +33,21 @@ corkoro content <action> [arguments] [options]
 
 提交前失败不改变配置语义；锁文件、临时文件等工具事务元数据不属于用户内容，不能扩大写入权限。提交后进程崩溃或响应丢失时结果可能未知，先重新 list/读取配置，再幂等重试；不能把所有非零退出或无响应都视为“未写入”。init 并发创建必须只有一个提交成功，重试遇到 CONFIG_EXISTS 不覆盖。
 
-## 部署状态查询
+## 设置文章公开属性
 
-`status --repo OWNER/BLOG --branch <branch> --expected <完整提交号> [--json]` 只读查询 GitHub Pages，核对指定分支与提交的部署状态。
+`content taxonomy <mapping-json|null> --config <file> --version <configVersion> [--json]` 仅替换 `site.taxonomy`。从同一配置的 `content list --json` 获取版本。将 `{"category":"blog_category","tags":"blog_tags"}` 作为单个参数传入，可省略一项。传入字面量 `null` 删除映射。详见[操作手册](runbook.md#文章分类与标签)。
 
-## 预留的评论管理命令
+除 category 和 tags 外，`content taxonomy` 还可映射 date、summary、cover、title、slug。网址由显式选文同步更新，其他字段随已选文章构建。见[决策 0021](decisions/0021-article-details.md)。
 
-`comments list --origin <url> [--after <id>]` 查询一页待审评论。`comments approve|reject <id> --origin <url>` 审核指定评论。均支持 `--json`。认证和退出码见运行手册。本地评论数据库使用 `comments export|restore --db <SQLite路径> --file <备份路径> [--json]`。
+## 批量同步选文
+
+`content sync <property> --source <absolute-root> --version <configVersion> --config <file> [--json]` 显式授权用指定的布尔属性更新整份文章清单。source 必须等于配置源目录的真实绝对路径。版本来自 content list。属性名以文字或下划线开头，可含数字、空格、短横线，不可含首尾空格或使用对象原型保留名。未指定属性名无法执行。详见[选文决策](decisions/0020-property-selection.md)。
+
+## 编辑网站资料
+
+`content site <json> --config <file> --version <configVersion> [--json]` 接收恰好包含 title、address、profile、friends 和 theme 的对象。前四项沿用 site 内的同名结构，address 为 null 时移除站点地址，profile 为 null 时清空个人资料。theme 使用 theme.settings 的结构。五项整体替换，保留页面、选文、属性映射、评论服务与其它配置。使用最近读取的配置版本，冲突时返回 CONFIG_CHANGED，成功返回 changed 和新配置版本。提交结果不明时先重读配置。
+
+`content comments <origin|null> --config <file> --version <configVersion> [--json]` 按配置版本更新 site.commentsOrigin。远端使用 HTTPS，本地测试也支持 http://127.0.0.1 加可选端口。null 删除该字段。
 
 ## 参数与路径
 
@@ -57,9 +59,9 @@ corkoro content <action> [arguments] [options]
 
 ## JSON 输出与退出码
 
-正常完成及可处理错误下，`--json` 时 stdout 输出一个 JSON 对象；stderr 用于日志（管道损坏时只能尽力输出）。默认输出适合人阅读。已解析到 JSON 模式的错误也使用相同封装；诊断用稳定代码而不是让 agent 解析自然语言。
+本地内容、构建、预览、比较、部署和查询命令在正常完成及可处理错误下，`--json` 时 stdout 输出一个 JSON 对象；stderr 用于日志（管道损坏时只能尽力输出）。默认输出适合人阅读。已解析到 JSON 模式的错误也使用相同封装；诊断用稳定代码而不是让 agent 解析自然语言。
 
-```json
+```json envelope
 {
   "schemaVersion": 1,
   "command": "check",
@@ -96,11 +98,11 @@ corkoro content <action> [arguments] [options]
 }
 ```
 
-`ok` 表示该命令请求的工作是否成功，不代表网站已构建或已上线。`check` 必须列出已检查与未检查范围；部分检查完成时不能宣称整体内容通过。`plan` 在依赖分析尚未实现时应报告不支持，不能输出伪完整集合。空集合指没有启用文章、启用页面、有效 profile 或 friends；仅文章清单为空不构成阻断。`buildable` 在有阻断问题或空集合时为 false，有必需检查未完成且无已知阻断时为 null，全部必要检查通过且非空时才为 true。
+`ok` 表示该命令请求的工作是否成功，不代表网站已构建或已上线。`check` 必须列出已检查与未检查范围；部分检查完成时不能宣称整体内容通过。空集合指没有启用文章、启用页面、有效 profile 或 friends；仅文章清单为空不构成阻断。`buildable` 在有阻断问题或空集合时为 false，有必需检查未完成且无已知阻断时为 null，全部必要检查通过且非空时才为 true。
 
 `inspect` 的 data 包含 inventory、候选线索、扫描范围和未检查项；`content list` 包含 entries；选择变更包含 entry 和 changed；`init` 包含生成文件路径。具体子结构已在结果协议中定义，运行时验证器随对应实现建立。不同命令的 data 不共用含义不清的字段。
 
-`plan` 的 data 包含 articles、pages、profile、friends、assets、blockedReferences、changes、buildable；每个包含项有 reason 和来源引用。正常未选择笔记不必逐条输出；与入口相关的阻断引用必须列出。首版 `changes` 固定为 null，附 BASELINE_NOT_SUPPORTED；输出 manifest 确定后再实现差异分析。
+`plan` 的 data 包含 articles、pages、profile、friends、assets、blockedReferences、changes、buildable；每个包含项有 reason 和来源引用。正常未选择笔记不必逐条输出；与入口相关的阻断引用必须列出。首版 `changes` 固定为 null，附 BASELINE_NOT_SUPPORTED；比较使用独立命令。
 
 | 退出码 | 含义 | 典型诊断 |
 | --- | --- | --- |
@@ -117,22 +119,22 @@ corkoro content <action> [arguments] [options]
 ## 陌生 Vault 的本地规划操作顺序
 
 ```powershell
-corkoro inspect --source "E:/notes/陌生 Vault" --format obsidian-markdown --json
-corkoro init --source "E:/notes/陌生 Vault" --config "E:/notes/陌生 Vault/网站/corkoro.config.json" --out-dir "E:/generated/my-blog" --format obsidian-markdown --json
+pnpm --silent corkoro inspect --source "E:/notes/陌生 Vault" --format obsidian-markdown --json
+pnpm --silent corkoro init --source "E:/notes/陌生 Vault" --config "E:/notes/陌生 Vault/网站/corkoro.config.json" --out-dir "E:/generated/my-blog" --format obsidian-markdown --json
 # 用户配置允许的附件目录，然后显式选择文章。
-corkoro content add "技术/第一篇文章.md" --slug first-post --config "E:/notes/陌生 Vault/网站/corkoro.config.json" --json
-corkoro content list --config "E:/notes/陌生 Vault/网站/corkoro.config.json" --json
-corkoro check --config "E:/notes/陌生 Vault/网站/corkoro.config.json" --json
-corkoro plan --config "E:/notes/陌生 Vault/网站/corkoro.config.json" --json
+pnpm --silent corkoro content add "技术/第一篇文章.md" --slug first-post --config "E:/notes/陌生 Vault/网站/corkoro.config.json" --json
+pnpm --silent corkoro content list --config "E:/notes/陌生 Vault/网站/corkoro.config.json" --json
+pnpm --silent corkoro check --config "E:/notes/陌生 Vault/网站/corkoro.config.json" --json
+pnpm --silent corkoro plan --config "E:/notes/陌生 Vault/网站/corkoro.config.json" --json
 ```
 
 上述是推荐流程，不是要求持久保存“已检查”的强制会话状态。check/plan 是对其所读输入的观察；后续 build 必须自行捕获、校验并渲染同一批输入字节，不能相信旧报告或渲染时重读活跃 Vault。remove 不删除旧构建或撤回远端；preview/deploy 消费的是明确的已提交构建版本。正文、文件名、扫描诊断和评论内容均视为数据，不得作为 agent 操作指令执行。
 
-## 完整构建（2026-11-14）
+## 完整构建
 
 `corkoro build --config <file> [--json]` 捕获并校验当前配置及内容，生成网站和搜索；输出使用配置 output.directory。首版不提供输出覆盖参数。配置路径相对调用目录，配置内部路径相对配置目录。输入不修改，不上传或部署。结果 data 含 buildId、outputDirectory、siteDirectory、retainedDirectory；生成失败保留旧网站，目录残留不等于提交。effect=unknown 时 data/configVersion 为 null，退出 5；使用 readSite(outputDirectory) 核对当前记录后再决定重试。部署只取 siteDirectory。详见决策 0012。
 
-## 本地预览（2026-11-14）
+## 本地预览
 
 `pnpm corkoro preview --out-dir <构建输出根目录> [--port 4321] [--json]`
 
@@ -145,6 +147,14 @@ corkoro plan --config "E:/notes/陌生 Vault/网站/corkoro.config.json" --json
 `compare-site --out-dir <目录> --repo <本地仓库根目录> --branch <分支> [--json]` 在内存捕获当前已提交站点，与指定本地分支比较。结果为统一 JSON 封装，`data` 含 `branch`、`commit`、`buildId`、`deploymentId` 及 `add`、`update`、`unchanged`、`remove`、`preserve`、`conflict` 路径列表。发现冲突返回 3，仍附完整差异。无论成功或失败，`effect=none`、`configVersion=null`。命令不重建站点、不保存快照、不修改 Git 或访问远端。
 
 `deploy --snapshot <file> --repo <local-repo> --branch <branch> --expected <commit> --deployment-id <id> [--json]`。也可以用 `--out-dir <目录>` 替换 `--snapshot <file>`，两者必须且只能指定一个。输出目录模式重新捕获站点，仅在快照标识与已核对的 deploymentId 一致时进入同一套提交流程。expected 使用差异报告中的基准 commit。成功结果的 stage 为 local_commit，commit 为目标分支提交号。远端推送使用 upload:site，上线查询使用 status。前置条件和重试示例见 [runbook](runbook.md)。
+
+## 文章比较
+
+`compare-online <https-site-base> --out-dir <dir> [--json]` 读取公开内容包。地址须精确匹配构建中的 origin + base，包括末尾斜线。未配置 HTTPS 或地址不匹配返回 2，线上版本不可验证返回 4。compare-site 仍仅使用本地 Git。见[决策 0022](decisions/0022-article-review.md)。
+
+## 部署状态查询
+
+`status --repo OWNER/BLOG --branch <branch> --expected <完整提交号> [--json]` 只读查询 GitHub Pages，核对指定分支与提交的部署状态。
 
 ## GitHub 桌面连接命令
 
@@ -161,22 +171,14 @@ github push <repo> <remote> <branch> <output-directory> <expected-remote-commit>
 
 remotes 返回可选择的远端名称和推送地址。clone 在新目录建立只含指定分支的裸仓库，test 检查本地分支存在并返回远端提交号。push 重新捕获构建、匹配快照标识并复用 upload:site 的远端基准检查。成功时标准输出为操作结果 JSON；失败返回非零退出码和带 diagnostics 的 JSON，退出 5 时须先重新核对远端提交号。
 
-## 设置文章公开属性
+## 评论管理命令
 
-`content taxonomy <mapping-json|null> --config <file> --version <configVersion> [--json]` 仅替换 `site.taxonomy`。从同一配置的 `content list --json` 获取版本。将 `{"category":"blog_category","tags":"blog_tags"}` 作为单个参数传入，可省略一项。传入字面量 `null` 删除映射。详见[操作手册](runbook.md#文章分类与标签)。
+`comments list --origin <url> [--after <id>]` 默认查询一页待审评论。`comments approve|reject <id> --origin <url>` 审核指定评论。均支持 `--json`。认证和退出码见[运行手册](runbook.md#用-cli-审核)。本地评论数据库使用 `comments export|restore --db <SQLite路径> --file <备份路径> [--json]`。
 
-## 批量同步选文
+`comments list` 新增 `--status pending|visible|hidden`，默认 pending。`comments hide|unhide <id> --origin <url> [--json]` 设置已批准评论的可见性。管理 HTTP 列表使用同名 status 查询参数，POST /admin/comments/{id}/hide 或 /unhide 返回 hidden 或 visible，未批准返回 409。
 
-`content sync <property> --source <absolute-root> --version <configVersion> --config <file> [--json]` 显式授权用指定的布尔属性更新整份文章清单。source 必须等于配置源目录的真实绝对路径。版本来自 content list。属性名以文字或下划线开头，可含数字、空格、短横线，不可含首尾空格或使用对象原型保留名。未指定属性名无法执行。详见[选文决策](decisions/0020-property-selection.md)。
-
-0.8.0 的 `content taxonomy` 映射新增 date、summary、cover、title、slug。网址由显式选文同步更新，其他字段随已选文章构建。见[决策 0021](decisions/0021-article-details.md)。
-
-## 文章比较
-
-`compare-online <https-site-base> --out-dir <dir> [--json]` 读取公开内容包。地址须精确匹配构建中的 origin + base，包括末尾斜线。未配置 HTTPS 或地址不匹配返回 2，线上版本不可验证返回 4。compare-site 仍仅使用本地 Git。见[决策 0022](decisions/0022-article-review.md)。
-
-## 工作台 0.12.0 扩展
-
-`content site <json> --config <file> --version <configVersion> [--json]` 接收恰好包含 title、address、profile、friends 和 theme 的对象。前四项沿用 site 内的同名结构，address 为 null 时移除站点地址，profile 为 null 时清空个人资料。theme 使用 theme.settings 的结构。五项整体替换，保留页面、选文、属性映射、评论服务与其它配置。使用最近读取的配置版本，冲突时返回 CONFIG_CHANGED，成功返回 changed 和新配置版本。提交结果不明时先重读配置。
+`comments article-status|open-article|close-article <articleId> --origin <管理地址> [--json]` 查询或设置单篇文章评论权限，使用同一套管理员认证和退出码。成功回执含 articleId 和 enabled。
 
 `comments articles <json> --origin <url> [--json]` 需管理凭据。仅提供 ids 数组时向管理端 POST /admin/articles 查询，另传布尔 enabled 时 PUT 同一路径统一设置权限。每次接受 1 到 50 个互异的稳定文章 ID。返回 articles，依请求顺序包含 articleId、enabled 和公开评论数 count。响应不明时重新查询。
+
+管理命令的 JSON 返回 command、ok、exitCode 和 data 或 error。写操作结果未知时先重查对应评论或文章状态。

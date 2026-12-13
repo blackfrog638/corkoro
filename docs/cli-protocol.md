@@ -4,7 +4,7 @@
 
 ## 参数和共同执行顺序
 
-命令为 inspect、init、content list、content add、content remove、check、plan；参数见 cli.md。首版拒绝未知参数、重复选项、额外位置参数、空参数、非法 format、非布尔旗标值。不自动发现配置，不隐式覆盖或重试。--json 是无值旗标。--help/--version 是元信息请求，不访问输入；与 --json 或业务参数混用返回 INVALID_ARGUMENT；--version 只允许根级使用。
+命令为 inspect、init、content list、content add、content remove、check、plan；参数见 cli.md。首版拒绝未知参数、重复选项、额外位置参数、空参数、非法 format、非布尔旗标值。不自动发现配置，不隐式覆盖或重试。--json 是无值旗标。--help/--version 是元信息请求，不访问输入；与 --json 或业务参数混用返回 INVALID_ARGUMENT；查询工具版本时 --version 只允许根级使用。扩展写命令中的 --version 另指配置摘要。
 
 统一阶段：解析参数 → 检查命令是否已实现 → 安全定位输入 → 写命令获取锁 → 读配置/扫描 → 结构与局部校验 → 生成结果或提交 → 输出。前置阶段失败不继续后续阶段，不为了搜集更多错误去读无关文件。当前 plan 已接入引用分析；未实现的后续命令在读取配置前返回 UNSUPPORTED_COMMAND。
 
@@ -66,7 +66,8 @@ type CheckData = {
 };
 type Reason = { code: 'SELECTED_ARTICLE' | 'SELECTED_PAGE' | 'EXPLICIT_PROFILE'
   | 'EXPLICIT_FRIEND' | 'REFERENCED_ASSET'; fromId: string | null; field: string | null };
-type Article = { id: string; source: string; slug: string; reason: Reason };
+type Article = { id: string; source: string; slug: string; reason: Reason;
+  taxonomy?: ArticleTaxonomy; details?: ArticleDetails };
 type Page = { id: string; source: string; route: string; reason: Reason };
 type Asset = { assetRoot: number; path: string; reasons: Reason[] };
 type PlanData = {
@@ -86,7 +87,7 @@ type PlanData = {
 - list：返回完整配置内文章条目，包括停用项；不扫描正文。读到结构错误返回 data=null。
 - add/remove：返回最终目标条目；changed=false 时不得重写或格式化配置，configVersion 保持相同。changed=true 只允许目标条目变化，站点设置保持语义值；JSON 排版无需字节保持。重复 add 必须匹配原 source/slug/显式 ID，冲突不静默更新。
 - check：W 有效后才返回 CheckData，否则 data=null。六个检查类别恰好分别出现在三个检查数组中的一个；passed/failed 表示该类别已做完且通过/失败，未做完归 unperformed。complete 当且仅当 unperformedChecks 为空。已知内容错误或完全空使 buildable=false；有内容且无已知错误但未检查完为 null；完整通过才为 true。当前 check 已检查 references；路径前置失败或引用分析中止时仍保留明确的 unperformed 分区。
-- plan：只有完整规划能力已实现才接受请求。W 有效后可以返回部分报告；complete 表示约定的分析范围已走完，不表示通过。完整发现坏链时 complete=true、buildable=false、非零退出；IO/输入变动/取消中止时 complete=false、buildable=false。文章/页面数组表示显式入口，含被坏链阻断的入口，不是可直接部署的内容包。资产只列成功验证的资源。首版 changes 固定 null 并附 BASELINE_NOT_SUPPORTED info，旧构建差异留待定义输出 manifest 后实现，不猜测变化。page.source 转为源根相对路径；资产根下标对应 source.assetRoots。profile/friends 只包含明确可公开字段，不透传整个配置；reason.field 为配置 JSON Pointer，文章/页面资源的 fromId 指向入口 ID。所有数组不含未公开正文。
+- plan：只有完整规划能力已实现才接受请求。W 有效后可以返回部分报告；complete 表示约定的分析范围已走完，不表示通过。完整发现坏链时 complete=true、buildable=false、非零退出；IO/输入变动/取消中止时 complete=false、buildable=false。文章/页面数组表示显式入口，含被坏链阻断的入口，不是可直接部署的内容包。资产只列成功验证的资源。首版 changes 固定 null 并附 BASELINE_NOT_SUPPORTED info，文章差异使用 compare-site 或 compare-online 单独查询。page.source 转为源根相对路径；资产根下标对应 source.assetRoots。profile/friends 只包含明确可公开字段，不透传整个配置；reason.field 为配置 JSON Pointer，文章/页面资源的 fromId 指向入口 ID。所有数组不含未公开正文。
 
 取消发生在未形成上述部分报告之前时 data=null；有结构有效的部分 CheckData 时 complete=false，buildable=false，剩余检查归 unperformed。无法读取完整配置时不伪造计数为零。
 
@@ -134,12 +135,14 @@ build 使用同一 envelope；data 为 { buildId, outputDirectory, siteDirectory
 
 参数与长运行就绪语义见 [CLI 契约](cli.md) 和 [预览决策](decisions/0013-local-preview.md)。使用统一 envelope，启动成功 data={url, buildId}、effect=none、configVersion=null；启动失败 data=null。七命令有限模型不覆盖 HTTP 服务生命周期。
 
-`content taxonomy` 成功返回 `data: { taxonomy, changed }`，关闭时 taxonomy 为 null。无变化返回 effect none。版本不匹配返回 CONFIG_CHANGED（4），非法映射返回 INVALID_ARGUMENT（2）。提交未知按配置事务规则重读。
+## 配置写入扩展
 
-## 桌面协议 3 扩展
+`content site` 成功返回 `data: { changed }`，`content comments` 返回 `data: { commentsOrigin, changed }`。这两项和下方 taxonomy、sync 遵守同一[写入事务规则](config-transactions.md)，成功时返回最新 configVersion，未变化时不提交。
+
+`content taxonomy` 成功返回 `data: { taxonomy, changed }`，关闭时 taxonomy 为 null。无变化返回 effect none。版本不匹配返回 CONFIG_CHANGED（4），非法映射返回 INVALID_ARGUMENT（2）。提交未知按配置事务规则重读。
 
 `content sync` 成功返回 `data: { entries, sources, changed }` 和当前 configVersion。entries 包含停用条目，sources 是可搜索的源相对路径，按字符串顺序排列，无正文和其他属性。无变化 effect 为 none。源目录不匹配返回 PATH_OUT_OF_SCOPE（3），属性格式错误返回 UNSUPPORTED_SYNTAX（3），版本冲突返回 CONFIG_CHANGED（4）。未知结果先重读清单。
 
-## 0.9.0 文章比较扩展
+## 文章比较扩展
 
 compare-online 成功返回 buildId、baselineId 和 changes。每项包含 id、before、after、reused。版本有 title 和 url，新增的 before 或移出的 after 为 null。compare-site 在 articles 中返回同样的报告，基准不可验证时为 null。两者 effect 为 none，configVersion 为 null。线上不可验证返回 ONLINE_BASELINE_UNAVAILABLE（4），data 为 null。

@@ -18,7 +18,7 @@
 
 ## 必须保持的规则
 
-- 文章由配置 publication.entries 中 publish true 的条目选择；站点页由 site.pages 中 publish true 的条目选择；显式 profile/friends 提供站点资料。源笔记属性、标签和目录仅是候选线索，被引用不意味着获准公开。
+- 文章由配置 publication.entries 中 publish true 的条目选择；站点页由 site.pages 中 publish true 的条目选择；显式 profile/friends 提供站点资料。扫描到的属性、标签和目录仅是候选线索。只有显式 content sync 或按配置、源根和属性启用的桌面同步可据布尔属性更改清单。被引用不意味着获准公开。
 - 陌生 Vault 先扫描、初始化空清单，再由用户或明确获准的选择操作加入文章。零选择绝不退回全库发布，agent 不猜测公开意图。
 - 文章使用稳定 ID；改标题、路径或 slug 不应丢失评论关联。
 - ID 和 slug 保存在配置内清单，页面有独立稳定 ID；停用保留身份。不要把输入配置与生成的构建 manifest 混为一份文件。
@@ -42,6 +42,13 @@
 - 只执行当前任务已授权的外部操作；初始化仓库不等于授权创建云资源、发邮件或部署。
 - CLI 优先提供结构化输出和明确退出码。常规审核使用固定操作，避免临时拼接 SQL。
 - 插件启动 CLI 使用可执行文件与参数数组，不拼接 shell 命令；文件名与笔记正文不能成为可执行指令。
+
+## 文档维护
+
+- README 只概述当前能力、发行状态和入口。规划、待决定事项放在 [roadmap](docs/roadmap.md)，历史验收保存在 [verification-history](docs/verification-history.md)。新增决策以 ADR 记录背景与取舍。
+- 改 CLI 命令同步核对 cli.md、cli-protocol.md 和 runbook。改输入或输出契约核对 publication.md、content-bundle.md、人工配置和对应运行时 Schema。改事务还要核对状态机与证明范围。
+- 改数据库时同步维护 SQL 与 [迁移清单](apps/api/src/local-database.ts)，复核 API 文档、启动、备份、恢复和运维步骤。改插件交互核对 DESIGN.md、插件手册和安装说明。桌面版本只在 [desktop.ts](packages/content-contract/src/desktop.ts) 定义，插件与 CLI 配套发布。
+- 提交前运行 `pnpm run verify:docs` 与 `pnpm run format:check`。人工对照变更审查权限、默认值、失败行为和文档中的操作顺序，避免将历史结论当作今天的保证。
 
 ## 验证与完成
 

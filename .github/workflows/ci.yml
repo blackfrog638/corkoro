@@ -63,6 +63,11 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Verify runtime version
         run: pnpm exec node --input-type=module -e "import fs from 'node:fs'; import assert from 'node:assert/strict'; assert.equal(process.versions.node, fs.readFileSync('.node-version', 'utf8').trim()); console.log(process.version);"
+      - name: Formatting and documentation contracts
+        if: runner.os == 'Linux'
+        run: |
+          pnpm run format:check
+          pnpm run verify:docs
       - name: Typecheck
         run: pnpm run typecheck
       - name: Runtime tests and compilation
