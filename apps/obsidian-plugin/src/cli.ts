@@ -2,6 +2,11 @@ import {
   desktopRelease,
   matchesDesktopRelease,
 } from "../../../packages/content-contract/src/desktop.js";
+import {
+  previewResult,
+  type PreviewResult,
+} from "../../../packages/content-contract/src/results.js";
+export type { PreviewResult } from "../../../packages/content-contract/src/results.js";
 import { env } from "node:process";
 import { githubResults } from "../../../packages/content-contract/src/github.js";
 import { promisify } from "node:util";
@@ -86,8 +91,10 @@ export async function runCli(
   location: CliLocation,
   command: Command,
   args: string[],
+  beforeStart?: () => void,
 ) {
   location = await checkDesktopProtocol(location);
+  beforeStart?.();
   return new Promise<Envelope>((resolve, reject) => {
     execFile(
       location.nodePath,
@@ -114,11 +121,6 @@ export async function runCli(
       },
     );
   });
-}
-
-export interface PreviewResult {
-  url: string;
-  buildId: string;
 }
 
 export function launchPreview(location: CliLocation, outputDirectory: string) {
@@ -168,7 +170,7 @@ export function launchPreview(location: CliLocation, outputDirectory: string) {
       try {
         const result = readResult(line, "preview");
         if (!result.ok) throw new Error(describeDiagnostics(result));
-        const data = result.data as PreviewResult;
+        const data = previewResult.parse(result.data);
         const url = new URL(data.url);
         if (
           url.protocol !== "http:" ||
@@ -210,8 +212,10 @@ export async function runGithub<K extends keyof typeof githubResults>(
   location: CliLocation,
   action: K,
   args: string[],
+  beforeStart?: () => void,
 ) {
   location = await checkDesktopProtocol(location);
+  beforeStart?.();
   let stdout: string;
   try {
     ({ stdout } = await promisify(execFile)(
@@ -255,8 +259,10 @@ export async function moderate(
   token = process.env.CORKORO_ADMIN_ORIGIN === origin
     ? process.env.CORKORO_ADMIN_TOKEN
     : undefined,
+  beforeStart?: () => void,
 ) {
   location = await checkDesktopProtocol(location);
+  beforeStart?.();
   const args = id
     ? action === "list"
       ? ["--after", String(id)]

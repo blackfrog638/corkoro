@@ -9,11 +9,10 @@ import {
   symlink,
   writeFile,
 } from "node:fs/promises";
-import { createRequire, isBuiltin } from "node:module";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { runInNewContext } from "node:vm";
+import { loadBundle } from "./harness.mjs";
 import { activity, capture, trackAdditions } from "../src/activity.ts";
 import { commentConnection, secretId } from "../src/comment-credentials.ts";
 
@@ -54,43 +53,6 @@ test("moderation credentials follow the configured origin and profile", () => {
   settings.commentProfile = "environment";
   assert.deepEqual(resolve(), { origin: preview, token: "legacy-token" });
 });
-
-async function loadBundle(vault) {
-  class FileSystemAdapter {
-    getBasePath() {
-      return vault;
-    }
-  }
-  const entry = new URL("../dist/corkoro/main.js", import.meta.url);
-  const module = { exports: {} };
-  const require = createRequire(entry);
-  const source = await readFile(entry, "utf8");
-  runInNewContext(source, {
-    module,
-    exports: module.exports,
-    require(id) {
-      if (id === "obsidian") {
-        return {
-          Modal: class {},
-          ItemView: class {},
-          Plugin: class {},
-          PluginSettingTab: class {},
-          FileSystemAdapter,
-        };
-      }
-      assert.ok(isBuiltin(id), `Unbundled dependency: ${id}`);
-      return require(id);
-    },
-    URL,
-    setInterval,
-    clearInterval,
-    setTimeout,
-    clearTimeout,
-    TextDecoder,
-    TextEncoder,
-  });
-  return { Plugin: module.exports.default, adapter: new FileSystemAdapter() };
-}
 
 test("the installed bundle loads without source files or package dependencies", async () => {
   const { Plugin } = await loadBundle();
@@ -201,181 +163,6 @@ test("connection check rejects legacy CLIs before inspecting the Vault", async (
   assert.equal(await readFile(marker, "utf8"), "yes");
   await stub(JSON.stringify({ ...desktopRelease, version: "0.0.1" }));
   await assert.rejects(plugin.inspectVault(), /配套安装/);
-});
-
-async function workspacePlugin() {
-  const { Plugin } = await loadBundle();
-  const plugin = new Plugin();
-  const views = new Map(),
-    leaves = [],
-    commands = new Map(),
-    listeners = new Map();
-  let reveals = 0;
-  plugin.loadData = async () => null;
-  plugin.registerView = (id, create) => views.set(id, create);
-  plugin.addCommand = (c) => commands.set(c.id, c);
-  plugin.addRibbonIcon = (_icon, _title, callback) => {
-    plugin.ribbon = callback;
-  };
-  plugin.addSettingTab = plugin.registerEvent = () => {};
-  plugin.app = {
-    vault: { on() {} },
-    workspace: {
-      on: (id, fn) => listeners.set(id, fn),
-      getLeavesOfType: (type) =>
-        leaves.filter((l) => l.view.getViewType() === type),
-      getLeaf(mode) {
-        assert.equal(mode, "tab");
-        return {
-          async setViewState({ type }) {
-            this.view = views.get(type)(this);
-            leaves.push(this);
-          },
-        };
-      },
-      async revealLeaf() {
-        reveals++;
-      },
-    },
-  };
-  await plugin.onload();
-  await plugin.ribbon();
-  return { plugin, leaves, commands, listeners, reveals: () => reveals };
-}
-test("ribbon and command reuse a native blog tab and preserve current note intent", async () => {
-  const { leaves, commands, reveals, listeners } = await workspacePlugin();
-  assert.equal(leaves[0].view.getViewType(), "corkoro-blog");
-  assert.ok(listeners.has("file-menu"));
-  await commands.get("open-publishing").callback();
-  assert.equal(leaves.length, 1);
-  assert.equal(reveals(), 2);
-  let selected;
-  leaves[0].view.navigate = (file, action) => (selected = [file, action]);
-  commands
-    .get("current-note")
-    .editorCallback(null, { file: { path: "中文/测试.md" } });
-  await new Promise((r) => setImmediate(r));
-  assert.deepEqual(selected, ["中文/测试.md", "select"]);
-});
-test("changed notes invalidate previous comparisons and closed workspaces stop timers", async () => {
-  const { leaves } = await workspacePlugin();
-  const view = leaves[0].view;
-  view.visible = true;
-  view.contentEl = { empty() {} };
-  view.online = {};
-  view.comparison = {};
-  view.planData = {};
-  view.notesChanged();
-  assert.equal(view.online, undefined);
-  assert.equal(view.comparison, undefined);
-  assert.equal(view.planData, undefined);
-  await view.onClose();
-  assert.equal(view.visible, false);
-});
-test("Pages results stay bound to the reviewed deployment and never push", async (t) => {
-  const { plugin, leaves } = await workspacePlugin();
-  const view = leaves[0].view;
-  const root = await mkdtemp(path.join(os.tmpdir(), "corkoro-status-"));
-  t.after(() => rm(root, { recursive: true, force: true }));
-  const r = {
-    repository: root,
-    branch: "main",
-    output: root,
-    remote: "https://github.com/example/demo.git",
-    expected: "1".repeat(40),
-    commit: "2".repeat(40),
-    id: "sha256:" + "3".repeat(64),
-  };
-  const settings = plugin.settings;
-  Object.assign(settings, {
-    blogRepository: root,
-    publishBranch: r.branch,
-    remote: r.remote,
-    receipt: JSON.stringify(r),
-    nodePath: process.execPath,
-    cliPath: path.join(root, "status.cjs"),
-  });
-  plugin.saveData = async () => {};
-  view.visible = true;
-  view.contentEl = { querySelector: () => null };
-  const status = async (expected) => {
-    await writeFile(
-      settings.cliPath,
-      "if(process.argv[2]==='capabilities'){console.log(JSON.stringify(" +
-        JSON.stringify(desktopRelease) +
-        "));}else if(process.argv[2]!=='status')process.exit(1);else console.log(" +
-        JSON.stringify(
-          JSON.stringify({
-            command: "status",
-            schemaVersion: 1,
-            ok: true,
-            exitCode: 0,
-            effect: "none",
-            configVersion: null,
-            diagnostics: [],
-            data: {
-              repository: "example/demo",
-              branch: "main",
-              expected,
-              liveCommit: expected,
-              state: "live",
-            },
-          }),
-        ) +
-        ")",
-    );
-    return view.pages(r);
-  };
-  await assert.rejects(status(r.expected));
-  assert.equal(settings.pushedCommit, "");
-  assert.match(await status(r.commit), /已上线/);
-  assert.equal(settings.pushedCommit, r.commit);
-  assert.equal(JSON.parse(settings.history).length, 1);
-  settings.publishBranch = "different";
-  assert.match(await view.pages(r), /已变化/);
-});
-
-test("private edits don't schedule scans, selected body edits invalidate reviews, and flag edits coalesce", async () => {
-  const { leaves, plugin } = await workspacePlugin();
-  const view = leaves[0].view;
-  const root = path.resolve("fixture");
-  view.context = {
-    root,
-    vault: root,
-    key: "selected",
-    filename: path.join(root, "config.json"),
-    config: { site: { pages: [], taxonomy: { slug: "slug" } } },
-  };
-  view.selection = {
-    sources: ["private.md", "public.md"],
-    entries: [{ publish: true, source: "public.md", slug: "public" }],
-  };
-  view.visible = true;
-  view.comparison = {};
-  let scans = 0;
-  view.render = () => {};
-  view.reloadBlog = async () => {
-    scans++;
-    return "";
-  };
-  assert.equal(plugin.settings.reminders, "");
-  for (let i = 0; i < 50; i++) {
-    view.fileEdited("private.md");
-    view.metadataChanged("private.md", {});
-  }
-  assert.ok(view.comparison);
-  view.fileEdited("public.md");
-  view.metadataChanged("public.md", { selected: true });
-  assert.equal(view.comparison, undefined);
-  await new Promise((r) => setTimeout(r, 850));
-  assert.equal(scans, 0);
-  for (let i = 0; i < 8; i++)
-    view.metadataChanged("private.md", { selected: true });
-  await new Promise((r) => setTimeout(r, 900));
-  assert.equal(scans, 1);
-  view.metadataChanged("public.md", { selected: true, slug: "updated" });
-  await new Promise((r) => setTimeout(r, 900));
-  assert.equal(scans, 2);
 });
 
 test("article activity is scoped, keeps reselected articles first and distinguishes local changes", () => {

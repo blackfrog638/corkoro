@@ -116,6 +116,20 @@ export default class CorkoroPlugin extends Plugin {
   }
   commentCounts = new Map<string, number>();
   settings = { ...defaults };
+  publishingSettings() {
+    const s = this.settings;
+    return JSON.stringify([
+      s.nodePath,
+      s.cliPath,
+      s.configPath,
+      s.selectionKey,
+      s.selectionScope,
+      s.blogRepository,
+      s.remote,
+      s.publishBranch,
+      s.outputDirectory,
+    ]);
+  }
   private get views() {
     return this.app.workspace
       .getLeavesOfType(BLOG_VIEW)
@@ -295,6 +309,7 @@ export default class CorkoroPlugin extends Plugin {
     publish: boolean,
     scope: string,
     version: string,
+    beforeWrite?: () => void,
   ) {
     await checkDesktopProtocol(this.settings);
     await this.assertEditorsSaved();
@@ -315,7 +330,9 @@ export default class CorkoroPlugin extends Plugin {
       (await this.articleSource(ctx.filename, vaultPath)) !== source
     )
       throw new Error("笔记路径已变化，请重新同步。");
+    beforeWrite?.();
     await this.app.fileManager.processFrontMatter(file, (properties) => {
+      beforeWrite?.();
       if (file.path !== vaultPath) throw new Error("笔记已移动。");
       properties[ctx.key] = publish;
     });
@@ -450,12 +467,15 @@ export default class CorkoroPlugin extends Plugin {
     location: CliLocation,
     outputDirectory: string,
     buildId?: string,
+    beforeStart?: () => void,
   ) {
     const generation = ++this.previewGeneration;
     const verified = await checkDesktopProtocol(location);
     if (this.unloaded || generation !== this.previewGeneration) return;
+    beforeStart?.();
     await this.previewProcess?.stop();
     if (this.unloaded || generation !== this.previewGeneration) return;
+    beforeStart?.();
     const process = launchPreview(verified, outputDirectory);
     this.previewProcess = process;
     this.views.forEach((view) => view.render());
@@ -467,10 +487,17 @@ export default class CorkoroPlugin extends Plugin {
     });
     try {
       const result = await process.ready;
+      if (
+        this.unloaded ||
+        generation !== this.previewGeneration ||
+        this.previewProcess !== process
+      )
+        return;
+      beforeStart?.();
       if (buildId && result.buildId !== buildId)
         throw new Error("当前网站版本已变化，请重新构建并预览。");
-      if (this.previewProcess === process) this.preview = result;
-      return this.preview;
+      this.preview = result;
+      return result;
     } catch (error) {
       await process.stop();
       throw error;
@@ -493,21 +520,8 @@ class CorkoroSettingsTab extends PluginSettingTab {
   }
 
   private previous?: string;
-  private publishingSettings() {
-    const s = this.plugin.settings;
-    return JSON.stringify([
-      s.nodePath,
-      s.cliPath,
-      s.configPath,
-      s.selectionKey,
-      s.blogRepository,
-      s.remote,
-      s.publishBranch,
-      s.outputDirectory,
-    ]);
-  }
   display() {
-    this.previous ??= this.publishingSettings();
+    this.previous ??= this.plugin.publishingSettings();
     this.containerEl.empty();
     const heading = (text: string) =>
       new Setting(this.containerEl).setName(text).setHeading();
@@ -597,7 +611,8 @@ class CorkoroSettingsTab extends PluginSettingTab {
   }
 
   hide() {
-    if (this.previous !== this.publishingSettings()) this.plugin.refreshBlog();
+    if (this.previous !== this.plugin.publishingSettings())
+      this.plugin.refreshBlog();
     this.previous = undefined;
   }
   private githubSettings() {
