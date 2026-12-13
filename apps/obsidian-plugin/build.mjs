@@ -1,4 +1,6 @@
-import { mkdir, copyFile } from "node:fs/promises";
+import { mkdir, copyFile, writeFile } from "node:fs/promises";
+import manifest from "./manifest.template.json" with { type: "json" };
+import { desktopRelease } from "../../packages/content-contract/src/desktop.ts";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 
@@ -15,6 +17,12 @@ await build({
   target: "es2021",
   minify: true,
 });
-for (const name of ["manifest.json", "styles.css"]) {
-  await copyFile(new URL(name, import.meta.url), new URL(name, directory));
-}
+await writeFile(
+  new URL("manifest.json", directory),
+  JSON.stringify({ ...manifest, version: desktopRelease.version }, null, 2) +
+    "\n",
+);
+await copyFile(
+  new URL("styles.css", import.meta.url),
+  new URL("styles.css", directory),
+);

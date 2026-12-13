@@ -13,6 +13,7 @@ import {
 } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { matchesDesktopRelease } from "./dist/packages/content-contract/src/desktop.js";
 
 // This file runs from the extracted desktop kit.
 async function install(vaultPath, configName, upgrade) {
@@ -49,9 +50,17 @@ async function install(vaultPath, configName, upgrade) {
       windowsHide: true,
     }),
   );
-  if (result.application !== "corkoro" || result.desktopProtocol !== 3) {
-    throw new Error("CLI 与插件的桌面协议不兼容。");
+  if (!matchesDesktopRelease(result)) {
+    throw new Error("CLI 与桌面包版本不一致，请重新解压完整的发行包。");
   }
+  // The version probe is deliberately dependency-free. Also check the runtime
+  // before touching an existing installation.
+  execFileSync(process.execPath, [cliPath, "--help"], {
+    cwd: kit,
+    timeout: 30000,
+    windowsHide: true,
+    stdio: "ignore",
+  });
   const plugins = path.join(config, "plugins");
   await mkdir(plugins, { recursive: true });
   if (!(await lstat(plugins)).isDirectory())
@@ -101,8 +110,9 @@ async function install(vaultPath, configName, upgrade) {
         constants.COPYFILE_EXCL,
       );
     }
-    if ((await readObject(path.join(stage, "manifest.json"))).id !== "corkoro")
-      throw new Error("发行包中的插件 ID 与 Corkoro 不符。");
+    const plugin = await readObject(path.join(stage, "manifest.json"));
+    if (plugin.id !== result.application || plugin.version !== result.version)
+      throw new Error("插件与 CLI 版本不一致，请重新解压完整的发行包。");
     await writeFile(
       path.join(stage, "data.json"),
       JSON.stringify(

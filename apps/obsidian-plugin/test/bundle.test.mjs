@@ -1,3 +1,4 @@
+import { desktopRelease } from "../../../packages/content-contract/src/desktop.ts";
 import assert from "node:assert/strict";
 import {
   mkdir,
@@ -127,6 +128,12 @@ test("configuration aliases keep article selection inside the canonical Vault", 
   assert.equal(await plugin.articleSource(filename, "内容/同名.md"), "同名.md");
   await assert.rejects(plugin.articleSource(filename, "同名.md"), /指定目录内/);
   plugin.app.workspace = { getLeavesOfType: () => [] };
+  plugin.settings.nodePath = process.execPath;
+  plugin.settings.cliPath = path.join(root, "stub.cjs");
+  await writeFile(
+    plugin.settings.cliPath,
+    "console.log(JSON.stringify(" + JSON.stringify(desktopRelease) + "))",
+  );
   const properties = { private: "keep" };
   plugin.app.vault.getFileByPath = (name) =>
     name === "内容/同名.md" ? { path: name } : null;
@@ -151,28 +158,49 @@ test("configuration aliases keep article selection inside the canonical Vault", 
 test("connection check rejects legacy CLIs before inspecting the Vault", async (t) => {
   const root = await mkdtemp(path.join(os.tmpdir(), "corkoro-probe-"));
   t.after(() => rm(root, { recursive: true, force: true }));
-  const { Plugin } = await loadBundle();
+  const { Plugin, adapter } = await loadBundle(root);
   const plugin = new Plugin();
+  plugin.app = { vault: { adapter } };
   plugin.settings.nodePath = process.execPath;
   plugin.settings.cliPath = path.join(root, "stub.cjs");
-  let scans = 0;
-  plugin.inspectVault = () => ++scans;
+  const marker = path.join(root, "scanned");
+  const stub = async (response) =>
+    writeFile(
+      plugin.settings.cliPath,
+      "if (process.argv[2] === 'capabilities') console.log(" +
+        JSON.stringify(response) +
+        ");" +
+        "else { require('node:fs').writeFileSync(" +
+        JSON.stringify(marker) +
+        ", 'yes');" +
+        "console.log(JSON.stringify(" +
+        JSON.stringify({
+          command: "inspect",
+          schemaVersion: 1,
+          ok: true,
+          exitCode: 0,
+          effect: "none",
+          configVersion: null,
+          diagnostics: [],
+          data: { inventory: [], complete: true, skipped: [], unexamined: [] },
+        }) +
+        ")); }",
+    );
   for (const response of [
     "0.0.0",
-    '{"application":"corkoro","desktopProtocol":2}',
+    JSON.stringify({ ...desktopRelease, desktopProtocol: 2 }),
+    JSON.stringify({ ...desktopRelease, version: undefined }),
+    JSON.stringify({ ...desktopRelease, version: "0.0.1" }),
   ]) {
-    await writeFile(
-      plugin.settings.cliPath,
-      "console.log(" + JSON.stringify(response) + ")",
-    );
-    await assert.rejects(plugin.checkConnection(), /pnpm run build/);
+    await stub(response);
+    await assert.rejects(plugin.inspectVault(), /pnpm run build/);
   }
-  assert.equal(scans, 0);
-  await writeFile(
-    plugin.settings.cliPath,
-    'console.log(JSON.stringify({application:"corkoro",desktopProtocol:3}))',
-  );
-  assert.equal(await plugin.checkConnection(), 1);
+  await assert.rejects(readFile(marker), { code: "ENOENT" });
+  await stub(JSON.stringify(desktopRelease));
+  assert.equal((await plugin.inspectVault()).ok, true);
+  assert.equal(await readFile(marker, "utf8"), "yes");
+  await stub(JSON.stringify({ ...desktopRelease, version: "0.0.1" }));
+  await assert.rejects(plugin.inspectVault(), /配套安装/);
 });
 
 async function workspacePlugin() {
@@ -273,7 +301,9 @@ test("Pages results stay bound to the reviewed deployment and never push", async
   const status = async (expected) => {
     await writeFile(
       settings.cliPath,
-      "if(process.argv[2]!=='status')process.exit(1);console.log(" +
+      "if(process.argv[2]==='capabilities'){console.log(JSON.stringify(" +
+        JSON.stringify(desktopRelease) +
+        "));}else if(process.argv[2]!=='status')process.exit(1);else console.log(" +
         JSON.stringify(
           JSON.stringify({
             command: "status",

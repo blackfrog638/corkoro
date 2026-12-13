@@ -18,6 +18,13 @@ with tempfile.TemporaryDirectory(prefix="corkoro-desktop-") as temp:
     subprocess.run([shutil.which("pnpm"), "install", "--prod", "--frozen-lockfile"],
                    cwd=kit, check=True)
     install = ["node", str(kit / "install.mjs"), str(vault)]
+    manifest = kit / "corkoro/manifest.json"
+    metadata = json.loads(manifest.read_text("utf-8"))
+    manifest.write_text(json.dumps(dict(metadata, version="0.0.1")), encoding="utf-8")
+    mismatched = subprocess.run(install, cwd=work, capture_output=True, timeout=30)
+    assert mismatched.returncode != 0
+    assert not (vault / ".obsidian/plugins/corkoro").exists()
+    manifest.write_text(json.dumps(metadata), encoding="utf-8")
     subprocess.run(install, cwd=work, check=True)
     settings_file = vault / ".obsidian/plugins/corkoro/data.json"
     settings = json.loads(settings_file.read_text("utf-8"))
@@ -65,6 +72,10 @@ syncBuiltinESMExports();
         assert result.returncode == 0, result.stdout + result.stderr
         return json.loads(result.stdout)
 
+    release = run("capabilities")
+    assert release["version"] == metadata["version"] == subprocess.check_output(
+        [*cli, "--version"], cwd=work, text=True).strip()
+    assert release["version"] == json.loads((kit / "package.json").read_text("utf-8"))["version"]
     config = vault / "site/config.json"
     config.parent.mkdir()
     (vault / "文章.md").write_text("---\nblog_publish: true\n---\n# Desktop acceptance\n\nPackage smoke test.", encoding="utf-8")

@@ -1,7 +1,6 @@
 {
   "id": "corkoro",
   "name": "Corkoro",
-  "version": "0.12.0",
   "minAppVersion": "1.14.4",
   "description": "Manage articles, preview and publish your blog, and moderate comments.",
   "author": "Corkoro contributors",

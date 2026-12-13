@@ -6,7 +6,7 @@
 
 从安装到发布的完整操作见[图文使用手册](../../docs/obsidian-plugin-guide.md)。
 
-0.12.0 请使用源码打包的桌面包和配套 CLI（协议 3），见[安装步骤](../../tools/desktop/INSTALL.md)。
+插件与 CLI 必须使用同一发行版本，版本号来自[桌面契约](../../packages/content-contract/src/desktop.ts)。构建时由 manifest.template.json 生成完整插件 manifest，安装方法见[安装步骤](../../tools/desktop/INSTALL.md)。
 
 测试文章列表时，在「已选」搜索一篇未选草稿，切到「添加文章」才能找到。修改草稿正文应保留当前筛选和焦点。修改选文属性后核对清单。切换评论管理连接应清空计数并停止提醒。
 

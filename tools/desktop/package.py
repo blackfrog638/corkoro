@@ -8,11 +8,15 @@ from zipfile import ZIP_DEFLATED, ZipFile
 root = Path(__file__).resolve().parents[2]
 plugin = root / "apps/obsidian-plugin/dist/corkoro"
 version = json.loads((plugin / "manifest.json").read_text("utf-8"))["version"]
+cli = root / "dist/tools/cli/src/main.js"
+if subprocess.check_output(["node", cli, "--version"], cwd=root, text=True).strip() != version:
+    raise ValueError("CLI and plugin versions differ. Rebuild both before packaging.")
 package = json.loads((root / "package.json").read_text("utf-8"))
 runtime = {key: package[key] for key in (
     "name", "type", "private", "engines", "packageManager", "dependencies", "devDependencies"
 )}
 files = {name: root / name for name in ("pnpm-lock.yaml", "pnpm-workspace.yaml", ".node-version")}
+runtime["version"] = version
 files["install.mjs"] = root / "tools/desktop/install.mjs"
 instructions = (root / "tools/desktop/INSTALL.md").read_text("utf-8").replace(
     "](../../docs/obsidian-plugin-guide.md)", "](docs/obsidian-plugin-guide.md)"

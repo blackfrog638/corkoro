@@ -148,7 +148,7 @@ corkoro plan --config "E:/notes/陌生 Vault/网站/corkoro.config.json" --json
 
 ## GitHub 桌面连接命令
 
-运行 `capabilities --json` 返回 application=corkoro 和 desktopProtocol=3。协议 3 表示支持当前桌面选文、构建、预览、差异、本地提交、GitHub 连接、推送核对与 Pages 查询。探测无需 Vault 或网络。
+`capabilities --json` 返回 application、desktopProtocol 和 version。根级 `--version` 输出相同的发行版本。插件只连接三个字段都与[桌面契约](../packages/content-contract/src/desktop.ts)匹配的 CLI。探测无需 Vault、管理令牌或网络。
 
 从配置的 CLI 入口运行，参数按下列顺序传入。remote 为不含凭据的完整 GitHub HTTPS URL，以 .git 结尾。repo 为本地绝对路径，branch 为已有发布分支。
 

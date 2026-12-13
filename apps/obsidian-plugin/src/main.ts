@@ -155,6 +155,7 @@ export default class CorkoroPlugin extends Plugin {
   private previewProcess?: ReturnType<typeof launchPreview>;
   preview?: PreviewResult;
   private unloaded = false;
+  private previewGeneration = 0;
 
   async onload() {
     const saved = (await this.loadData()) as Partial<CorkoroSettings> | null;
@@ -295,6 +296,7 @@ export default class CorkoroPlugin extends Plugin {
     scope: string,
     version: string,
   ) {
+    await checkDesktopProtocol(this.settings);
     await this.assertEditorsSaved();
     const ctx = await this.selectionContext();
     if (
@@ -418,11 +420,6 @@ export default class CorkoroPlugin extends Plugin {
     modal.open();
   }
 
-  async checkConnection() {
-    await checkDesktopProtocol(this.settings);
-    return this.inspectVault();
-  }
-
   inspectVault() {
     return runCli(this.settings, "inspect", [
       "--source",
@@ -454,9 +451,12 @@ export default class CorkoroPlugin extends Plugin {
     outputDirectory: string,
     buildId?: string,
   ) {
-    await this.stopPreview();
-    if (this.unloaded) return;
-    const process = launchPreview(location, outputDirectory);
+    const generation = ++this.previewGeneration;
+    const verified = await checkDesktopProtocol(location);
+    if (this.unloaded || generation !== this.previewGeneration) return;
+    await this.previewProcess?.stop();
+    if (this.unloaded || generation !== this.previewGeneration) return;
+    const process = launchPreview(verified, outputDirectory);
     this.previewProcess = process;
     this.views.forEach((view) => view.render());
     void process.closed.then(() => {
@@ -478,6 +478,7 @@ export default class CorkoroPlugin extends Plugin {
   }
 
   async stopPreview() {
+    this.previewGeneration++;
     await this.previewProcess?.stop();
   }
 
@@ -578,10 +579,10 @@ class CorkoroSettingsTab extends PluginSettingTab {
         button.setDisabled(true);
         connection.setDesc("正在检查 CLI 兼容性…");
         try {
-          const result = await this.plugin.checkConnection();
+          const result = await this.plugin.inspectVault();
           connection.setDesc(
             result.ok
-              ? "CLI 桌面协议 3 兼容，已扫描当前 Vault。"
+              ? "插件与 CLI 版本一致，已扫描当前 Vault。"
               : describeDiagnostics(result),
           );
         } catch (error) {
