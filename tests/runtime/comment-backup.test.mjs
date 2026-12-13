@@ -1,4 +1,11 @@
 import assert from "node:assert/strict";
+import { once } from "node:events";
+import { createInterface } from "node:readline";
+import { createHash, randomBytes } from "node:crypto";
+import {
+  migrateLocalDatabase,
+  migrationFiles,
+} from "../../dist/apps/api/src/local-database.js";
 import test from "node:test";
 import { DatabaseSync } from "node:sqlite";
 import {
@@ -10,26 +17,17 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
-test("CLI restores a consistent private archive to a fresh database", (t) => {
+test("CLI restores a consistent private archive to a fresh database", async (t) => {
   const dir = mkdtempSync(join(tmpdir(), "comments-backup-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const path = (name) => join(dir, name);
   const source = new DatabaseSync(path("source"));
-  for (const name of [
-    "0001_comments",
-    "0002_reviews",
-    "0003_visibility",
-    "0004_article_access",
-  ])
-    source.exec(
-      readFileSync(
-        new URL("../../apps/api/migrations/" + name + ".sql", import.meta.url),
-        "utf8",
-      ),
-    );
+  source.exec("BEGIN");
+  migrateLocalDatabase(source);
+  source.exec("COMMIT");
   for (const id of [1, 2, 3, 8])
     source
       .prepare(
@@ -37,7 +35,7 @@ test("CLI restores a consistent private archive to a fresh database", (t) => {
       )
       .run(id);
   source.exec(
-    "INSERT INTO comment_reviews(comment_id,decision) VALUES (2,'approved'),(3,'rejected'); UPDATE comments SET hidden=1 WHERE id=2; DELETE FROM comments WHERE id=8; INSERT INTO comment_article_access VALUES ('saved',0)",
+    "INSERT INTO comment_reviews(comment_id,decision) VALUES (2,'approved'),(3,'rejected'); UPDATE comments SET hidden=1 WHERE id=2; DELETE FROM comments WHERE id=8; INSERT INTO comment_article_access VALUES ('saved',0),('stable',1)",
   );
   source.close();
   const cli = fileURLToPath(
@@ -73,6 +71,14 @@ test("CLI restores a consistent private archive to a fresh database", (t) => {
   );
   const db = new DatabaseSync(path("restored"));
   assert.equal(
+    db.prepare("PRAGMA application_id").get().application_id,
+    0x434f524b,
+  );
+  assert.equal(
+    db.prepare("PRAGMA user_version").get().user_version,
+    migrationFiles.length,
+  );
+  assert.equal(
     db
       .prepare("SELECT enabled FROM comment_article_access WHERE article_id=?")
       .get("saved").enabled,
@@ -94,6 +100,7 @@ test("CLI restores a consistent private archive to a fresh database", (t) => {
     9,
   );
   db.close();
+  await verifyRestoredService(path("restored"));
   for (const version of [1, 2]) {
     const legacy = JSON.parse(readFileSync(path("backup")));
     legacy.format = "corkoro-comments-v" + version;
@@ -126,4 +133,83 @@ test("CLI restores a consistent private archive to a fresh database", (t) => {
   writeFileSync(path("stale-wal"), "orphan");
   run("restore", "stale", "backup", 4);
   assert.equal(existsSync(path("stale")), false);
+});
+
+async function verifyRestoredService(database) {
+  const token = randomBytes(32).toString("base64url");
+  const service = spawn(
+    process.execPath,
+    [
+      fileURLToPath(new URL("../../tools/comments-local.mjs", import.meta.url)),
+      "--database",
+      database,
+      "--ephemeral-ports",
+    ],
+    {
+      env: {
+        ...process.env,
+        CORKORO_LOCAL_TOKEN_SHA256: createHash("sha256")
+          .update(token)
+          .digest("hex"),
+      },
+      timeout: 30000,
+    },
+  );
+  const stopped = once(service, "close");
+  let stderr = "";
+  service.stderr.setEncoding("utf8").on("data", (s) => (stderr += s));
+  try {
+    const urls = {};
+    for await (const line of createInterface({ input: service.stdout })) {
+      const { service: name, port } = JSON.parse(line);
+      urls[name] = "http://127.0.0.1:" + port;
+      if (urls.public && urls.admin) break;
+    }
+    assert.ok(urls.public && urls.admin, stderr);
+    const read = (id) => fetch(urls.public + "/comments?articleId=" + id);
+    assert.equal((await read("saved")).status, 404);
+    assert.deepEqual(await (await read("stable")).json(), { comments: [] });
+    const response = await fetch(urls.public + "/comments", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        articleId: "stable",
+        displayName: "guest",
+        body: "after restore",
+      }),
+    });
+    assert.equal(response.status, 202);
+    const queue = await fetch(urls.admin + "/admin/comments", {
+      headers: { authorization: "Bearer " + token },
+    });
+    assert.deepEqual(
+      (await queue.json()).comments.map((c) => c.id),
+      [1, 9, 10],
+    );
+    assert.deepEqual(await (await read("stable")).json(), { comments: [] });
+  } finally {
+    service.kill();
+    await stopped;
+  }
+}
+
+test("local migration rejects foreign databases and unknown schema versions", () => {
+  for (const sql of [
+    "CREATE TABLE unrelated(x)",
+    "PRAGMA application_id=42",
+    "PRAGMA application_id=0x434f524b; PRAGMA user_version=9999",
+  ]) {
+    const db = new DatabaseSync(":memory:");
+    try {
+      db.exec(sql);
+      db.exec("BEGIN IMMEDIATE");
+      assert.throws(() => migrateLocalDatabase(db), /专用数据库|数据库版本/);
+      assert.equal(
+        db.prepare("SELECT 1 FROM sqlite_schema WHERE name='comments'").get(),
+        undefined,
+      );
+    } finally {
+      db.close();
+    }
+  }
 });

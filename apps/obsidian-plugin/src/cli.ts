@@ -1,3 +1,12 @@
+import {
+  desktopRelease,
+  matchesDesktopRelease,
+} from "../../../packages/content-contract/src/desktop.js";
+import {
+  previewResult,
+  type PreviewResult,
+} from "../../../packages/content-contract/src/results.js";
+export type { PreviewResult } from "../../../packages/content-contract/src/results.js";
 import { env } from "node:process";
 import { githubResults } from "../../../packages/content-contract/src/github.js";
 import { promisify } from "node:util";
@@ -30,22 +39,30 @@ function validateLocation({ nodePath, cliPath }: CliLocation) {
 }
 
 export async function checkDesktopProtocol(location: CliLocation) {
-  validateLocation(location);
+  const { nodePath, cliPath } = location;
+  validateLocation({ nodePath, cliPath });
   const upgrade =
     "请检查 CLI 路径，并确认完整桌面包已安装生产依赖。源码安装请运行 pnpm run build。";
+  let data: unknown;
   try {
     const { stdout } = await promisify(execFile)(
-      location.nodePath,
-      [location.cliPath, "capabilities", "--json"],
+      nodePath,
+      [cliPath, "capabilities", "--json"],
       { ...cliOptions, encoding: "utf8", timeout: 10000, maxBuffer: 16384 },
     );
-    const data = JSON.parse(stdout);
-    if (data?.application === "corkoro" && data.desktopProtocol === 3) return;
+    data = JSON.parse(stdout);
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT")
       throw new Error("找不到 Node，请检查可执行文件路径。");
   }
-  throw new Error("CLI 未提供兼容的桌面协议 3。" + upgrade);
+  if (matchesDesktopRelease(data)) {
+    if (location.nodePath !== nodePath || location.cliPath !== cliPath)
+      throw new Error("CLI 路径已变化，请重试。");
+    return { nodePath, cliPath };
+  }
+  throw new Error(
+    `请配套安装 Corkoro ${desktopRelease.version} 的插件与 CLI。` + upgrade,
+  );
 }
 
 function readResult(
@@ -74,8 +91,10 @@ export async function runCli(
   location: CliLocation,
   command: Command,
   args: string[],
+  beforeStart?: () => void,
 ) {
-  validateLocation(location);
+  location = await checkDesktopProtocol(location);
+  beforeStart?.();
   return new Promise<Envelope>((resolve, reject) => {
     execFile(
       location.nodePath,
@@ -102,11 +121,6 @@ export async function runCli(
       },
     );
   });
-}
-
-export interface PreviewResult {
-  url: string;
-  buildId: string;
 }
 
 export function launchPreview(location: CliLocation, outputDirectory: string) {
@@ -156,7 +170,7 @@ export function launchPreview(location: CliLocation, outputDirectory: string) {
       try {
         const result = readResult(line, "preview");
         if (!result.ok) throw new Error(describeDiagnostics(result));
-        const data = result.data as PreviewResult;
+        const data = previewResult.parse(result.data);
         const url = new URL(data.url);
         if (
           url.protocol !== "http:" ||
@@ -198,8 +212,10 @@ export async function runGithub<K extends keyof typeof githubResults>(
   location: CliLocation,
   action: K,
   args: string[],
+  beforeStart?: () => void,
 ) {
-  validateLocation(location);
+  location = await checkDesktopProtocol(location);
+  beforeStart?.();
   let stdout: string;
   try {
     ({ stdout } = await promisify(execFile)(
@@ -243,8 +259,10 @@ export async function moderate(
   token = process.env.CORKORO_ADMIN_ORIGIN === origin
     ? process.env.CORKORO_ADMIN_TOKEN
     : undefined,
+  beforeStart?: () => void,
 ) {
-  validateLocation(location);
+  location = await checkDesktopProtocol(location);
+  beforeStart?.();
   const args = id
     ? action === "list"
       ? ["--after", String(id)]

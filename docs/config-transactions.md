@@ -1,6 +1,17 @@
 # 配置写入事务协议
 
-日期：2026-11-12。适用 init、content add/remove；只读命令不用写锁。定义可观察行为，不承诺当前 Node 标准库已提供所有所需原语。首次实现必须验证目标平台，否则返回 TRANSACTION_UNSUPPORTED；不可降级为不安全覆盖。
+适用于 init 和所有修改配置的 content 命令。只读命令不用写锁。支持的目标卷见[运行手册](runbook.md#桌面平台实测范围)，无法满足原子性时返回 TRANSACTION_UNSUPPORTED。
+
+| 操作 | 允许更新的范围 | 前置条件 |
+| --- | --- | --- |
+| init | 新建完整配置与空清单 | 目标不存在 |
+| content add/remove | 单个文章条目 | add 验证源文件，remove 只要求条目存在 |
+| content sync | publication.entries | 核对版本、源根与选文属性，完整扫描后一起提交 |
+| content taxonomy | site.taxonomy | 核对版本及映射，null 删除 |
+| content comments | site.commentsOrigin | 核对版本及公开服务地址，null 删除 |
+| content site | site.title、address、profile、friends 和 theme.settings | 核对版本与全部五项，保留页面、选文、属性和评论配置 |
+
+后四项需要用同一配置的 content list 返回的 configVersion 作为 --version。持锁读取后若版本不匹配，返回 CONFIG_CHANGED（4），先重读再决定是否重试。它只标识配置字节，不能证明正文或资源未变化。完整参数见[CLI 契约](cli.md)。
 
 ## 锁对象与范围
 
@@ -31,7 +42,7 @@ Committing 的结果必须区分：
 - 已知已提交：进入 Committed；取消不撤销提交，结果为成功附告警。
 - 无法确认：COMMIT_UNKNOWN/5/unknown，data=null、configVersion=null；有取消也不能谎报 130/none。停止写入，释放锁，由调用方读取当前配置确认。
 
-参数/内容校验失败始终发生在提交前。无变化 add/remove 在锁内验证后直接返回 changed=false/effect=none，不重写格式。若取消在结果决定前被观察到，返回 130；结果已决定后不再改变结果。
+参数/内容校验失败始终发生在提交前。无变化的 content 写入 在锁内验证后直接返回 changed=false/effect=none，不重写格式。若取消在结果决定前被观察到，返回 130；结果已决定后不再改变结果。
 
 ## 提交与临时数据
 
@@ -48,6 +59,6 @@ Committing 的结果必须区分：
 
 下次运行可继续使用有效锁载体，但不自动重放或提升旧临时文件为配置，也不按文件名猜测拥有权。旧临时文件保留并给 CLEANUP_PENDING；普通命令不自动清理之前进程的文件。需要清理时先停止相关写入进程，人工确认范围；不新增一个未经设计的 repair 命令。元数据不安全则直接失败，人工恢复后再执行。
 
-没有响应/COMMIT_UNKNOWN 时重新读配置：add/remove 若目标已达到请求状态即可接受当前结果，否则在确认输入后重新提交相同请求；不能由“当前已达到”推断一定是某次请求完成，也不宣称恰好一次执行。init 重试 CONFIG_EXISTS 时核对配置，不覆盖。手工编辑器/同步软件仍不得与写命令同时写配置；事务方案只序列化合作的 Corkoro 写入者。
+没有响应或 COMMIT_UNKNOWN 时重新读配置。带版本的操作须核对目标字段并基于当前版本重新决定，禁止自动重放旧请求。add/remove 若目标已达到请求状态即可接受当前结果，否则在确认输入后重新提交相同请求；不能由“当前已达到”推断一定是某次请求完成，也不宣称恰好一次执行。init 重试 CONFIG_EXISTS 时核对配置，不覆盖。手工编辑器/同步软件仍不得与写命令同时写配置；事务方案只序列化合作的 Corkoro 写入者。
 
 不保留事务状态作为用户唯一内容来源。关于页、资料、ID 等仍在原始文件和单一配置中；丢弃工具临时文件不应丢失已提交配置。

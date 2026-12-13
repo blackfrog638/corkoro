@@ -1,6 +1,7 @@
 {
   "name": "@corkoro/obsidian-plugin",
   "private": true,
+  "type": "module",
   "devDependencies": {
     "esbuild": "0.25.5",
     "obsidian": "1.14.4"

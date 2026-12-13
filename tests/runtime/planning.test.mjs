@@ -180,30 +180,27 @@ test("shared assets retain every authorizing entry and unsupported references ne
     ],
   );
 });
-test(
-  "asset-root escapes through a junction are blocked",
-  async (t) => {
-    const s = await fixture(t);
-    const outside = path.join(s.root, "private-assets");
-    await fs.mkdir(outside);
-    await fs.copyFile(
-      path.join(s.vault, "attachments/diagram.svg"),
-      path.join(outside, "private.svg"),
-    );
-    await fs.symlink(
-      outside,
-      path.join(s.vault, "attachments/escape"),
-      "junction",
-    );
-    await s.note("![image](../attachments/escape/private.svg)");
-    const r = await s.plan();
-    assert.equal(r.data.blockedReferences[0].code, "PATH_OUT_OF_SCOPE");
-    assert.equal(
-      r.data.assets.some((x) => x.path.includes("private")),
-      false,
-    );
-  },
-);
+test("asset-root escapes through a junction are blocked", async (t) => {
+  const s = await fixture(t);
+  const outside = path.join(s.root, "private-assets");
+  await fs.mkdir(outside);
+  await fs.copyFile(
+    path.join(s.vault, "attachments/diagram.svg"),
+    path.join(outside, "private.svg"),
+  );
+  await fs.symlink(
+    outside,
+    path.join(s.vault, "attachments/escape"),
+    "junction",
+  );
+  await s.note("![image](../attachments/escape/private.svg)");
+  const r = await s.plan();
+  assert.equal(r.data.blockedReferences[0].code, "PATH_OUT_OF_SCOPE");
+  assert.equal(
+    r.data.assets.some((x) => x.path.includes("private")),
+    false,
+  );
+});
 test("asset validation rejects disguised notes, active SVG, config aliases and out-of-scope files", async (t) => {
   const s = await fixture(t);
   const attacks = [
@@ -267,18 +264,15 @@ test("diagnostics follow protocol source order independently of selection order"
   assert.deepEqual(second.diagnostics, first.diagnostics);
 });
 
-test(
-  "pages resolve against canonical source roots even when configuration uses a junction alias",
-  async (t) => {
-    const s = await fixture(t, "pages-only");
-    const alias = path.join(s.root, "source-alias");
-    await fs.symlink(s.vault, alias, "junction");
-    s.value.source.root = alias;
-    s.value.site.pages[0].source = path.join(s.vault, "网站/关于.md");
-    await s.save();
-    const r = await s.plan();
-    assert.equal(r.exitCode, 0);
-    assert.equal(r.data.buildable, true);
-    assert.equal(r.data.pages[0].source, "网站/关于.md");
-  },
-);
+test("pages resolve against canonical source roots even when configuration uses a junction alias", async (t) => {
+  const s = await fixture(t, "pages-only");
+  const alias = path.join(s.root, "source-alias");
+  await fs.symlink(s.vault, alias, "junction");
+  s.value.source.root = alias;
+  s.value.site.pages[0].source = path.join(s.vault, "网站/关于.md");
+  await s.save();
+  const r = await s.plan();
+  assert.equal(r.exitCode, 0);
+  assert.equal(r.data.buildable, true);
+  assert.equal(r.data.pages[0].source, "网站/关于.md");
+});

@@ -1,6 +1,6 @@
 # Corkoro Obsidian 桌面插件使用手册
 
-适用于源码桌面包 0.12.0（桌面协议 3）。更新于 2026 年 12 月 13 日。后文旧版实测与截图保留对应版本的操作名称。
+适用于源码桌面包 0.12.1（桌面协议 3）。更新于 2026 年 12 月 13 日。插件只连接同一发行版本的 CLI。后文旧版实测与截图保留对应版本的操作名称。
 
 Corkoro 可以在 Obsidian 中选择要公开的文章、检查引用、构建并预览静态博客。要发布到 GitHub Pages，由你准备博客仓库，在插件中核对差异并提交本地分支，随后确认推送并查询 Pages 状态。
 
@@ -57,7 +57,7 @@ flowchart LR
 
 使用 Obsidian 桌面版 1.14.4 或更新版本。第一次验收建议新建独立的测试 Vault，在 Obsidian 中打开一次，再关闭该库。
 
-在源码根目录执行 `pnpm run package:desktop`，将 `dist/corkoro-desktop-0.12.0.zip` 解压到 Vault 外的固定目录。准备 Node 26.13.0 和 pnpm 11.25.0，在解压目录运行以下命令。安装后重新打开库，启用 Corkoro 并点击「测试连接」。
+在源码根目录执行 `pnpm run package:desktop`，将 `dist/corkoro-desktop-0.12.1.zip` 解压到 Vault 外的固定目录。准备 Node 26.13.0 和 pnpm 11.25.0，在解压目录运行以下命令。安装后重新打开库，启用 Corkoro 并点击「测试连接」。
 
 ```sh
 pnpm install --prod --frozen-lockfile
@@ -70,7 +70,7 @@ node install.mjs "你的 Obsidian 库路径"
 
 1. 把安装包中的 `corkoro` 目录放入测试 Vault 的 `.obsidian/plugins/`，确认目录下有 `manifest.json`、`main.js` 和 `styles.css`。使用自定义 Obsidian 配置目录时，从「第三方插件」页面打开实际插件目录。
 2. 在「设置 → 第三方插件 → 已安装插件」启用 Corkoro，再打开插件设置。
-3. 填写下表中的路径，点击「测试连接」。成功时会看到“CLI 桌面协议 3 兼容，已扫描当前 Vault”。
+3. 填写下表中的路径，点击「测试连接」。成功时会看到“插件与 CLI 版本一致，已扫描当前 Vault”。
 
 | 设置项 | 填写示例 | 说明 |
 | --- | --- | --- |

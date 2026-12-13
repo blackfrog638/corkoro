@@ -61,7 +61,9 @@ test("RSS follows the public article identity, site address and article selectio
   article.route = "/中文/";
   const feed = renderRss(bundle);
   assert.ok(feed.includes("<title>中文 &amp; &lt;标题&gt;�</title>"));
-  assert.ok(feed.includes("<link>https://example.org/%E4%B8%AD%E6%96%87/</link>"));
+  assert.ok(
+    feed.includes("<link>https://example.org/%E4%B8%AD%E6%96%87/</link>"),
+  );
   const guid = '<guid isPermaLink="false">entry</guid>';
   assert.ok(feed.includes(guid));
   article.route = "/renamed/";
@@ -69,7 +71,10 @@ test("RSS follows the public article identity, site address and article selectio
   assert.doesNotMatch(renderRss(sample({ article: false })), /<item>/);
   delete bundle.manifest.site.address;
   assert.equal(renderRss(bundle), undefined);
-  assert.doesNotMatch(defaultPages(bundle)[0].html, /application\/rss\+xml|feed\/rss\.xml/);
+  assert.doesNotMatch(
+    defaultPages(bundle)[0].html,
+    /application\/rss\+xml|feed\/rss\.xml/,
+  );
 });
 
 test("default theme supplies accessible navigation and a title for a headingless document", () => {

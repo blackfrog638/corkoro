@@ -116,6 +116,20 @@ export default class CorkoroPlugin extends Plugin {
   }
   commentCounts = new Map<string, number>();
   settings = { ...defaults };
+  publishingSettings() {
+    const s = this.settings;
+    return JSON.stringify([
+      s.nodePath,
+      s.cliPath,
+      s.configPath,
+      s.selectionKey,
+      s.selectionScope,
+      s.blogRepository,
+      s.remote,
+      s.publishBranch,
+      s.outputDirectory,
+    ]);
+  }
   private get views() {
     return this.app.workspace
       .getLeavesOfType(BLOG_VIEW)
@@ -155,6 +169,7 @@ export default class CorkoroPlugin extends Plugin {
   private previewProcess?: ReturnType<typeof launchPreview>;
   preview?: PreviewResult;
   private unloaded = false;
+  private previewGeneration = 0;
 
   async onload() {
     const saved = (await this.loadData()) as Partial<CorkoroSettings> | null;
@@ -294,7 +309,9 @@ export default class CorkoroPlugin extends Plugin {
     publish: boolean,
     scope: string,
     version: string,
+    beforeWrite?: () => void,
   ) {
+    await checkDesktopProtocol(this.settings);
     await this.assertEditorsSaved();
     const ctx = await this.selectionContext();
     if (
@@ -313,7 +330,9 @@ export default class CorkoroPlugin extends Plugin {
       (await this.articleSource(ctx.filename, vaultPath)) !== source
     )
       throw new Error("笔记路径已变化，请重新同步。");
+    beforeWrite?.();
     await this.app.fileManager.processFrontMatter(file, (properties) => {
+      beforeWrite?.();
       if (file.path !== vaultPath) throw new Error("笔记已移动。");
       properties[ctx.key] = publish;
     });
@@ -418,11 +437,6 @@ export default class CorkoroPlugin extends Plugin {
     modal.open();
   }
 
-  async checkConnection() {
-    await checkDesktopProtocol(this.settings);
-    return this.inspectVault();
-  }
-
   inspectVault() {
     return runCli(this.settings, "inspect", [
       "--source",
@@ -453,10 +467,16 @@ export default class CorkoroPlugin extends Plugin {
     location: CliLocation,
     outputDirectory: string,
     buildId?: string,
+    beforeStart?: () => void,
   ) {
-    await this.stopPreview();
-    if (this.unloaded) return;
-    const process = launchPreview(location, outputDirectory);
+    const generation = ++this.previewGeneration;
+    const verified = await checkDesktopProtocol(location);
+    if (this.unloaded || generation !== this.previewGeneration) return;
+    beforeStart?.();
+    await this.previewProcess?.stop();
+    if (this.unloaded || generation !== this.previewGeneration) return;
+    beforeStart?.();
+    const process = launchPreview(verified, outputDirectory);
     this.previewProcess = process;
     this.views.forEach((view) => view.render());
     void process.closed.then(() => {
@@ -467,10 +487,17 @@ export default class CorkoroPlugin extends Plugin {
     });
     try {
       const result = await process.ready;
+      if (
+        this.unloaded ||
+        generation !== this.previewGeneration ||
+        this.previewProcess !== process
+      )
+        return;
+      beforeStart?.();
       if (buildId && result.buildId !== buildId)
         throw new Error("当前网站版本已变化，请重新构建并预览。");
-      if (this.previewProcess === process) this.preview = result;
-      return this.preview;
+      this.preview = result;
+      return result;
     } catch (error) {
       await process.stop();
       throw error;
@@ -478,6 +505,7 @@ export default class CorkoroPlugin extends Plugin {
   }
 
   async stopPreview() {
+    this.previewGeneration++;
     await this.previewProcess?.stop();
   }
 
@@ -492,21 +520,8 @@ class CorkoroSettingsTab extends PluginSettingTab {
   }
 
   private previous?: string;
-  private publishingSettings() {
-    const s = this.plugin.settings;
-    return JSON.stringify([
-      s.nodePath,
-      s.cliPath,
-      s.configPath,
-      s.selectionKey,
-      s.blogRepository,
-      s.remote,
-      s.publishBranch,
-      s.outputDirectory,
-    ]);
-  }
   display() {
-    this.previous ??= this.publishingSettings();
+    this.previous ??= this.plugin.publishingSettings();
     this.containerEl.empty();
     const heading = (text: string) =>
       new Setting(this.containerEl).setName(text).setHeading();
@@ -578,10 +593,10 @@ class CorkoroSettingsTab extends PluginSettingTab {
         button.setDisabled(true);
         connection.setDesc("正在检查 CLI 兼容性…");
         try {
-          const result = await this.plugin.checkConnection();
+          const result = await this.plugin.inspectVault();
           connection.setDesc(
             result.ok
-              ? "CLI 桌面协议 3 兼容，已扫描当前 Vault。"
+              ? "插件与 CLI 版本一致，已扫描当前 Vault。"
               : describeDiagnostics(result),
           );
         } catch (error) {
@@ -596,7 +611,8 @@ class CorkoroSettingsTab extends PluginSettingTab {
   }
 
   hide() {
-    if (this.previous !== this.publishingSettings()) this.plugin.refreshBlog();
+    if (this.previous !== this.plugin.publishingSettings())
+      this.plugin.refreshBlog();
     this.previous = undefined;
   }
   private githubSettings() {

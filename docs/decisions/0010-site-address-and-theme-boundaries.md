@@ -6,7 +6,7 @@
 
 Vault 配置增加可选 `site.address`，包含必须成对提供的 `origin` 和 `base`。例如：
 
-```json
+```json address
 { "origin": "https://example.github.io", "base": "/corkoro/" }
 ```
 

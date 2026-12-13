@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
-import { readFileSync } from "node:fs";
+import { migrateLocalDatabase } from "../../dist/apps/api/src/local-database.js";
 import {
   listPublicComments,
   submitComment,
@@ -12,12 +12,9 @@ import worker from "../../dist/apps/api/src/worker.js";
 function database(t) {
   const sqlite = new DatabaseSync(":memory:");
   t.after(() => sqlite.close());
-  sqlite.exec(
-    readFileSync(
-      new URL("../../apps/api/migrations/0001_comments.sql", import.meta.url),
-      "utf8",
-    ),
-  );
+  sqlite.exec("BEGIN");
+  migrateLocalDatabase(sqlite);
+  sqlite.exec("COMMIT");
   const db = {
     prepare(sql) {
       const stmt = sqlite.prepare(sql);
@@ -31,15 +28,6 @@ function database(t) {
       };
     },
   };
-  sqlite.exec(
-    readFileSync(
-      new URL(
-        "../../apps/api/migrations/0004_article_access.sql",
-        import.meta.url,
-      ),
-      "utf8",
-    ),
-  );
   return { sqlite, db };
 }
 
@@ -157,12 +145,6 @@ import { randomBytes, createHash } from "node:crypto";
 
 test("isolated admin entry authenticates, records a single decision and tolerates retries", async (t) => {
   const { sqlite, db } = database(t);
-  sqlite.exec(
-    readFileSync(
-      new URL("../../apps/api/migrations/0002_reviews.sql", import.meta.url),
-      "utf8",
-    ),
-  );
   const token = randomBytes(32).toString("base64url");
   const env = {
     DB: db,
@@ -224,7 +206,8 @@ test("isolated admin entry authenticates, records a single decision and tolerate
   );
 });
 test("missing review migration cannot publish an unaudited comment", async (t) => {
-  const { db } = database(t);
+  const { sqlite, db } = database(t);
+  sqlite.exec("DROP TABLE comment_reviews");
   await submitComment(db, {
     articleId: "a",
     displayName: "visitor",
@@ -251,12 +234,6 @@ import { fileURLToPath } from "node:url";
 
 test("moderation CLI uses an explicit origin and verifies Worker decisions", async (t) => {
   const { sqlite, db } = database(t);
-  sqlite.exec(
-    readFileSync(
-      new URL("../../apps/api/migrations/0002_reviews.sql", import.meta.url),
-      "utf8",
-    ),
-  );
   const token = randomBytes(32).toString("base64url");
   const bindings = {
     DB: db,
@@ -343,12 +320,6 @@ test("moderation CLI uses an explicit origin and verifies Worker decisions", asy
   assert.equal(
     (await run(["approve", "1", ...target])).data.status,
     "approved",
-  );
-  sqlite.exec(
-    readFileSync(
-      new URL("../../apps/api/migrations/0003_visibility.sql", import.meta.url),
-      "utf8",
-    ),
   );
   const batch = (input, exit = 0) =>
     run(["articles", JSON.stringify(input), ...target], exit);

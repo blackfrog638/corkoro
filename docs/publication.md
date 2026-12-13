@@ -1,6 +1,6 @@
 # 发布范围协议 v1
 
-状态：首版配置结构校验、显式选择、路径和引用检查、plan 及公开内容包构建库已实现；最小网站构建库已实现，完整 build CLI 和搜索已实现。CLI 用法见 [命令契约](cli.md)，执行顺序见 [开发计划](roadmap.md)。本协议落实 [单配置决策](decisions/0004-vault-config-generated-site.md)。v1 尚未公开发布；当前开发版采用本协议，无已发布数据迁移。
+本协议落实[单配置决策](decisions/0004-vault-config-generated-site.md)。结构校验见[内容契约](../packages/content-contract/src/index.ts)，参数见 [CLI 契约](cli.md)。
 
 ## 站点地址
 
@@ -12,7 +12,7 @@ Vault 内单个配置文件的 publication.entries 是当前站点唯一的文�
 
 扫描到文件不等于选择文件；链接到另一篇笔记不等于允许公开它。新站点清单为空，不根据目录名称、标签、正文或源笔记中的 `publish: true` 自动选择。源笔记属性仅用于候选提示，既不自动授予授权，也不隐式覆盖配置内清单；`inspect` 的线索不是发布清单。
 
-用户可编辑清单，插件和 CLI 可在明确选择操作时修改清单。agent 不根据内容猜测作者意图并自动加入文章。首版只支持逐文件选择，不支持持续匹配 glob/标签的自动公开规则，也不直接执行扫描结果中的命令。
+用户可编辑清单，插件和 CLI 可在明确选择操作时修改清单。agent 不根据内容猜测作者意图并自动加入文章。可逐文件选择或[显式同步布尔属性](#显式属性选文)，不支持持续匹配 glob/标签的自动公开规则，也不直接执行扫描结果中的命令。
 
 ## 一个配置入口，两类文件
 
@@ -20,7 +20,7 @@ Vault 内单个配置文件的 publication.entries 是当前站点唯一的文�
 
 配置推荐放在 Vault 的 `网站/` 目录。完整示例（字段已有运行时校验，可供内容包和最小网站库使用）：
 
-```json
+```json config
 {
   "schemaVersion": 1,
   "source": {
@@ -89,7 +89,7 @@ Vault 内单个配置文件的 publication.entries 是当前站点唯一的文�
 }
 ```
 
-顶层 schemaVersion、source、publication、site、theme、output 均必填。source.format 为 markdown 或 obsidian-markdown。publication 只包含 entries，不再支持 file。site 的 title、profile、pages、friends 必填；允许 profile 为 null、pages/friends 为空。theme.name 首版只接受 default。所有对象拒绝未知字段及不支持的版本。
+顶层 schemaVersion、source、publication、site、theme、output 均必填。source.format 为 markdown 或 obsidian-markdown。publication 只包含 entries，不再支持 file。site 的 address、commentsOrigin 和 taxonomy 可选，title、profile、pages、friends 必填；允许 profile 为 null、pages/friends 为空。theme.name 首版只接受 default。所有对象拒绝未知字段及不支持的版本。
 
 配置文件路径相对调用者工作目录；配置中的文件路径相对配置文件目录。文章 entry.source 相对 source.root。site.pages[].source、profile.avatar 等路径相对配置目录，并必须解析到 source.root 内的文件。输出目录不得与源目录或资源根目录相同或互为祖先，也不能包含配置文件。配置允许位于源目录内，但不能被文章/页面/附件选择公开。
 
@@ -110,7 +110,7 @@ Vault 内单个配置文件的 publication.entries 是当前站点唯一的文�
 
 下面是 publication 区块的片段，不是独立文件：
 
-```json
+```json publication
 {
   "entries": [
     {
@@ -126,7 +126,7 @@ Vault 内单个配置文件的 publication.entries 是当前站点唯一的文�
 - `entries` 可为空；每个条目的四个字段必填，未知键报错。`publish` 只接受布尔值，不接受字符串或数字。
 - `source` 相对 `source.root`，统一保存 `/` 分隔路径。只接受源内的 `.md` 文件，不接受绝对路径、空段、`.`、`..` 或 glob；显式新增时必须存在。
 - `id` 是站点内唯一的不透明标识；允许 1～128 位 ASCII 字母、数字、`.`、`_`、`-`，首位必须为字母或数字。工具默认生成 UUID，允许用户显式指定；生成后只存配置内清单，不写回文章正文。
-- `slug` 是非空的单个 URL 路径段，允许中文；禁止 `/`、`\`、`?`、`#`、`%`、控制字符、首尾空白、`.` 和 `..`。由用户显式指定，渲染器统一编码，不能由文件改名自动变化。
+- `slug` 是非空的单个 URL 路径段，允许中文；禁止 `/`、`\`、`?`、`#`、`%`、控制字符、首尾空白、`.` 和 `..`。手动 add 时显式指定。属性同步新建条目时使用映射值、文件名或稳定 ID，映射非空时可更新已有网址。渲染器统一编码，文件改名不会自动改变网址。
 - 清单内的 source、id、slug 均唯一，包括停用条目。词法重复 source 在结构层判断；实际文件的大小写别名、硬链接等重复在 paths 层按文件身份判断；slug 以 NFC 归一化并忽略大小写检查冲突，避免跨平台产生两个网址。
 - `publish: false` 保留身份但不构建。停用条目的字段仍需符合格式，不要求其源文件存在；启用条目缺文件是 check/plan/build 的内容错误，不阻止 list 或对该条目 remove。
 
@@ -177,12 +177,12 @@ Vault 内单个配置文件的 publication.entries 是当前站点唯一的文�
 9. 无文章但有关于页/资料/友链时可以构建；页面不进入文章 RSS，路由冲突明确失败。
 10. 输出目录完全丢弃后可重建；配置和输入内保存全部身份及个人数据，默认主题来自固定工具版本。
 
-`site.taxonomy` 仅授权公开已选文章的指定属性，不改变文章选择。详见[决策 0019](decisions/0019-article-taxonomy.md)。
+`site.taxonomy` 控制已选文章的属性映射。它不决定文章是否入选。详见[决策 0019](decisions/0019-article-taxonomy.md)。
 
 ## 显式属性选文
 
 [决策 0020](decisions/0020-property-selection.md)增加显式选择操作 `content sync`。桌面用户首次为指定配置、源目录和属性启用该操作后，插件自动更新清单。单独执行 inspect、check、plan、build 不会触发此操作。
 
-0.8.0 的 `content taxonomy` 映射新增 date、summary、cover、title、slug。网址由显式选文同步更新，其他字段随已选文章构建。见[决策 0021](decisions/0021-article-details.md)。
+除 category 和 tags 外，`content taxonomy` 可映射 date、summary、cover、title、slug。网址由显式选文同步更新，其他字段随已选文章构建。见[决策 0021](decisions/0021-article-details.md)。
 
 0.9.1 构建时重新编码 JPEG，支持 SVG 内部渐变，保留公式及 C++ 限定名。遇到报错先查看发布计划中的源路径和行列，无需为文字误判扩大附件目录。见[决策 0023](decisions/0023-import-compatibility.md)。

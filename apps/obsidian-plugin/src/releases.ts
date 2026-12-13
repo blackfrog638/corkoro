@@ -33,7 +33,12 @@ export function recentReleases(settings: Settings) {
 export function currentReceipt(settings: Settings) {
   try {
     const r = publicationReceipt.parse(JSON.parse(settings.receipt));
+    const selection = z
+      .tuple([z.string(), z.string(), z.string()])
+      .parse(JSON.parse(settings.committedSelection));
     if (
+      selection[0] === settings.selectionScope &&
+      selection[2] === r.id &&
       settings.remote === r.remote &&
       settings.blogRepository === r.repository &&
       settings.publishBranch === r.branch

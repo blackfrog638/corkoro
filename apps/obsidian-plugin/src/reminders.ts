@@ -68,6 +68,9 @@ export class Reminders {
             newest || undefined,
             "pending",
             token,
+            () => {
+              if (!current()) throw new Error("提醒目标已变化");
+            },
           ),
         );
         if (!current()) return;

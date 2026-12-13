@@ -34,6 +34,21 @@ export class CommentsModal extends Modal {
       cls: "corkoro-comments",
     });
     const { origin, token } = commentConnection(this.plugin);
+    const { nodePath, cliPath, commentProfile } = this.plugin.settings;
+    const location = { nodePath, cliPath };
+    const assertConnection = () => {
+      const active = commentConnection(this.plugin);
+      const settings = this.plugin.settings;
+      if (
+        !root.isConnected ||
+        settings.nodePath !== nodePath ||
+        settings.cliPath !== cliPath ||
+        settings.commentProfile !== commentProfile ||
+        active.origin !== origin ||
+        active.token !== token
+      )
+        throw new Error("评论面板已关闭或连接已更改");
+    };
     const connection = root.createEl("details");
     const summary = connection.createEl("summary", {
       cls:
@@ -173,23 +188,21 @@ export class CommentsModal extends Modal {
           for (let offset = 0; offset < selected.length; offset += 50) {
             const ids = selected.slice(offset, offset + 50).map((e) => e.id);
             const current = await this.plugin.selectionContext();
-            const active = commentConnection(this.plugin);
+            assertConnection();
             if (
-              !root.isConnected ||
               current.filename !== ctx.filename ||
-              current.version !== ctx.version ||
-              active.origin !== origin ||
-              active.token !== token
+              current.version !== ctx.version
             )
               throw Error();
             const result = accessSummary.parse(
               await moderate(
-                this.plugin.settings,
+                location,
                 origin,
                 "articles",
                 JSON.stringify({ ids, enabled }),
                 "pending",
                 token,
+                assertConnection,
               ),
             );
             if (
@@ -197,11 +210,7 @@ export class CommentsModal extends Modal {
               result.articles.some((a, i) => a.articleId !== ids[i])
             )
               throw Error();
-            if (
-              !root.isConnected ||
-              commentConnection(this.plugin).origin !== origin
-            )
-              return;
+            assertConnection();
             for (const a of result.articles) {
               updates.get(a.articleId)?.(a.enabled, a.count);
               this.plugin.commentCounts.set(a.articleId, a.count);
@@ -252,14 +261,17 @@ export class CommentsModal extends Modal {
               run(async () => {
                 const state = articleAccess.parse(
                   await moderate(
-                    this.plugin.settings,
+                    location,
                     origin,
                     "article-status",
                     entry.id,
                     "pending",
                     token,
+                    assertConnection,
                   ),
                 );
+                assertConnection();
+                if (state.articleId !== entry.id) throw new Error();
                 if (displayState !== state.enabled) {
                   displayState = state.enabled;
                   b.setButtonText(state.enabled ? "关闭评论" : "开放评论");
@@ -277,9 +289,7 @@ export class CommentsModal extends Modal {
                   )
                 )
                   throw new Error();
-                const active = commentConnection(this.plugin);
-                if (active.origin !== origin || active.token !== token)
-                  throw new Error();
+                assertConnection();
                 const label = state.enabled ? "关闭" : "开放";
                 if (
                   !window.confirm(
@@ -295,15 +305,24 @@ export class CommentsModal extends Modal {
                   status.setText("已取消");
                   return;
                 }
-                await moderate(
-                  this.plugin.settings,
-                  origin,
-                  state.enabled ? "close-article" : "open-article",
-                  entry.id,
-                  "pending",
-                  token,
+                const changed = articleAccess.parse(
+                  await moderate(
+                    location,
+                    origin,
+                    state.enabled ? "close-article" : "open-article",
+                    entry.id,
+                    "pending",
+                    token,
+                    assertConnection,
+                  ),
                 );
-                displayState = !state.enabled;
+                assertConnection();
+                if (
+                  changed.articleId !== entry.id ||
+                  changed.enabled === state.enabled
+                )
+                  throw new Error();
+                displayState = changed.enabled;
                 b.setButtonText(displayState ? "关闭评论" : "开放评论");
                 row.setDesc(
                   entry.id + " · " + (state.enabled ? "已关闭" : "已开放"),
@@ -344,7 +363,6 @@ export class CommentsModal extends Modal {
       return;
     }
     if (permissions) return;
-    const location = { ...this.plugin.settings };
     const names = { pending: "待审", visible: "已公开", hidden: "已隐藏" };
     const toolbar = root.createDiv({ cls: "corkoro-actions" });
     let selected: (typeof commentQueue.options)[number] = "pending";
@@ -368,11 +386,6 @@ export class CommentsModal extends Modal {
     const list = root.createDiv();
     const more = root.createEl("button", { text: "加载更多" });
     more.hidden = true;
-    const assertConnection = () => {
-      const active = commentConnection(this.plugin);
-      if (active.origin !== origin || active.token !== token)
-        throw new Error("连接已更改");
-    };
     let seen = 0;
     const load = async (after?: number) => {
       assertConnection();
@@ -383,8 +396,17 @@ export class CommentsModal extends Modal {
       }
       const queue = commentQueue.parse(selected);
       const { comments } = moderationList.parse(
-        await moderate(location, origin, "list", after, queue, token),
+        await moderate(
+          location,
+          origin,
+          "list",
+          after,
+          queue,
+          token,
+          assertConnection,
+        ),
       );
+      assertConnection();
       if (this.settings) {
         status.setText("管理连接成功");
         return;
@@ -460,6 +482,7 @@ export class CommentsModal extends Modal {
                     item.id,
                     "pending",
                     token,
+                    assertConnection,
                   ),
                 );
                 if (
@@ -467,6 +490,7 @@ export class CommentsModal extends Modal {
                   receipt.status !== actionStatus[action]
                 )
                   throw new Error();
+                assertConnection();
                 this.plugin.commentCounts.delete(item.articleId);
                 card.remove();
                 seen--;

@@ -8,11 +8,15 @@ from zipfile import ZIP_DEFLATED, ZipFile
 root = Path(__file__).resolve().parents[2]
 plugin = root / "apps/obsidian-plugin/dist/corkoro"
 version = json.loads((plugin / "manifest.json").read_text("utf-8"))["version"]
+cli = root / "dist/tools/cli/src/main.js"
+if subprocess.check_output(["node", cli, "--version"], cwd=root, text=True).strip() != version:
+    raise ValueError("CLI and plugin versions differ. Rebuild both before packaging.")
 package = json.loads((root / "package.json").read_text("utf-8"))
 runtime = {key: package[key] for key in (
     "name", "type", "private", "engines", "packageManager", "dependencies", "devDependencies"
 )}
 files = {name: root / name for name in ("pnpm-lock.yaml", "pnpm-workspace.yaml", ".node-version")}
+runtime["version"] = version
 files["install.mjs"] = root / "tools/desktop/install.mjs"
 instructions = (root / "tools/desktop/INSTALL.md").read_text("utf-8").replace(
     "](../../docs/obsidian-plugin-guide.md)", "](docs/obsidian-plugin-guide.md)"
@@ -35,7 +39,9 @@ for source in filter(None, tracked):
 
 guide = (root / "docs/obsidian-plugin-guide.md").read_text("utf-8")
 guide = guide.replace("](../tools/desktop/INSTALL.md)", "](../README.md)")
-version_url = f"https://github.com/blackfrog638/corkoro/blob/obsidian-{version}/"
+# Source builds may precede their release tag. Link to the checked-out revision.
+revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=root, text=True).strip()
+version_url = f"https://github.com/blackfrog638/corkoro/blob/{revision}/"
 for link in ("../examples/site/README.md", "publication.md", "runbook.md"):
     target = (root / "docs" / link).resolve().relative_to(root).as_posix()
     guide = guide.replace(f"]({link})", f"]({version_url}{target})")

@@ -1,5 +1,11 @@
 import { z } from "zod";
 import {
+  buildResult,
+  deployResult,
+  pagesStatus,
+  previewResult,
+} from "./results.js";
+import {
   articleDetails,
   articleTaxonomy,
   taxonomySettings,
@@ -413,42 +419,20 @@ export const envelopeSchema = z
         return;
       }
       case "status":
-        schema = z.strictObject({
-          repository: z.string(),
-          branch: z.string(),
-          expected: z.string().regex(/^[a-f0-9]{40}$/),
-          liveCommit: z
-            .string()
-            .regex(/^[a-f0-9]{40}$/)
-            .nullable(),
-          state: z.enum(["live", "pending", "failed", "superseded", "unknown"]),
-        });
+        schema = pagesStatus;
         if (v.effect !== "none" || v.configVersion !== null)
           c.addIssue({ code: "custom", message: "Invalid status result" });
         break;
       case "deploy":
-        schema = z.strictObject({
-          deploymentId: z.string().regex(/^sha256:[a-f0-9]{64}$/),
-          branch: z.string().min(1),
-          commit: z.string().regex(/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/),
-          stage: z.literal("local_commit"),
-        });
+        schema = deployResult;
         break;
       case "preview":
-        schema = z.strictObject({
-          url: z.url(),
-          buildId: z.string().regex(/^sha256:[a-f0-9]{64}$/),
-        });
+        schema = previewResult;
         if (v.effect !== "none" || v.configVersion !== null)
           c.addIssue({ code: "custom", message: "Invalid preview result" });
         break;
       case "build":
-        schema = z.strictObject({
-          buildId: z.string().regex(/^sha256:[a-f0-9]{64}$/),
-          outputDirectory: z.string(),
-          siteDirectory: z.string().nullable(),
-          retainedDirectory: z.string().nullable(),
-        });
+        schema = buildResult;
         if (
           v.ok &&
           (v.effect !== "committed" ||

@@ -6,7 +6,7 @@
 
 从安装到发布的完整操作见[图文使用手册](../../docs/obsidian-plugin-guide.md)。
 
-0.12.0 请使用源码打包的桌面包和配套 CLI（协议 3），见[安装步骤](../../tools/desktop/INSTALL.md)。
+插件与 CLI 必须使用同一发行版本，版本号来自[桌面契约](../../packages/content-contract/src/desktop.ts)。构建时由 manifest.template.json 生成完整插件 manifest，安装方法见[安装步骤](../../tools/desktop/INSTALL.md)。
 
 测试文章列表时，在「已选」搜索一篇未选草稿，切到「添加文章」才能找到。修改草稿正文应保留当前筛选和焦点。修改选文属性后核对清单。切换评论管理连接应清空计数并停止提醒。
 
@@ -25,6 +25,8 @@ pnpm run build:obsidian
 3. 在命令面板搜索 `Corkoro`，打开「打开博客面板」。默认配置是当前 Vault 内的 `网站/corkoro.config.json`。已有配置可在插件设置中指定。首次初始化前，在设置填写 Vault 外的输出目录绝对路径。若使用仓库样例配置，将其 `output.directory` 改到测试 Vault 外的独立目录。
 
 ## 桌面验收
+
+运行 `pnpm run verify:obsidian`，使用临时人工 Vault 验证选文授权、检查、计划、预览、本地分支提交及停用。测试直接加载打包后的插件并模拟 Obsidian 宿主，另用延迟响应覆盖关闭重开、切换目标及发布确认失效。以下步骤在 Obsidian 桌面端复核真实交互。
 
 1. 在人工 Vault 新建两篇简单笔记，从侧边栏打开博客面板，点击「初始化空清单」。核对目录和属性名，启用属性选文。
 2. 在 Bases 批量勾选 blog_publish，打开面板核对两篇文章，取消一篇后确认笔记属性变为 false。在「添加文章」中搜索名称重新勾选，核对 ID 和网址不变。查看计划并构建预览。
