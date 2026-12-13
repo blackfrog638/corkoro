@@ -10,6 +10,7 @@ import {
 } from "node:fs";
 import { randomUUID } from "node:crypto";
 import { parseArgs } from "node:util";
+import { migrateLocalDatabase } from "../../../apps/api/src/local-database.js";
 import { commentBackup } from "../../../packages/api-contract/src/comment-backup.js";
 
 function capture(path: string) {
@@ -61,21 +62,7 @@ function restore(path: string, data: ReturnType<typeof capture>) {
   const db = new DatabaseSync(path);
   try {
     db.exec("BEGIN");
-    for (const name of [
-      "0001_comments",
-      "0002_reviews",
-      "0003_visibility",
-      "0004_article_access",
-    ])
-      db.exec(
-        readFileSync(
-          new URL(
-            "../../../apps/api/migrations/" + name + ".sql",
-            import.meta.url,
-          ),
-          "utf8",
-        ),
-      );
+    migrateLocalDatabase(db);
     const access = db.prepare(
       "INSERT INTO comment_article_access(article_id,enabled) VALUES(?,?)",
     );

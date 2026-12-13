@@ -8,7 +8,7 @@
 
 公开服务地址单独保存，修改后重新构建。逐篇检查使用已保存地址，浏览器跨域权限需从实际站点验证。博客面板 → 评论显示所选管理服务的评论，操作前请核对地址。
 
-本地测试先运行 `pnpm build`。生成 32 字节随机数并编码为 base64url，原令牌用于插件，服务进程通过 CORKORO_LOCAL_TOKEN_SHA256 接收它的 SHA-256 小写十六进制摘要。运行 `node tools/comments-local.mjs --database <库外专用SQLite绝对路径>`。服务仅监听回环地址，公开端为 http://127.0.0.1:8787，管理端为 http://127.0.0.1:8788。把两者分别填到站点配置和插件预览管理连接。初始文章权限为空，先在管理面板开放测试文章，再构建并预览。重启服务时传入相同数据库和摘要。浏览器可从本机 127.0.0.1 的 HTTP 预览页访问，兼容插件分配的临时端口。此演练服务的限流绑定固定放行。
+本地测试先运行 `pnpm build`。生成 32 字节随机数并编码为 base64url，原令牌用于插件，服务进程通过 CORKORO_LOCAL_TOKEN_SHA256 接收它的 SHA-256 小写十六进制摘要。运行 `node tools/comments-local.mjs --database <库外专用SQLite绝对路径>`。服务仅监听回环地址，公开端为 http://127.0.0.1:8787，管理端为 http://127.0.0.1:8788。把两者分别填到站点配置和插件预览管理连接。附加 `--ephemeral-ports` 可让系统分配两个空闲端口，每个就绪服务输出一行含 service 和 port 的 JSON。初始文章权限为空，先在管理面板开放测试文章，再构建并预览。重启服务时传入相同数据库和摘要。浏览器可从本机 127.0.0.1 的 HTTP 预览页访问，兼容插件分配的临时端口。此演练服务的限流绑定固定放行。
 
 一次性人工样例仍可使用 `node tools/comments-local.mjs <证书路径> <私钥路径>`，并设置配对的 CORKORO_ADMIN_TOKEN 与 CORKORO_ADMIN_ORIGIN。该模式沿用内存库、两篇样例及固定的 4321 预览端口。
 
@@ -281,7 +281,7 @@ pnpm --silent corkoro status --repo OWNER/BLOG --branch "$branch" --expected $lo
 
 ## 本地评论数据层验收
 
-在仓库根运行 `pnpm run build`，再运行 `node --test tests/runtime/comments.test.mjs`。测试在内存 SQLite 上执行 apps/api/migrations/0001_comments.sql，通过 D1 风格的语句适配器验证匿名提交、审核状态隔离、文章隔离、可选邮箱和分页。全量 `pnpm test` 包含此用例。同一用例文件通过 Worker fetch 入口发送标准 Request，并核验状态码和 JSON。限流使用测试绑定。真实 Workers 运行时和云端 D1 仍待验收。
+在仓库根运行 `pnpm run build`，再运行 `node --test tests/runtime/comments.test.mjs`。测试在内存 SQLite 上执行完整迁移清单，通过 D1 风格的语句适配器验证匿名提交、审核状态隔离、文章隔离、可选邮箱和分页。全量 `pnpm test` 包含此用例。同一用例文件通过 Worker fetch 入口发送标准 Request，并核验状态码和 JSON。限流使用测试绑定。真实 Workers 运行时和云端 D1 仍待验收。
 
 ## 管理员审核评论
 
@@ -313,7 +313,7 @@ pnpm --silent corkoro comments export --db "$sourceDb" --file "$privateBackup" -
 pnpm --silent corkoro comments restore --file "$privateBackup" --db "$newDb" --json
 ```
 
-指定已应用两份评论迁移的本地 SQLite 源库。导出在同一读事务内捕获所有文章的评论、邮箱、审核决定与时间，以及自增 ID 水位。备份为明文 JSON，保存在受访问控制的仓库外私有目录。恢复使用固定迁移创建新库，目标路径须不存在，目录须支持硬链接。使用独占的新数据库路径，避免其他程序并发打开。数据集需能放入内存。成功返回数量和退出 0；参数错误退出 2；输入无效、文件已存在或读写失败退出 4。命令不连接云端 D1。人工往返验收使用 `node --test tests/runtime/comment-backup.test.mjs`（先构建）。
+指定已应用全部迁移的本地 SQLite 源库。导出在同一读事务内捕获所有文章的评论、邮箱、审核决定与时间、隐藏标记、文章权限以及自增 ID 水位。备份为明文 JSON，保存在受访问控制的仓库外私有目录。恢复和本地服务共用 [迁移清单](../apps/api/src/local-database.ts)，在同一事务写入表结构、应用标识、版本与数据。恢复后可用 `node tools/comments-local.mjs --database <新库绝对路径>` 启动并核对权限与待审列表。恢复目标路径须不存在，目录须支持硬链接。使用独占的新数据库路径，避免其他程序并发打开。数据集需能放入内存。成功返回数量和退出 0；参数错误退出 2；输入无效、文件已存在或读写失败退出 4。命令不连接云端 D1。人工往返验收使用 `node --test tests/runtime/comment-backup.test.mjs`（先构建）。
 
 ## Cloudflare 评论预览环境
 

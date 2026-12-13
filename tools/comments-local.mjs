@@ -7,7 +7,9 @@ import https from "node:https";
 import worker from "../dist/apps/api/src/worker.js";
 import admin from "../dist/apps/api/src/admin.js";
 
-const [cert, key] = process.argv.slice(2);
+import { migrateLocalDatabase } from "../dist/apps/api/src/local-database.js";
+
+const [cert, key, ports] = process.argv.slice(2);
 const persistent = cert === "--database";
 const token = process.env.CORKORO_ADMIN_TOKEN;
 const digest = persistent
@@ -15,6 +17,8 @@ const digest = persistent
   : token && createHash("sha256").update(token).digest("hex");
 if (
   !key ||
+  process.argv.length > 5 ||
+  (ports !== undefined && (!persistent || ports !== "--ephemeral-ports")) ||
   !/^[a-f0-9]{64}$/.test(digest ?? "") ||
   (persistent
     ? !isAbsolute(key)
@@ -25,39 +29,10 @@ if (
   );
 
 const sqlite = new DatabaseSync(persistent ? key : ":memory:");
-const migrations = [
-  "0001_comments",
-  "0002_reviews",
-  "0003_visibility",
-  "0004_article_access",
-];
 sqlite.exec("BEGIN IMMEDIATE");
 try {
-  const { user_version: version } = sqlite.prepare("PRAGMA user_version").get();
-  const { application_id: appId } = sqlite
-    .prepare("PRAGMA application_id")
-    .get();
-  const applicationId = 0x434f524b;
-  if (
-    appId !== applicationId &&
-    (appId !== 0 ||
-      version !== 0 ||
-      sqlite.prepare("SELECT 1 FROM sqlite_schema LIMIT 1").get())
-  )
-    throw new Error("请使用 Corkoro 本地测试专用数据库");
-  if (version < 0 || version > migrations.length)
-    throw new Error("未知的数据库版本");
-  for (const file of migrations.slice(version)) {
-    sqlite.exec(
-      readFileSync(
-        new URL("../apps/api/migrations/" + file + ".sql", import.meta.url),
-        "utf8",
-      ),
-    );
-  }
-  sqlite.exec(
-    `PRAGMA application_id = ${applicationId}; PRAGMA user_version = ${migrations.length}; COMMIT`,
-  );
+  migrateLocalDatabase(sqlite);
+  sqlite.exec("COMMIT");
 } catch (error) {
   sqlite.exec("ROLLBACK");
   throw error;
@@ -76,18 +51,19 @@ const DB = {
     };
   },
 };
-function listen(server, port, handler, env) {
+function listen(server, defaultPort, handler, env) {
+  const isPublic = handler === worker;
   server.on("request", async (req, res) => {
     try {
       if (
-        req.headers.host !== "127.0.0.1:" + port ||
+        req.headers.host !== "127.0.0.1:" + server.address().port ||
         !req.url.startsWith("/")
       ) {
         res.writeHead(400).end();
         return;
       }
       const url =
-        (port === 8787 && !persistent ? "https://" : "http://") +
+        (isPublic && !persistent ? "https://" : "http://") +
         req.headers.host +
         req.url;
       const request = new Request(url, {
@@ -100,7 +76,7 @@ function listen(server, port, handler, env) {
       const origin = request.headers.get("Origin");
       const localPreview =
         persistent &&
-        port === 8787 &&
+        isPublic &&
         /^http:\/\/127\.0\.0\.1:[1-9][0-9]{0,4}$/.test(origin ?? "");
       const reply = await handler.fetch(
         request,
@@ -113,7 +89,14 @@ function listen(server, port, handler, env) {
       res.writeHead(500).end();
     }
   });
-  server.listen(port, "127.0.0.1", () => console.log("评论测试端口", port));
+  server.listen(ports ? 0 : defaultPort, "127.0.0.1", () => {
+    const port = server.address().port;
+    if (ports)
+      console.log(
+        JSON.stringify({ service: isPublic ? "public" : "admin", port }),
+      );
+    else console.log("评论测试端口", port);
+  });
 }
 listen(
   persistent
