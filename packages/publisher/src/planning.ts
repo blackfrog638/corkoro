@@ -300,7 +300,7 @@ export async function analyze(
       const item = { assetRoot, path: relative(assetRoots[assetRoot]!, real) };
       const key = `${assetRoot}:${item.path}`;
       if (!assets.has(key)) {
-        const bytes = await captureImage(real,await readStable(real));
+        const bytes = await captureImage(real, await readStable(real));
         assets.set(key, bytes);
         plan.assets.push({ ...item, reasons: [] });
       }

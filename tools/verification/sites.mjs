@@ -237,7 +237,11 @@ async function verifyComparison(output, snapshot) {
     "--json",
   ]);
   const diff = JSON.parse(compared.stdout).data;
-  assert.ok(diff.articles.changes.some(row=>row.id==="fixture-first" && row.before && !row.after));
+  assert.ok(
+    diff.articles.changes.some(
+      (row) => row.id === "fixture-first" && row.before && !row.after,
+    ),
+  );
   assert.ok(diff.remove.includes("first-post/index.html"));
   const published = await deploy(
     local.data.commit,

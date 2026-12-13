@@ -93,84 +93,110 @@ async function notes(vault) {
   return values;
 }
 
-test("POSIX transaction slots follow native case and Unicode lookup", {
-  skip: !["darwin", "linux"].includes(process.platform),
-}, async (t) => {
-  const s = await sandbox(t);
-  const name = "Café.json";
-  const target = path.join(s.root, name);
-  await fs.writeFile(target, "{}");
-  const aliases = ["café.json", name.normalize("NFD")];
-  const same = await Promise.all(aliases.map(async (alias) => {
+test(
+  "POSIX transaction slots follow native case and Unicode lookup",
+  {
+    skip: !["darwin", "linux"].includes(process.platform),
+  },
+  async (t) => {
+    const s = await sandbox(t);
+    const name = "Café.json";
+    const target = path.join(s.root, name);
+    await fs.writeFile(target, "{}");
+    const aliases = ["café.json", name.normalize("NFD")];
+    const same = await Promise.all(
+      aliases.map(async (alias) => {
+        try {
+          return (
+            (await fs.stat(path.join(s.root, alias))).ino ===
+            (await fs.stat(target)).ino
+          );
+        } catch (error) {
+          if (error.code === "ENOENT") return false;
+          throw error;
+        }
+      }),
+    );
+    await fs.unlink(target); // Concurrent init must work before a target inode exists.
+    const tx = await openTransaction(target);
     try {
-      return (await fs.stat(path.join(s.root, alias))).ino === (await fs.stat(target)).ino;
-    } catch (error) {
-      if (error.code === "ENOENT") return false;
-      throw error;
+      for (const [index, alias] of aliases.entries()) {
+        const other = openTransaction(path.join(s.root, alias));
+        if (same[index]) await assert.rejects(other, { code: "CONFIG_BUSY" });
+        else await (await other).close();
+      }
+      await tx.commit(Buffer.from("{}"), null);
+      assert.equal((await fs.stat(target)).mode & 0o077, 0);
+    } finally {
+      await tx.close();
     }
-  }));
-  await fs.unlink(target); // Concurrent init must work before a target inode exists.
-  const tx = await openTransaction(target);
-  try {
-    for (const [index, alias] of aliases.entries()) {
-      const other = openTransaction(path.join(s.root, alias));
-      if (same[index]) await assert.rejects(other, { code: "CONFIG_BUSY" });
-      else await (await other).close();
-    }
-    await tx.commit(Buffer.from("{}"), null);
-    assert.equal((await fs.stat(target)).mode & 0o077, 0);
-  } finally {
-    await tx.close();
-  }
-});
+  },
+);
 
-test("POSIX detects replacement of the locked parent before commit", {
-  skip: !["darwin", "linux"].includes(process.platform),
-}, async (t) => {
-  const s = await sandbox(t);
-  const tx = await openTransaction(s.config);
-  const dir = path.dirname(s.config);
-  try {
-    await fs.rename(dir, dir + "-moved");
-    await fs.mkdir(dir);
-    await assert.rejects(tx.commit(Buffer.from("{}"), null), {
-      code: "UNSAFE_TRANSACTION_STATE",
+test(
+  "POSIX detects replacement of the locked parent before commit",
+  {
+    skip: !["darwin", "linux"].includes(process.platform),
+  },
+  async (t) => {
+    const s = await sandbox(t);
+    const tx = await openTransaction(s.config);
+    const dir = path.dirname(s.config);
+    try {
+      await fs.rename(dir, dir + "-moved");
+      await fs.mkdir(dir);
+      await assert.rejects(tx.commit(Buffer.from("{}"), null), {
+        code: "UNSAFE_TRANSACTION_STATE",
+      });
+      await assert.rejects(fs.stat(s.config), { code: "ENOENT" });
+    } finally {
+      await tx.close();
+    }
+  },
+);
+
+test(
+  "an unsupported Linux tmpfs is rejected before creating transaction metadata",
+  {
+    skip: process.platform !== "linux",
+  },
+  async (t) => {
+    const dir = await fs.mkdtemp("/dev/shm/corkoro-fstype-");
+    t.after(() => fs.rmdir(dir));
+    await assert.rejects(openTransaction(path.join(dir, "config.json")), {
+      code: "TRANSACTION_UNSUPPORTED",
     });
-    await assert.rejects(fs.stat(s.config), { code: "ENOENT" });
-  } finally {
-    await tx.close();
-  }
-});
+    assert.deepEqual(await fs.readdir(dir), []);
+  },
+);
 
-test("an unsupported Linux tmpfs is rejected before creating transaction metadata", {
-  skip: process.platform !== "linux",
-}, async (t) => {
-  const dir = await fs.mkdtemp("/dev/shm/corkoro-fstype-");
-  t.after(() => fs.rmdir(dir));
-  await assert.rejects(openTransaction(path.join(dir, "config.json")), {
-    code: "TRANSACTION_UNSUPPORTED",
-  });
-  assert.deepEqual(await fs.readdir(dir), []);
-});
-
-test("output isolation follows native directory aliases on APFS", {
-  skip: process.platform !== "darwin",
-}, async (t) => {
-  const s = await sandbox(t);
-  const alias = path.join(s.root, "中文 VAULT");
-  const config = path.join(s.vault, "网站/selected.config.json");
-  const value = JSON.parse(await fs.readFile(config, "utf8"));
-  value.output.directory = path.join(alias, "output");
-  await fs.writeFile(config, JSON.stringify(value));
-  const aliasesVault = await fs.stat(alias).then(() => true, (error) => {
-    if (error.code === "ENOENT") return false;
-    throw error;
-  });
-  const result = await run(["check", "--config", config]);
-  assert.equal(result.exitCode, aliasesVault ? 3 : 0);
-  if (aliasesVault)
-    assert.ok(result.diagnostics.some((entry) => entry.code === "PATH_OUT_OF_SCOPE"));
-});
+test(
+  "output isolation follows native directory aliases on APFS",
+  {
+    skip: process.platform !== "darwin",
+  },
+  async (t) => {
+    const s = await sandbox(t);
+    const alias = path.join(s.root, "中文 VAULT");
+    const config = path.join(s.vault, "网站/selected.config.json");
+    const value = JSON.parse(await fs.readFile(config, "utf8"));
+    value.output.directory = path.join(alias, "output");
+    await fs.writeFile(config, JSON.stringify(value));
+    const aliasesVault = await fs.stat(alias).then(
+      () => true,
+      (error) => {
+        if (error.code === "ENOENT") return false;
+        throw error;
+      },
+    );
+    const result = await run(["check", "--config", config]);
+    assert.equal(result.exitCode, aliasesVault ? 3 : 0);
+    if (aliasesVault)
+      assert.ok(
+        result.diagnostics.some((entry) => entry.code === "PATH_OUT_OF_SCOPE"),
+      );
+  },
+);
 
 test("strict runtime schema rejects duplicates, unknown fields and page/article identity collisions", async () => {
   assert.throws(() => parseJson(Buffer.from('{"x":1,"\\u0078":2}')));
@@ -354,260 +380,238 @@ test(
   },
 );
 
-test(
-  "Configuration lifecycle: empty init, stable IDs, idempotence, missing-source remove, profile preservation",
-  async (t) => {
-    const s = await sandbox(t),
-      before = await notes(s.vault);
-    assert.equal((await init(s)).effect, "committed");
-    assert.equal((await init(s)).diagnostics[0].code, "CONFIG_EXISTS");
-    let c = JSON.parse(await fs.readFile(s.config, "utf8"));
-    c.site.profile = { name: "  作者  ", bio: "资料", socials: [] };
-    c.site.friends = [{ name: "friend", url: "https://example.org" }];
-    c.theme.settings.accentColor = "#abcdef";
-    await fs.writeFile(s.config, JSON.stringify(c));
-    const args = [
-      "content",
-      "add",
-      "文章/起步.md",
-      "--slug",
-      "first",
-      "--config",
-      s.config,
-    ];
-    const first = await run(args);
-    assert.equal(first.exitCode, 0);
-    const id = first.data.entry.id;
-    assert.match(id, /^[a-f0-9-]{36}$/);
-    const bytes = await fs.readFile(s.config);
-    const again = await run(args);
-    assert.equal(again.data.changed, false);
-    assert.deepEqual(await fs.readFile(s.config), bytes);
-    const after = JSON.parse(bytes);
-    assert.deepEqual(after.site, c.site);
-    assert.deepEqual(after.theme, c.theme);
-    const check = await run(["check", "--config", s.config], os.tmpdir());
-    assert.equal(check.exitCode, 3);
-    assert.equal(check.data.buildable, false);
-    assert.deepEqual(check.data.failedChecks, ["references"]);
-    assert.deepEqual(check.data.unperformedChecks, []);
-    assert.equal(
-      (await run(["content", "remove", id, "--config", s.config])).data.changed,
-      true,
-    );
-    assert.equal((await run(args)).data.entry.id, id);
-    assert.deepEqual(await notes(s.vault), before);
-    await fs.unlink(path.join(s.vault, "文章/起步.md"));
-    assert.equal((await run(["check", "--config", s.config])).exitCode, 3);
-    assert.equal(
-      (await run(["content", "list", "--config", s.config])).exitCode,
-      0,
-    );
-    assert.equal(
-      (await run(["content", "remove", id, "--config", s.config])).exitCode,
-      0,
-    );
-    assert.equal(
-      (await run(["content", "remove", id, "--config", s.config])).data.changed,
-      false,
-    );
-  },
-);
+test("Configuration lifecycle: empty init, stable IDs, idempotence, missing-source remove, profile preservation", async (t) => {
+  const s = await sandbox(t),
+    before = await notes(s.vault);
+  assert.equal((await init(s)).effect, "committed");
+  assert.equal((await init(s)).diagnostics[0].code, "CONFIG_EXISTS");
+  let c = JSON.parse(await fs.readFile(s.config, "utf8"));
+  c.site.profile = { name: "  作者  ", bio: "资料", socials: [] };
+  c.site.friends = [{ name: "friend", url: "https://example.org" }];
+  c.theme.settings.accentColor = "#abcdef";
+  await fs.writeFile(s.config, JSON.stringify(c));
+  const args = [
+    "content",
+    "add",
+    "文章/起步.md",
+    "--slug",
+    "first",
+    "--config",
+    s.config,
+  ];
+  const first = await run(args);
+  assert.equal(first.exitCode, 0);
+  const id = first.data.entry.id;
+  assert.match(id, /^[a-f0-9-]{36}$/);
+  const bytes = await fs.readFile(s.config);
+  const again = await run(args);
+  assert.equal(again.data.changed, false);
+  assert.deepEqual(await fs.readFile(s.config), bytes);
+  const after = JSON.parse(bytes);
+  assert.deepEqual(after.site, c.site);
+  assert.deepEqual(after.theme, c.theme);
+  const check = await run(["check", "--config", s.config], os.tmpdir());
+  assert.equal(check.exitCode, 3);
+  assert.equal(check.data.buildable, false);
+  assert.deepEqual(check.data.failedChecks, ["references"]);
+  assert.deepEqual(check.data.unperformedChecks, []);
+  assert.equal(
+    (await run(["content", "remove", id, "--config", s.config])).data.changed,
+    true,
+  );
+  assert.equal((await run(args)).data.entry.id, id);
+  assert.deepEqual(await notes(s.vault), before);
+  await fs.unlink(path.join(s.vault, "文章/起步.md"));
+  assert.equal((await run(["check", "--config", s.config])).exitCode, 3);
+  assert.equal(
+    (await run(["content", "list", "--config", s.config])).exitCode,
+    0,
+  );
+  assert.equal(
+    (await run(["content", "remove", id, "--config", s.config])).exitCode,
+    0,
+  );
+  assert.equal(
+    (await run(["content", "remove", id, "--config", s.config])).data.changed,
+    false,
+  );
+});
 
-test(
-  "empty and site-only check distinguish false from ready, output overlap is rejected",
-  async (t) => {
-    const s = await sandbox(t);
-    assert.equal((await init(s)).exitCode, 0);
-    assert.equal(
-      (await run(["check", "--config", s.config])).data.buildable,
-      false,
-    );
-    const c = JSON.parse(await fs.readFile(s.config, "utf8"));
-    c.site.profile = { name: "a", bio: "b", socials: [] };
-    await fs.writeFile(s.config, JSON.stringify(c));
-    assert.equal(
-      (await run(["check", "--config", s.config])).data.buildable,
-      true,
-    );
-    c.output.directory = s.vault;
-    await fs.writeFile(s.config, JSON.stringify(c));
-    assert.equal(
-      (await run(["check", "--config", s.config])).diagnostics[0].code,
-      "PATH_OUT_OF_SCOPE",
-    );
-  },
-);
+test("empty and site-only check distinguish false from ready, output overlap is rejected", async (t) => {
+  const s = await sandbox(t);
+  assert.equal((await init(s)).exitCode, 0);
+  assert.equal(
+    (await run(["check", "--config", s.config])).data.buildable,
+    false,
+  );
+  const c = JSON.parse(await fs.readFile(s.config, "utf8"));
+  c.site.profile = { name: "a", bio: "b", socials: [] };
+  await fs.writeFile(s.config, JSON.stringify(c));
+  assert.equal(
+    (await run(["check", "--config", s.config])).data.buildable,
+    true,
+  );
+  c.output.directory = s.vault;
+  await fs.writeFile(s.config, JSON.stringify(c));
+  assert.equal(
+    (await run(["check", "--config", s.config])).diagnostics[0].code,
+    "PATH_OUT_OF_SCOPE",
+  );
+});
 
-test(
-  "source aliases, reserved routes and unsafe state fail without config modification",
-  async (t) => {
-    const s = await sandbox(t);
-    await init(s);
-    const bytes = await fs.readFile(s.config);
-    const bad = await run([
-      "content",
-      "add",
-      "../private.md",
-      "--slug",
-      "oops",
-      "--config",
-      s.config,
-    ]);
-    assert.equal(bad.exitCode, 2);
-    const reserved = await run([
-      "content",
-      "add",
-      "文章/起步.md",
-      "--slug",
-      "friends",
-      "--config",
-      s.config,
-    ]);
-    assert.equal(reserved.diagnostics[0].code, "DUPLICATE_ROUTE");
-    assert.deepEqual(await fs.readFile(s.config), bytes);
-    await run([
-      "content",
-      "add",
-      "文章/起步.md",
-      "--slug",
-      "first",
-      "--config",
-      s.config,
-    ]);
-    await fs.link(
-      path.join(s.vault, "文章/起步.md"),
-      path.join(s.vault, "alias.md"),
-    );
-    assert.equal(
-      (
-        await run([
-          "content",
-          "add",
-          "alias.md",
-          "--slug",
-          "alias",
-          "--config",
-          s.config,
-        ])
-      ).diagnostics[0].code,
-      "ENTRY_CONFLICT",
-    );
-    await fs.writeFile(
-      path.join(path.dirname(s.config), ".corkoro-state", "marker.json"),
-      "{}",
-    );
-    assert.equal(
-      (await run(["content", "remove", "missing", "--config", s.config]))
-        .diagnostics[0].code,
-      "UNSAFE_TRANSACTION_STATE",
-    );
-  },
-);
+test("source aliases, reserved routes and unsafe state fail without config modification", async (t) => {
+  const s = await sandbox(t);
+  await init(s);
+  const bytes = await fs.readFile(s.config);
+  const bad = await run([
+    "content",
+    "add",
+    "../private.md",
+    "--slug",
+    "oops",
+    "--config",
+    s.config,
+  ]);
+  assert.equal(bad.exitCode, 2);
+  const reserved = await run([
+    "content",
+    "add",
+    "文章/起步.md",
+    "--slug",
+    "friends",
+    "--config",
+    s.config,
+  ]);
+  assert.equal(reserved.diagnostics[0].code, "DUPLICATE_ROUTE");
+  assert.deepEqual(await fs.readFile(s.config), bytes);
+  await run([
+    "content",
+    "add",
+    "文章/起步.md",
+    "--slug",
+    "first",
+    "--config",
+    s.config,
+  ]);
+  await fs.link(
+    path.join(s.vault, "文章/起步.md"),
+    path.join(s.vault, "alias.md"),
+  );
+  assert.equal(
+    (
+      await run([
+        "content",
+        "add",
+        "alias.md",
+        "--slug",
+        "alias",
+        "--config",
+        s.config,
+      ])
+    ).diagnostics[0].code,
+    "ENTRY_CONFLICT",
+  );
+  await fs.writeFile(
+    path.join(path.dirname(s.config), ".corkoro-state", "marker.json"),
+    "{}",
+  );
+  assert.equal(
+    (await run(["content", "remove", "missing", "--config", s.config]))
+      .diagnostics[0].code,
+    "UNSAFE_TRANSACTION_STATE",
+  );
+});
 
-test(
-  "real process lock contention and owner termination release the stable lock",
-  async (t) => {
-    const s = await sandbox(t);
-    await init(s);
-    const worker = path.join(s.root, "holder.mjs");
-    const moduleUrl = new URL(
-      "../../dist/packages/publisher/src/index.js",
-      import.meta.url,
-    ).href;
-    await fs.writeFile(
-      worker,
-      `import {openTransaction} from ${JSON.stringify(moduleUrl)};await openTransaction(process.argv[2]);console.log('ready');setInterval(()=>{},1000);`,
-    );
-    const child = spawn(process.execPath, [worker, s.config], {
-      windowsHide: true,
-    });
-    s.cleanup.push(async () => {
-      if (child.exitCode === null && child.signalCode === null) {
-        child.kill();
-        await once(child, "close");
-      }
-    });
-    await once(child.stdout, "data");
-    const blocked = await run([
-      "content",
-      "remove",
-      "missing",
-      "--config",
-      s.config,
-    ]);
-    assert.equal(blocked.diagnostics[0].code, "CONFIG_BUSY");
-    child.kill();
-    await once(child, "close");
-    // Parent pipe closure releases the helper's lock asynchronously; retry only in this test client.
-    let next;
-    for (let i = 0; i < 20; i++) {
-      next = await run(["content", "remove", "missing", "--config", s.config]);
-      if (next.diagnostics[0].code !== "CONFIG_BUSY") break;
+test("real process lock contention and owner termination release the stable lock", async (t) => {
+  const s = await sandbox(t);
+  await init(s);
+  const worker = path.join(s.root, "holder.mjs");
+  const moduleUrl = new URL(
+    "../../dist/packages/publisher/src/index.js",
+    import.meta.url,
+  ).href;
+  await fs.writeFile(
+    worker,
+    `import {openTransaction} from ${JSON.stringify(moduleUrl)};await openTransaction(process.argv[2]);console.log('ready');setInterval(()=>{},1000);`,
+  );
+  const child = spawn(process.execPath, [worker, s.config], {
+    windowsHide: true,
+  });
+  s.cleanup.push(async () => {
+    if (child.exitCode === null && child.signalCode === null) {
+      child.kill();
+      await once(child, "close");
     }
-    assert.equal(next.diagnostics[0].code, "UNKNOWN_ID");
-  },
-);
+  });
+  await once(child.stdout, "data");
+  const blocked = await run([
+    "content",
+    "remove",
+    "missing",
+    "--config",
+    s.config,
+  ]);
+  assert.equal(blocked.diagnostics[0].code, "CONFIG_BUSY");
+  child.kill();
+  await once(child, "close");
+  // Parent pipe closure releases the helper's lock asynchronously; retry only in this test client.
+  let next;
+  for (let i = 0; i < 20; i++) {
+    next = await run(["content", "remove", "missing", "--config", s.config]);
+    if (next.diagnostics[0].code !== "CONFIG_BUSY") break;
+  }
+  assert.equal(next.diagnostics[0].code, "UNKNOWN_ID");
+});
 
-test(
-  "configuration conflict, precommit cancellation and absent-only creation preserve state",
-  async (t) => {
-    const s = await sandbox(t);
-    await init(s);
-    let tx = await openTransaction(s.config);
-    const before = await fs.readFile(s.config);
-    await fs.writeFile(s.config, Buffer.concat([before, Buffer.from(" ")]));
-    await assert.rejects(
-      tx.commit(
-        before,
-        "sha256:" + createHash("sha256").update(before).digest("hex"),
+test("configuration conflict, precommit cancellation and absent-only creation preserve state", async (t) => {
+  const s = await sandbox(t);
+  await init(s);
+  let tx = await openTransaction(s.config);
+  const before = await fs.readFile(s.config);
+  await fs.writeFile(s.config, Buffer.concat([before, Buffer.from(" ")]));
+  await assert.rejects(
+    tx.commit(
+      before,
+      "sha256:" + createHash("sha256").update(before).digest("hex"),
+    ),
+    (e) => e.code === "CONFIG_CHANGED",
+  );
+  const controller = new AbortController();
+  tx = await openTransaction(s.config, controller.signal);
+  controller.abort();
+  await assert.rejects(tx.commit(before, null), (e) => e.code === "CANCELLED");
+  const orphan = path.join(
+    path.dirname(s.config),
+    ".corkoro-state",
+    "orphan.tmp",
+  );
+  await fs.writeFile(orphan, "keep");
+  const r = await run(["content", "remove", "missing", "--config", s.config]);
+  assert.equal(
+    r.diagnostics.some((d) => d.code === "CLEANUP_PENDING"),
+    true,
+  );
+  assert.equal(await fs.readFile(orphan, "utf8"), "keep");
+});
+
+test("simultaneous initializers never overwrite each other", async (t) => {
+  const s = await sandbox(t);
+  const results = await Promise.all([init(s), init(s)]);
+  assert.equal(results.filter((r) => r.effect === "committed").length, 1);
+  assert.equal(results.filter((r) => r.exitCode === 4).length, 1);
+  assert.ok(
+    results
+      .filter((r) => r.exitCode === 4)
+      .every((r) =>
+        ["CONFIG_BUSY", "CONFIG_EXISTS"].includes(r.diagnostics[0].code),
       ),
-      (e) => e.code === "CONFIG_CHANGED",
-    );
-    const controller = new AbortController();
-    tx = await openTransaction(s.config, controller.signal);
-    controller.abort();
-    await assert.rejects(
-      tx.commit(before, null),
-      (e) => e.code === "CANCELLED",
-    );
-    const orphan = path.join(
-      path.dirname(s.config),
-      ".corkoro-state",
-      "orphan.tmp",
-    );
-    await fs.writeFile(orphan, "keep");
-    const r = await run(["content", "remove", "missing", "--config", s.config]);
-    assert.equal(
-      r.diagnostics.some((d) => d.code === "CLEANUP_PENDING"),
-      true,
-    );
-    assert.equal(await fs.readFile(orphan, "utf8"), "keep");
-  },
-);
-
-test(
-  "simultaneous initializers never overwrite each other",
-  async (t) => {
-    const s = await sandbox(t);
-    const results = await Promise.all([init(s), init(s)]);
-    assert.equal(results.filter((r) => r.effect === "committed").length, 1);
-    assert.equal(results.filter((r) => r.exitCode === 4).length, 1);
-    assert.ok(
-      results
-        .filter((r) => r.exitCode === 4)
-        .every((r) =>
-          ["CONFIG_BUSY", "CONFIG_EXISTS"].includes(r.diagnostics[0].code),
-        ),
-      JSON.stringify(results.map(r => r.diagnostics)),
-    );
-    assert.equal(
-      (await run(["content", "list", "--config", s.config])).data.entries
-        .length,
-      0,
-    );
-  },
-);
+    JSON.stringify(results.map((r) => r.diagnostics)),
+  );
+  assert.equal(
+    (await run(["content", "list", "--config", s.config])).data.entries.length,
+    0,
+  );
+});
 
 test("init refuses a pre-existing unmarked state directory", async (t) => {
   const s = await sandbox(t);
@@ -774,46 +778,43 @@ test("lost response after a real commit can be retried without changing identity
   assert.deepEqual(await fs.readFile(s.config), before);
 });
 
-test(
-  "junction escape and config disguised as Markdown are blocked by path checks",
-  async (t) => {
-    const s = await sandbox(t);
-    await init(s);
-    const external = path.join(s.root, "outside");
-    await fs.mkdir(external);
-    await fs.writeFile(path.join(external, "secret.md"), "fixture only");
-    await fs.symlink(external, path.join(s.vault, "escaped"), "junction");
-    assert.equal(
-      (
-        await run([
-          "content",
-          "add",
-          "escaped/secret.md",
-          "--slug",
-          "escape",
-          "--config",
-          s.config,
-        ])
-      ).diagnostics[0].code,
-      "PATH_OUT_OF_SCOPE",
-    );
-    let c = JSON.parse(await fs.readFile(s.config, "utf8"));
-    c.publication.entries = [
-      {
-        source: "alias.md",
-        id: "config-alias",
-        slug: "config-alias",
-        publish: true,
-      },
-    ];
-    await fs.writeFile(s.config, JSON.stringify(c));
-    await fs.link(s.config, path.join(s.vault, "alias.md"));
-    assert.equal(
-      (await run(["check", "--config", s.config])).diagnostics[0].code,
-      "PATH_OUT_OF_SCOPE",
-    );
-  },
-);
+test("junction escape and config disguised as Markdown are blocked by path checks", async (t) => {
+  const s = await sandbox(t);
+  await init(s);
+  const external = path.join(s.root, "outside");
+  await fs.mkdir(external);
+  await fs.writeFile(path.join(external, "secret.md"), "fixture only");
+  await fs.symlink(external, path.join(s.vault, "escaped"), "junction");
+  assert.equal(
+    (
+      await run([
+        "content",
+        "add",
+        "escaped/secret.md",
+        "--slug",
+        "escape",
+        "--config",
+        s.config,
+      ])
+    ).diagnostics[0].code,
+    "PATH_OUT_OF_SCOPE",
+  );
+  let c = JSON.parse(await fs.readFile(s.config, "utf8"));
+  c.publication.entries = [
+    {
+      source: "alias.md",
+      id: "config-alias",
+      slug: "config-alias",
+      publish: true,
+    },
+  ];
+  await fs.writeFile(s.config, JSON.stringify(c));
+  await fs.link(s.config, path.join(s.vault, "alias.md"));
+  assert.equal(
+    (await run(["check", "--config", s.config])).diagnostics[0].code,
+    "PATH_OUT_OF_SCOPE",
+  );
+});
 
 test("explicit property sync is atomic, scoped and preserves identity", async (t) => {
   const s = await sandbox(t);
@@ -889,16 +890,16 @@ test("explicit property sync is atomic, scoped and preserves identity", async (t
   const final = JSON.parse(await fs.readFile(s.config, "utf8"));
   assert.deepEqual(final.site, config.site);
   assert.deepEqual(final.theme, config.theme);
-  final.site.taxonomy={slug:"网址"};
-  await fs.writeFile(s.config,JSON.stringify(final));
-  await put("一.md","true\n网址: search");
-  assert.equal((await sync()).ok,false);
-  await put("一.md","true\n网址: custom");
-  const custom=(await sync()).data.entries.find(e=>e.source==="一.md");
-  const previous=first.data.entries.find(e=>e.source==="一.md");
-  assert.equal(custom.id,previous.id);
-  assert.equal(custom.slug,"custom");
-  previous.slug="custom";
+  final.site.taxonomy = { slug: "网址" };
+  await fs.writeFile(s.config, JSON.stringify(final));
+  await put("一.md", "true\n网址: search");
+  assert.equal((await sync()).ok, false);
+  await put("一.md", "true\n网址: custom");
+  const custom = (await sync()).data.entries.find((e) => e.source === "一.md");
+  const previous = first.data.entries.find((e) => e.source === "一.md");
+  assert.equal(custom.id, previous.id);
+  assert.equal(custom.slug, "custom");
+  previous.slug = "custom";
   await fs.rename(path.join(root, "一.md"), path.join(root, "改名.md"));
   const renamed = await sync();
   assert.equal(renamed.ok, false);
