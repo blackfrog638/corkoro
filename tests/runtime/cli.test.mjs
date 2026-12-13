@@ -905,3 +905,59 @@ test("explicit property sync is atomic, scoped and preserves identity", async (t
   assert.equal(renamed.effect, "none");
   assert.deepEqual((await list()).data.entries, first.data.entries);
 });
+
+test("site editor checks version and preserves publication, pages and service settings", async (t) => {
+  const s = await sandbox(t);
+  await init(s);
+  const c = JSON.parse(await fs.readFile(s.config, "utf8"));
+  c.site.commentsOrigin = "https://comments.example";
+  c.site.pages = [
+    { id: "about", source: "../关于.md", route: "/about/", publish: true },
+  ];
+  c.publication.entries = [
+    { source: "文章.md", slug: "story", publish: false, id: "story" },
+  ];
+  await fs.writeFile(s.config, JSON.stringify(c));
+  const version = (await run(["content", "list", "--config", s.config]))
+    .configVersion;
+  const input = {
+    title: "我的网站",
+    address: { origin: "https://example.org", base: "/notes/" },
+    profile: { name: "小明", bio: "作者", avatar: "../头像.png", socials: [] },
+    friends: [{ name: "朋友", url: "https://example.net" }],
+    theme: { colorMode: "dark", accentColor: "#2563eb" },
+  };
+  const save = (value, rev = version) =>
+    run(
+      [
+        "content",
+        "site",
+        JSON.stringify(value),
+        "--config",
+        s.config,
+        "--version",
+        rev,
+      ],
+      s.root,
+    );
+  assert.equal(
+    (await save({ ...input, publication: { entries: [] } })).exitCode,
+    2,
+  );
+  const result = await save(input);
+  assert.equal(result.ok, true, JSON.stringify(result));
+  assert.equal((await save(input)).exitCode, 4);
+  const updated = JSON.parse(await fs.readFile(s.config, "utf8"));
+  assert.deepEqual(updated, {
+    ...c,
+    site: {
+      ...c.site,
+      title: input.title,
+      address: input.address,
+      profile: input.profile,
+      friends: input.friends,
+    },
+    theme: { ...c.theme, settings: input.theme },
+  });
+  assert.equal((await save(input, result.configVersion)).data.changed, false);
+});

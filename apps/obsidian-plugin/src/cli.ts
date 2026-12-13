@@ -234,6 +234,7 @@ export async function moderate(
     | "reject"
     | "hide"
     | "unhide"
+    | "articles"
     | "article-status"
     | "open-article"
     | "close-article",

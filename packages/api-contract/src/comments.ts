@@ -38,3 +38,18 @@ export const articleAccess = z.strictObject({
   articleId: idSchema,
   enabled: z.boolean(),
 });
+
+export const accessRequest = z.strictObject({
+  ids: articleAccess.shape.articleId
+    .array()
+    .min(1)
+    .max(50)
+    .refine((ids) => new Set(ids).size === ids.length),
+  enabled: z.boolean().optional(),
+});
+export const accessSummary = z.strictObject({
+  articles: articleAccess
+    .extend({ count: z.number().int().nonnegative() })
+    .array()
+    .max(50),
+});

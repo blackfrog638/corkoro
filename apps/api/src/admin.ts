@@ -1,6 +1,8 @@
 import {
   commentQueue,
   articleAccess,
+  accessRequest,
+  accessSummary,
   moderationCursor,
   moderationDecision,
   publicComment,
@@ -40,6 +42,47 @@ export default {
       if (!(await authorized(request, env.ADMIN_TOKEN_SHA256)))
         return reply(401, { error: "UNAUTHORIZED" });
       const url = new URL(request.url);
+      if (url.pathname === "/admin/articles") {
+        if (request.method !== "POST" && request.method !== "PUT")
+          return reply(405, { error: "METHOD_NOT_ALLOWED" });
+        const parsed = accessRequest.safeParse(
+          await request.json().catch(() => null),
+        );
+        if (
+          url.search ||
+          !parsed.success ||
+          (request.method === "PUT") !== (parsed.data.enabled !== undefined)
+        )
+          return reply(400, { error: "INVALID_ARTICLES" });
+        const { ids, enabled } = parsed.data;
+        const keys = JSON.stringify(ids);
+        if (enabled !== undefined)
+          await env.DB.prepare(
+            "INSERT INTO comment_article_access(article_id,enabled) SELECT value,? FROM json_each(?) WHERE true ON CONFLICT(article_id) DO UPDATE SET enabled=excluded.enabled",
+          )
+            .bind(Number(enabled), keys)
+            .run();
+        const { results } = await env.DB.prepare(
+          "SELECT j.value AS articleId, a.enabled AS enabled, (SELECT count(*) FROM public_comments WHERE articleId=j.value) AS count FROM json_each(?) j LEFT JOIN comment_article_access a ON a.article_id=j.value ORDER BY j.key",
+        )
+          .bind(keys)
+          .all();
+        const articles = results.map((item) => {
+          const row = item as {
+            articleId: string;
+            enabled: number | null;
+            count: number;
+          };
+          return {
+            ...row,
+            enabled:
+              row.enabled === null
+                ? (env.COMMENT_ARTICLES?.includes(row.articleId) ?? false)
+                : row.enabled === 1,
+          };
+        });
+        return reply(200, accessSummary.parse({ articles }));
+      }
       if (url.pathname.startsWith("/admin/articles/")) {
         const id = articleAccess.shape.articleId.safeParse(
           url.pathname.slice("/admin/articles/".length),

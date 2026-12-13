@@ -3,6 +3,7 @@ import path from "node:path";
 import { randomUUID } from "node:crypto";
 import {
   configSchema,
+  parseSite,
   parseMapping,
   requestSchema,
   envelopeSchema,
@@ -90,6 +91,7 @@ export async function execute(
         "content add",
         "content remove",
         "content sync",
+        "content site",
         "content taxonomy",
         "content comments",
       ].includes(req.command);
@@ -163,6 +165,23 @@ export async function execute(
           if (commentsOrigin) c.site.commentsOrigin = commentsOrigin;
           else delete c.site.commentsOrigin;
           result.data = { commentsOrigin, changed };
+        }
+        if (req.command === "content site") {
+          if (req.version !== loaded.version)
+            throw new Failure(
+              "CONFIG_CHANGED",
+              4,
+              "配置已变化，请重新打开网站资料。",
+            );
+          const input = parseSite(req.target!);
+          const before = JSON.stringify(c);
+          c.site.title = input.title;
+          c.site.profile = input.profile;
+          c.site.friends = input.friends;
+          if (input.address) c.site.address = input.address;
+          else delete c.site.address;
+          c.theme.settings = input.theme;
+          result.data = { changed: before !== JSON.stringify(c) };
         }
         if (req.command === "content taxonomy") {
           if (req.version !== loaded.version)

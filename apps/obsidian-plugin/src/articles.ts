@@ -1,3 +1,4 @@
+import { activity } from "./activity.js";
 import { Menu, Notice, normalizePath } from "obsidian";
 import path from "node:path";
 import type CorkoroPlugin from "./main.js";
@@ -23,6 +24,8 @@ export function notePath(ctx: Context, source: string) {
   return normalizePath(path.relative(ctx.vault, path.join(ctx.root, source)));
 }
 export class ArticleList {
+  refresh?: () => void;
+  category = "";
   query = "";
   filter = "已选";
   limit = 80;
@@ -57,7 +60,7 @@ export class ArticleList {
     const search = root.createEl("input", {
       type: "search",
       cls: "corkoro-search",
-      placeholder: "搜索整个源目录，按标题、笔记名或路径加入文章",
+      placeholder: "搜索当前列表的标题或路径",
     });
     search.setAttribute("aria-label", "搜索笔记");
     search.value = this.query;
@@ -67,59 +70,220 @@ export class ArticleList {
       comparison
         ? (online ? "对比线上文章" : "对比本地分支") +
             " · 仅反映本次构建时的内容。"
-        : "尚未对比。请在博客页核对发布差异或对比线上文章。",
+        : "本地状态按上次构建的选文和修改时间估算，发布前将重新核对。",
     );
+    const controls = root.createDiv({ cls: "corkoro-actions" });
+    const sort = controls.createEl("select", {
+      attr: { "aria-label": "排序" },
+    });
+    for (const value of [
+      "最近修改",
+      "发布时间",
+      "变化优先",
+      "标题",
+      "最近加入",
+    ])
+      sort.createEl("option", { value, text: value });
+    sort.value = plugin.settings.sort;
+    const category = controls.createEl("select", {
+      attr: { "aria-label": "分类" },
+    });
+    const columns = controls.createEl("button", { text: "显示字段" });
+    const fields = new Set(plugin.settings.columns.split(",").filter(Boolean));
+    columns.onclick = (ev) => {
+      const menu = new Menu();
+      for (const key of [
+        "分类",
+        "日期",
+        "标签",
+        "修改时间",
+        "路径",
+        "网址",
+        "评论数",
+      ])
+        menu.addItem((i) =>
+          i
+            .setTitle(key)
+            .setChecked(fields.has(key))
+            .onClick(() => {
+              if (fields.has(key)) fields.delete(key);
+              else fields.add(key);
+              plugin.settings.columns = [...fields].join(",");
+              void plugin.saveData(plugin.settings);
+              draw();
+            }),
+        );
+      menu.showAtMouseEvent(ev);
+    };
     const list = root.createDiv({ cls: "corkoro-table" });
     const mapped = (source: string, key?: string) => {
       if (!key) return;
       const file = plugin.app.vault.getFileByPath(notePath(ctx, source));
       const value =
         file && plugin.app.metadataCache.getFileCache(file)?.frontmatter?.[key];
-      return typeof value === "string" ? value : undefined;
+      return Array.isArray(value)
+        ? value.filter((v) => typeof v === "string").join(" ")
+        : typeof value === "string"
+          ? value
+          : undefined;
     };
     const title = (source: string, id?: string) =>
       (id && (changes.get(id)?.after?.title || metadata.get(id)?.title)) ||
       mapped(source, ctx.config.site.taxonomy?.title) ||
       path.basename(source, ".md");
-    if (!comparison && this.filter === "有变化") this.filter = "已选";
+    const signatures = new WeakMap<HTMLElement, string>();
     const draw = () => {
-      list.empty();
+      const focused = list.ownerDocument.activeElement;
+      const activeControl =
+        focused instanceof HTMLElement && list.contains(focused)
+          ? focused
+          : undefined;
+      const old = new Map(
+        Array.from(list.querySelectorAll<HTMLElement>(".corkoro-article")).map(
+          (el) => [el.dataset.source, el],
+        ),
+      );
       const query = this.query.trim().toLowerCase();
-      const rows = selection.sources.filter((source) => {
-        const e = entries.get(source);
-        if (query)
-          return (source + " " + title(source, e?.id))
-            .toLowerCase()
-            .includes(query);
-        return (
-          !!e &&
-          (this.filter === "已选"
-            ? e.publish
-            : this.filter === "已停用"
-              ? !e.publish
-              : changes.has(e.id))
-        );
-      });
+      const info = new Map(
+        activity(plugin, ctx, selection).map((r) => [r.entry.source, r]),
+      );
+      const data = (
+        this.filter === "添加文章"
+          ? selection.sources
+          : selection.entries.map((e) => e.source)
+      )
+        .map((source) => {
+          const e = entries.get(source);
+          const item = info.get(source);
+          const category =
+            mapped(source, ctx.config.site.taxonomy?.category) ?? "未分类";
+          const changed = e && (comparison ? changes.has(e.id) : item?.changed);
+          const date =
+            (e && metadata.get(e.id)?.date) ||
+            mapped(source, ctx.config.site.taxonomy?.date) ||
+            "";
+          return {
+            source,
+            category,
+            changed,
+            date,
+            mtime:
+              item?.mtime ??
+              plugin.app.vault.getFileByPath(notePath(ctx, source))?.stat
+                .mtime ??
+              0,
+            rank: item?.rank ?? Infinity,
+            match:
+              this.filter === "添加文章"
+                ? !e?.publish
+                : this.filter === "已选"
+                  ? e?.publish
+                  : this.filter === "已停用"
+                    ? e && !e.publish
+                    : changed,
+          };
+        })
+        .filter((r) => r.match);
+      const categories = [...new Set(data.map((r) => r.category))].sort();
+      category.empty();
+      category.createEl("option", { text: "全部分类", value: "" });
+      for (const value of categories)
+        category.createEl("option", { text: value, value });
+      if (!categories.includes(this.category)) this.category = "";
+      category.value = this.category;
+      const rows = data
+        .filter(
+          (r) =>
+            (!this.category || r.category === this.category) &&
+            (!query ||
+              (r.source + " " + title(r.source, entries.get(r.source)?.id))
+                .toLowerCase()
+                .includes(query)),
+        )
+        .sort((a, b) => {
+          const byName = () =>
+            title(a.source, entries.get(a.source)?.id).localeCompare(
+              title(b.source, entries.get(b.source)?.id),
+              "zh",
+            );
+          switch (sort.value) {
+            case "标题":
+              return byName();
+            case "变化优先":
+              return (
+                Number(!!b.changed) - Number(!!a.changed) || b.mtime - a.mtime
+              );
+            case "最近加入":
+              return a.rank - b.rank || byName();
+            case "发布时间":
+              return b.date.localeCompare(a.date) || byName();
+            default:
+              return b.mtime - a.mtime || byName();
+          }
+        });
+      search.placeholder =
+        this.filter === "添加文章"
+          ? "在源目录搜索未选笔记"
+          : "搜索「" + this.filter + "」的标题或路径";
+      const next: HTMLElement[] = [];
       tabs
         .querySelectorAll("button")
         .forEach((b) =>
-          b.setAttribute(
-            "aria-pressed",
-            String(!query && b.textContent === this.filter),
-          ),
+          b.setAttribute("aria-pressed", String(b.textContent === this.filter)),
         );
-      if (!rows.length)
+      if (!rows.length) {
+        list.empty();
         list.createEl("p", {
           text: query
             ? "没有匹配的笔记。"
             : this.filter === "已选"
-              ? "尚未选择文章。搜索笔记或在 Bases 中勾选。"
+              ? "点击「添加文章」选择笔记，或在 Bases 中勾选。"
               : "暂无匹配文章。",
         });
-      for (const source of rows.slice(0, this.limit)) {
+        return;
+      }
+      for (const { source, category: cat, date, mtime } of rows.slice(
+        0,
+        this.limit,
+      )) {
         const entry = entries.get(source);
         const diff = entry && changes.get(entry.id);
-        const row = list.createDiv({ cls: "corkoro-article" });
+        const details = [
+          fields.has("分类") && cat,
+          fields.has("日期") && date,
+          fields.has("修改时间") && mtime && new Date(mtime).toLocaleString(),
+          fields.has("路径") && source,
+          fields.has("网址") &&
+            entry &&
+            (ctx.address ? ctx.address.origin + ctx.address.base : "/") +
+              entry.slug +
+              "/",
+          fields.has("标签") && mapped(source, ctx.config.site.taxonomy?.tags),
+          fields.has("评论数") &&
+            entry &&
+            plugin.commentCounts.has(entry.id) &&
+            plugin.commentCounts.get(entry.id) + " 条公开评论",
+        ].filter(Boolean);
+        const label = diff
+          ? changeLabel(diff)
+          : entry?.publish
+            ? comparison
+              ? online
+                ? "线上一致"
+                : "分支一致"
+              : (info.get(source)?.state ?? "已选")
+            : entry
+              ? (info.get(source)?.state ?? "已停用")
+              : "未选择";
+        const heading = title(source, entry?.id);
+        const signature = JSON.stringify([heading, details, label]);
+        const prior = old.get(source);
+        if (prior && signatures.get(prior) === signature) {
+          next.push(prior);
+          continue;
+        }
+        const row = createDiv({ cls: "corkoro-article" });
+        row.dataset.source = source;
         const box = row.createEl("input", { type: "checkbox" });
         box.checked = !!entry?.publish;
         box.disabled = busy;
@@ -132,32 +296,14 @@ export class ArticleList {
         const file = plugin.app.vault.getFileByPath(notePath(ctx, source));
         const name = row.createEl("button", {
           cls: "corkoro-title",
-          text: title(source, entry?.id),
+          text: heading,
         });
         name.title = source;
         if (file)
           name.onclick = () =>
             void plugin.app.workspace.getLeaf("tab").openFile(file);
-        const date =
-          entry &&
-          (metadata.get(entry.id)?.date ??
-            mapped(source, ctx.config.site.taxonomy?.date));
-        name.createEl("small", {
-          text: [source, entry && "/" + entry.slug + "/", date]
-            .filter(Boolean)
-            .join(" · "),
-        });
-        const label = diff
-          ? changeLabel(diff)
-          : entry?.publish
-            ? comparison
-              ? online
-                ? "线上一致"
-                : "分支一致"
-              : "已选"
-            : entry
-              ? "已停用"
-              : "未选择";
+        if (details.length)
+          name.createEl("small", { text: details.join(" · ") });
         const state = row.createEl("span", {
           cls: "corkoro-badge",
           text: label,
@@ -213,18 +359,44 @@ export class ArticleList {
           );
           menu.showAtMouseEvent(ev);
         };
+        signatures.set(row, signature);
+        next.push(row);
       }
+      const keep = new Set(next);
+      for (const child of Array.from(list.children))
+        if (!keep.has(child as HTMLElement)) child.remove();
+      next.forEach((row, i) => {
+        const here = list.children.item(i);
+        if (here !== row) list.insertBefore(row, here);
+      });
+      if (
+        activeControl?.isConnected &&
+        activeControl !== list.ownerDocument.activeElement
+      )
+        activeControl.focus({ preventScroll: true });
       if (rows.length > this.limit)
         list.createEl("button", { text: "显示更多" }).onclick = () => {
           this.limit += 80;
           draw();
         };
     };
-    for (const name of ["已选", "有变化", "已停用"]) {
+    this.refresh = draw;
+    sort.onchange = () => {
+      plugin.settings.sort = sort.value;
+      void plugin.saveData(plugin.settings);
+      draw();
+    };
+    category.onchange = () => {
+      this.category = category.value;
+      this.limit = 80;
+      draw();
+    };
+    for (const name of ["已选", "有变化", "已停用", "添加文章"]) {
       const b = tabs.createEl("button", { text: name });
-      b.disabled = name === "有变化" && !comparison;
+      if (name === "添加文章") b.addClass("corkoro-add");
       b.onclick = () => {
         this.filter = name;
+        this.category = "";
         search.value = this.query = "";
         this.limit = 80;
         draw();

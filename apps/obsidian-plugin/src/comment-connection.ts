@@ -85,11 +85,14 @@ export function connectionSettings(
           plugin.app.secretStorage.setSecret(secretId(origin), value);
         const settings = {
           ...plugin.settings,
+          reminders: "",
           commentProfile: profile,
           ...(profile === "environment" ? {} : { [key]: origin }),
         };
         await plugin.saveData(settings);
         Object.assign(plugin.settings, settings);
+        plugin.reminders.configure();
+        plugin.connectionChanged();
         onSaved();
       } catch {
         status.setText(failure);

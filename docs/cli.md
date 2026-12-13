@@ -35,7 +35,7 @@ corkoro content <action> [arguments] [options]
 
 `content add` 不接受目录、glob 或正文中的指令。新增时 source 必须存在且位于允许范围；ID 省略时生成 UUID，slug 必填。重复添加同一路径且 id（若指定）/slug 一致时幂等返回 `changed: false`；停用则恢复原条目。与已有身份冲突时报错，不静默更新 ID 或网址。改名目前通过编辑原条目的 source 完成。
 
-`content remove` 只将 publish 改为 false，不删源文件、附件或远端内容。已停用时幂等返回 `changed: false`；不存在 ID 时返回选择错误。配置写入需通过完整结构校验及当前操作的局部前置条件，不要求全站内容可构建。list/remove 不依赖正文存在或其它文章的引用有效；remove 只接受文章清单 ID。合作写入者需从读取到提交串行化、复核版本并原子提交，发现冲突时拒绝覆盖。手工编辑器/同步软件与命令同时写同一配置不受支持；复核后仍可能竞争，不能承诺任意并发写入零丢失。content 操作仅改变 publication.entries，必须保留 site、theme 及其它区块的值；不改正文或资源。关于页、资料、友链和主题设置首版直接编辑配置，不为它们另设 CLI CRUD 命令。结构错误需先手工修复；停用最后文章可以成功，是否还有站点内容由 check/plan 判断。
+`content remove` 只将 publish 改为 false，不删源文件、附件或远端内容。已停用时幂等返回 `changed: false`；不存在 ID 时返回选择错误。配置写入需通过完整结构校验及当前操作的局部前置条件，不要求全站内容可构建。list/remove 不依赖正文存在或其它文章的引用有效；remove 只接受文章清单 ID。合作写入者需从读取到提交串行化、复核版本并原子提交，发现冲突时拒绝覆盖。手工编辑器/同步软件与命令同时写同一配置不受支持；复核后仍可能竞争，不能承诺任意并发写入零丢失。选文操作仅改变 publication.entries，必须保留 site、theme 及其它区块的值；不改正文或资源。关于页直接编辑配置，网站资料使用下方 content site。结构错误需先手工修复；停用最后文章可以成功，是否还有站点内容由 check/plan 判断。
 
 提交前失败不改变配置语义；锁文件、临时文件等工具事务元数据不属于用户内容，不能扩大写入权限。提交后进程崩溃或响应丢失时结果可能未知，先重新 list/读取配置，再幂等重试；不能把所有非零退出或无响应都视为“未写入”。init 并发创建必须只有一个提交成功，重试遇到 CONFIG_EXISTS 不覆盖。
 
@@ -174,3 +174,9 @@ remotes 返回可选择的远端名称和推送地址。clone 在新目录建立
 ## 文章比较
 
 `compare-online <https-site-base> --out-dir <dir> [--json]` 读取公开内容包。地址须精确匹配构建中的 origin + base，包括末尾斜线。未配置 HTTPS 或地址不匹配返回 2，线上版本不可验证返回 4。compare-site 仍仅使用本地 Git。见[决策 0022](decisions/0022-article-review.md)。
+
+## 工作台 0.12.0 扩展
+
+`content site <json> --config <file> --version <configVersion> [--json]` 接收恰好包含 title、address、profile、friends 和 theme 的对象。前四项沿用 site 内的同名结构，address 为 null 时移除站点地址，profile 为 null 时清空个人资料。theme 使用 theme.settings 的结构。五项整体替换，保留页面、选文、属性映射、评论服务与其它配置。使用最近读取的配置版本，冲突时返回 CONFIG_CHANGED，成功返回 changed 和新配置版本。提交结果不明时先重读配置。
+
+`comments articles <json> --origin <url> [--json]` 需管理凭据。仅提供 ids 数组时向管理端 POST /admin/articles 查询，另传布尔 enabled 时 PUT 同一路径统一设置权限。每次接受 1 到 50 个互异的稳定文章 ID。返回 articles，依请求顺序包含 articleId、enabled 和公开评论数 count。响应不明时重新查询。
