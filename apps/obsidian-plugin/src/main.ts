@@ -1,3 +1,5 @@
+import { Reminders } from "./reminders.js";
+import { editSite } from "./site-editor.js";
 import { CommentsModal } from "./comments.js";
 import { githubUrl } from "../../../packages/content-contract/src/github.js";
 import { lstat, readFile, realpath } from "node:fs/promises";
@@ -35,6 +37,10 @@ import {
 import { BlogView, BLOG_VIEW } from "./blog-view.js";
 
 interface CorkoroSettings extends CliLocation {
+  reminders: string;
+  interval: string;
+  statusBar: string;
+  notify: string;
   commentProfile: string;
   productionAdminOrigin: string;
   previewAdminOrigin: string;
@@ -44,6 +50,9 @@ interface CorkoroSettings extends CliLocation {
   publishBranch: string;
   remote: string;
   pushedCommit: string;
+  activity: string;
+  columns: string;
+  sort: string;
   history: string;
   receipt: string;
   selectionKey: string;
@@ -54,6 +63,10 @@ interface CorkoroSettings extends CliLocation {
 }
 
 const defaults: CorkoroSettings = {
+  reminders: "",
+  interval: "15",
+  statusBar: "yes",
+  notify: "no",
   commentProfile: "environment",
   productionAdminOrigin: "",
   previewAdminOrigin: "",
@@ -65,6 +78,9 @@ const defaults: CorkoroSettings = {
   publishBranch: "",
   remote: "",
   pushedCommit: "",
+  activity: "",
+  columns: "分类,日期",
+  sort: "最近修改",
   history: "[]",
   receipt: "",
   selectionKey: "blog_publish",
@@ -88,6 +104,17 @@ function relativeInside(directory: string, file: string) {
 }
 
 export default class CorkoroPlugin extends Plugin {
+  reminders = new Reminders(this);
+  pendingCount = "";
+  displayCount(count: string) {
+    this.pendingCount = count;
+    this.views.forEach((v) => v.updateCount(count));
+  }
+  async openInbox() {
+    await this.openBlog();
+    this.views[0]?.comments();
+  }
+  commentCounts = new Map<string, number>();
   settings = { ...defaults };
   private get views() {
     return this.app.workspace
@@ -108,6 +135,20 @@ export default class CorkoroPlugin extends Plugin {
     await ws.revealLeaf(leaf);
     if (leaf.view instanceof BlogView) leaf.view.navigate(file?.path, action);
   }
+  settingsDialog() {
+    const modal = new Modal(this.app);
+    modal.setTitle("建站与连接");
+    const panel = new CorkoroSettingsTab(this);
+    panel.display();
+    modal.contentEl.append(panel.containerEl);
+    modal.onClose = () => panel.hide();
+    modal.open();
+  }
+  connectionChanged() {
+    this.commentCounts.clear();
+    this.displayCount("");
+    this.views.forEach((v) => v.connectionChanged());
+  }
   refreshBlog() {
     this.views.forEach((view) => view.notesChanged());
   }
@@ -120,6 +161,7 @@ export default class CorkoroPlugin extends Plugin {
     for (const key of Object.keys(defaults) as (keyof CorkoroSettings)[]) {
       if (typeof saved?.[key] === "string") this.settings[key] = saved[key];
     }
+    this.reminders.configure();
     this.addSettingTab(new CorkoroSettingsTab(this));
     this.registerView(BLOG_VIEW, (leaf) => new BlogView(leaf, this));
     const open = () => this.openBlog();
@@ -156,7 +198,20 @@ export default class CorkoroPlugin extends Plugin {
     const changed = (file: { path: string }) => {
       if (file.path.endsWith(".md")) this.refreshBlog();
     };
-    this.registerEvent(this.app.vault.on("modify", changed));
+    this.registerEvent(
+      this.app.vault.on("modify", (file) => {
+        this.views.forEach((v) => v.fileEdited(file.path));
+      }),
+    );
+    if (this.app.metadataCache)
+      this.registerEvent(
+        this.app.metadataCache.on("changed", (file, _, cache) =>
+          this.views.forEach((v) =>
+            v.metadataChanged(file.path, cache.frontmatter),
+          ),
+        ),
+      );
+
     this.registerEvent(this.app.vault.on("create", changed));
     this.registerEvent(this.app.vault.on("delete", changed));
     this.registerEvent(this.app.vault.on("rename", () => this.refreshBlog()));
@@ -164,6 +219,7 @@ export default class CorkoroPlugin extends Plugin {
 
   onunload() {
     this.unloaded = true;
+    this.reminders.stop();
     this.views.forEach((view) => view.shutdown());
     void this.stopPreview();
   }
@@ -436,8 +492,21 @@ class CorkoroSettingsTab extends PluginSettingTab {
   }
 
   private previous?: string;
+  private publishingSettings() {
+    const s = this.plugin.settings;
+    return JSON.stringify([
+      s.nodePath,
+      s.cliPath,
+      s.configPath,
+      s.selectionKey,
+      s.blogRepository,
+      s.remote,
+      s.publishBranch,
+      s.outputDirectory,
+    ]);
+  }
   display() {
-    this.previous ??= JSON.stringify(this.plugin.settings);
+    this.previous ??= this.publishingSettings();
     this.containerEl.empty();
     const heading = (text: string) =>
       new Setting(this.containerEl).setName(text).setHeading();
@@ -452,6 +521,11 @@ class CorkoroSettingsTab extends PluginSettingTab {
       "初次建站的输出目录",
       "填写 Vault 外的绝对路径。已有站点使用配置内的输出目录。",
     );
+    new Setting(this.containerEl)
+      .setName("网站资料和外观")
+      .addButton((b) =>
+        b.setButtonText("编辑网站资料").onClick(() => editSite(this.plugin)),
+      );
     heading("文章");
     this.addText(
       "selectionKey",
@@ -490,6 +564,7 @@ class CorkoroSettingsTab extends PluginSettingTab {
           .setButtonText("设置与测试连接")
           .onClick(() => new CommentsModal(this.plugin, true).open()),
       );
+    this.plugin.reminders.settings(this.containerEl);
     heading("高级 · 运行环境");
     this.addText("nodePath", "Node 可执行文件", "填写本机 Node 的绝对路径。");
     this.addText(
@@ -521,8 +596,7 @@ class CorkoroSettingsTab extends PluginSettingTab {
   }
 
   hide() {
-    if (this.previous !== JSON.stringify(this.plugin.settings))
-      this.plugin.refreshBlog();
+    if (this.previous !== this.publishingSettings()) this.plugin.refreshBlog();
     this.previous = undefined;
   }
   private githubSettings() {

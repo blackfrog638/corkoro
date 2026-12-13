@@ -13,6 +13,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { runInNewContext } from "node:vm";
+import { activity, capture, trackAdditions } from "../src/activity.ts";
 import { commentConnection, secretId } from "../src/comment-credentials.ts";
 
 test("moderation credentials follow the configured origin and profile", () => {
@@ -80,6 +81,8 @@ async function loadBundle(vault) {
       return require(id);
     },
     URL,
+    setInterval,
+    clearInterval,
     setTimeout,
     clearTimeout,
     TextDecoder,
@@ -300,4 +303,80 @@ test("Pages results stay bound to the reviewed deployment and never push", async
   assert.equal(JSON.parse(settings.history).length, 1);
   settings.publishBranch = "different";
   assert.match(await view.pages(r), /已变化/);
+});
+
+test("private edits don't schedule scans, selected body edits invalidate reviews, and flag edits coalesce", async () => {
+  const { leaves, plugin } = await workspacePlugin();
+  const view = leaves[0].view;
+  const root = path.resolve("fixture");
+  view.context = {
+    root,
+    vault: root,
+    key: "selected",
+    filename: path.join(root, "config.json"),
+    config: { site: { pages: [], taxonomy: { slug: "slug" } } },
+  };
+  view.selection = {
+    sources: ["private.md", "public.md"],
+    entries: [{ publish: true, source: "public.md", slug: "public" }],
+  };
+  view.visible = true;
+  view.comparison = {};
+  let scans = 0;
+  view.render = () => {};
+  view.reloadBlog = async () => {
+    scans++;
+    return "";
+  };
+  assert.equal(plugin.settings.reminders, "");
+  for (let i = 0; i < 50; i++) {
+    view.fileEdited("private.md");
+    view.metadataChanged("private.md", {});
+  }
+  assert.ok(view.comparison);
+  view.fileEdited("public.md");
+  view.metadataChanged("public.md", { selected: true });
+  assert.equal(view.comparison, undefined);
+  await new Promise((r) => setTimeout(r, 850));
+  assert.equal(scans, 0);
+  for (let i = 0; i < 8; i++)
+    view.metadataChanged("private.md", { selected: true });
+  await new Promise((r) => setTimeout(r, 900));
+  assert.equal(scans, 1);
+  view.metadataChanged("public.md", { selected: true, slug: "updated" });
+  await new Promise((r) => setTimeout(r, 900));
+  assert.equal(scans, 2);
+});
+
+test("article activity is scoped, keeps reselected articles first and distinguishes local changes", () => {
+  const root = path.resolve("fixture");
+  const ctx = { scope: "one", vault: root, root };
+  const times = new Map([
+    ["a.md", 1],
+    ["b.md", 2],
+  ]);
+  const plugin = {
+    settings: { activity: "" },
+    app: {
+      vault: {
+        getFileByPath(name) {
+          return times.has(name) ? { stat: { mtime: times.get(name) } } : null;
+        },
+      },
+    },
+  };
+  const a = { id: "a", source: "a.md", publish: true };
+  const b = { id: "b", source: "b.md", publish: true };
+  const selection = { entries: [a, b] };
+  const states = () => activity(plugin, ctx, selection).map((r) => r.state);
+  assert.deepEqual(states(), ["待构建", "待构建"]);
+  assert.ok(trackAdditions(plugin, ctx, { entries: [b] }, selection));
+  plugin.settings.activity = capture(plugin, ctx, selection);
+  assert.deepEqual(states(), ["已构建", "已构建"]);
+  assert.equal(activity(plugin, ctx, selection)[0].rank, 0);
+  times.set("a.md", 3);
+  b.publish = false;
+  assert.deepEqual(states(), ["已编辑", "待移出"]);
+  ctx.scope = "two";
+  assert.deepEqual(states(), ["待构建", "已停用"]);
 });

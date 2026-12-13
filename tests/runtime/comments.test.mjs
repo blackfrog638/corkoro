@@ -270,7 +270,9 @@ test("moderation CLI uses an explicit origin and verifies Worker decisions", asy
     const response = await admin.fetch(
       new Request(origin + req.url, {
         method: req.method,
-        ...(req.method === "PUT" ? { body: req, duplex: "half" } : {}),
+        ...(req.method === "PUT" || req.method === "POST"
+          ? { body: req, duplex: "half" }
+          : {}),
         headers: { authorization: req.headers.authorization },
       }),
       bindings,
@@ -348,6 +350,23 @@ test("moderation CLI uses an explicit origin and verifies Worker decisions", asy
       "utf8",
     ),
   );
+  const batch = (input, exit = 0) =>
+    run(["articles", JSON.stringify(input), ...target], exit);
+  const ids = ["a", "b"];
+  await batch({ ids: ["a", "a"] }, 2);
+  assert.deepEqual(
+    (await batch({ ids })).data.articles.map((x) => x.count),
+    [1, 0],
+  );
+  for (const enabled of [true, false]) {
+    const expected = ids.map((articleId, i) => ({
+      articleId,
+      count: i ? 0 : 1,
+      enabled,
+    }));
+    assert.deepEqual((await batch({ ids, enabled })).data.articles, expected);
+    assert.deepEqual((await batch({ ids })).data.articles, expected);
+  }
   const article = "article-a";
   assert.equal(
     (await run(["article-status", article, ...target])).data.enabled,

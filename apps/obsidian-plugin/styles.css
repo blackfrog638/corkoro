@@ -318,3 +318,124 @@
 .corkoro-panel pre {
   user-select: text;
 }
+
+.corkoro-shelf {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: 16px;
+  margin-block: 18px;
+}
+.corkoro-shelf > div,
+.corkoro-guide,
+.corkoro-editor-row {
+  border-radius: var(--radius-l);
+  border: 1px solid var(--background-modifier-border);
+  padding: 14px;
+  min-width: 0;
+}
+.corkoro-shelf h3 {
+  font-size: var(--font-ui-medium);
+  margin: 0 6px 8px;
+}
+.corkoro-panel button.corkoro-recent {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 36px;
+  background: transparent;
+  box-shadow: none;
+  padding: 6px;
+}
+.corkoro-panel button.corkoro-recent:hover {
+  background: var(--background-modifier-hover);
+}
+.corkoro-recent small,
+.corkoro-guide summary {
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
+.corkoro-recent span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.corkoro-guide {
+  margin-top: 16px;
+  padding: 8px 14px;
+}
+.corkoro-guide button,
+.corkoro-editor-row {
+  margin: 6px 6px 6px 0;
+}
+.corkoro-local {
+  font-size: var(--font-ui-small);
+  font-weight: var(--font-medium);
+  padding: 6px 0;
+}
+.corkoro-actions select {
+  min-width: 0;
+  max-width: 100%;
+}
+.corkoro-actions .corkoro-add {
+  margin-left: auto;
+  color: var(--text-accent);
+}
+.corkoro-panel .corkoro-hero {
+  background: linear-gradient(
+    120deg,
+    color-mix(in srgb, var(--interactive-accent) 8%, var(--background-primary)),
+    var(--background-primary)
+  );
+}
+.corkoro-environment {
+  font-weight: var(--font-semibold);
+}
+.corkoro-status button {
+  margin: 6px 8px 0 0;
+}
+.corkoro-panel .corkoro-article small {
+  margin-top: 3px;
+}
+.corkoro-panel .corkoro-article {
+  padding-block: 9px;
+}
+.corkoro-panel h2 {
+  font-size: 1.45em;
+}
+.corkoro-panel .corkoro-hero h2 {
+  font-size: 1.65em;
+}
+.corkoro-panel .corkoro-hero p {
+  margin: 10px 0;
+}
+.corkoro-panel .corkoro-stats > div {
+  padding-left: 10px;
+  border-left: 2px solid var(--background-modifier-border);
+}
+.corkoro-panel .corkoro-stats > div:first-child {
+  border-color: var(--interactive-accent);
+}
+@container (max-width:400px) {
+  .corkoro-panel .corkoro-brand {
+    display: none;
+  }
+  .corkoro-panel .corkoro-stats > div {
+    flex-direction: column;
+    gap: 2px;
+  }
+  .corkoro-panel .corkoro-actions button {
+    font-size: var(--font-ui-small);
+  }
+}
+
+.corkoro-comments .corkoro-access-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.corkoro-comments .corkoro-access-name input[type="checkbox"] {
+  flex: none;
+  width: var(--checkbox-size, 16px);
+  margin: 0;
+}

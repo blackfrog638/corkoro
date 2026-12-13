@@ -1,3 +1,11 @@
+import { editSite } from "./site-editor.js";
+import {
+  activity,
+  capture,
+  trackAdditions,
+  needsSelectionSync,
+  snapshot,
+} from "./activity.js";
 import {
   recentReleases,
   currentReceipt,
@@ -50,7 +58,9 @@ export class BlogView extends ItemView {
   private stage = "正在同步选文";
   private advanced = false;
   private inbox?: HTMLElement;
-  private pending = "";
+  updateCount(count: string) {
+    this.contentEl?.querySelector(".corkoro-count")?.setText(count);
+  }
   private messagePage = "博客";
   private request?: { path: string; action?: string };
   private previewArticle = "";
@@ -111,25 +121,109 @@ export class BlogView extends ItemView {
     } else void this.act(() => this.reloadBlog());
   }
 
-  notesChanged() {
+  private redrawTimer?: ReturnType<typeof setTimeout>;
+  private sourceOf(file: string) {
+    const ctx = this.context;
+    return ctx
+      ? path
+          .relative(ctx.root, path.join(ctx.vault, file))
+          .split(path.sep)
+          .join("/")
+      : "";
+  }
+  fileEdited(file: string) {
+    const ctx = this.context;
+    if (!ctx || !this.visible) return;
+    const source = this.sourceOf(file);
+    const full = path.resolve(ctx.vault, file);
+    if (ctx.filename === full) {
+      if (!this.busy) this.notesChanged();
+      return;
+    }
+    if (
+      file.endsWith(".md") &&
+      !this.selection?.entries.some((e) => e.publish && e.source === source) &&
+      !ctx.config.site.pages.some(
+        (p) =>
+          p.publish &&
+          path.resolve(path.dirname(ctx.filename), p.source) === full,
+      )
+    )
+      return;
+    if (
+      !file.endsWith(".md") &&
+      !/\.(png|jpe?g|gif|webp|svg|avif|pdf|mp3|mp4)$/i.test(file)
+    )
+      return;
+    const hadReport = !!(this.online || this.comparison);
+    this.invalidateReview();
+    this.queueRedraw(hadReport);
+  }
+  private queueRedraw(full = false) {
+    if (full) this.refreshAll = true;
+    clearTimeout(this.redrawTimer);
+    this.redrawTimer = setTimeout(() => {
+      if (!this.visible || this.busy) return;
+      if (this.page === "文章" && !this.refreshAll) this.articles.refresh?.();
+      else if (this.page !== "评论") this.render();
+      this.refreshAll = false;
+    }, 300);
+  }
+  private refreshAll = false;
+  private guideOpen?: boolean;
+  connectionChanged() {
+    if (this.page === "评论") this.switchPage("博客");
+  }
+  metadataChanged(file: string, properties?: Record<string, unknown>) {
+    const ctx = this.context;
+    if (!ctx || !this.visible) return;
+    const source = this.sourceOf(file);
+    if (!this.selection?.sources.includes(source)) {
+      if (this.busy) this.queued = true;
+      return;
+    }
+    const entry = this.selection.entries.find((e) => e.source === source);
+    const key = ctx.config.site.taxonomy?.slug;
+    if (
+      needsSelectionSync(
+        !!entry?.publish,
+        entry?.slug,
+        properties?.[ctx.key],
+        key ? properties?.[key] : undefined,
+      )
+    )
+      this.notesChanged();
+    else if (
+      this.page === "文章" &&
+      (entry?.publish ||
+        this.articles.filter === "添加文章" ||
+        (entry && this.articles.filter === "已停用"))
+    )
+      this.queueRedraw();
+  }
+  private invalidateReview() {
     this.noteRevision++;
     this.online = undefined;
     this.comparison = undefined;
     this.dirty = true;
     this.message = "";
     this.planData = undefined;
+  }
+  notesChanged() {
+    this.invalidateReview();
     if (!this.visible) return;
     clearTimeout(this.timer);
     this.timer = setTimeout(() => {
       if (this.busy) this.queued = true;
       else void this.act(() => this.reloadBlog());
-    }, 350);
+    }, 750);
   }
 
   async onClose() {
     this.shutdown();
   }
   shutdown() {
+    clearTimeout(this.redrawTimer);
     clearTimeout(this.poll);
     this.online = undefined;
     this.visible = false;
@@ -151,7 +245,7 @@ export class BlogView extends ItemView {
     if (name !== "评论") this.inbox = undefined;
     this.render();
   }
-  private comments(id?: string, access = false) {
+  comments(id?: string, access = false) {
     this.scroll.set("评论", 0);
     this.page = "评论";
     this.inbox = createDiv();
@@ -162,8 +256,7 @@ export class BlogView extends ItemView {
       access,
       (count) => {
         if (this.inbox !== host) return;
-        this.pending = count;
-        this.contentEl.querySelector(".corkoro-count")?.setText(count);
+        this.plugin.reminders.update(count);
       },
     );
     this.render();
@@ -179,6 +272,12 @@ export class BlogView extends ItemView {
     if (!this.selection.sources.includes(source))
       throw new Error("这篇笔记不在可选范围内。");
     this.scroll.set("文章", 0);
+    this.articles.filter = this.selection.entries.some(
+      (e) => e.source === source && e.publish,
+    )
+      ? "已选"
+      : "添加文章";
+    this.articles.category = "";
     this.articles.query = source;
     this.page = "文章";
     const entry = this.selection.entries.find((e) => e.source === source);
@@ -214,10 +313,19 @@ export class BlogView extends ItemView {
       const tab = nav.createEl("button", { text: page });
       tab.setAttribute("aria-pressed", String(this.page === page));
       if (page === "评论")
-        tab.createSpan({ cls: "corkoro-count", text: this.pending });
+        tab.createSpan({
+          cls: "corkoro-count",
+          text: this.plugin.pendingCount,
+        });
       tab.onclick = () =>
         page === "评论" ? this.comments() : this.switchPage(page);
     }
+    const settingsButton = nav.createEl("button", {
+      cls: "clickable-icon",
+      attr: { "aria-label": "建站与连接" },
+    });
+    setIcon(settingsButton, "settings");
+    settingsButton.onclick = () => this.plugin.settingsDialog();
     const refresh = nav.createEl("button", {
       cls: "clickable-icon",
       attr: { "aria-label": "刷新并同步选文" },
@@ -385,6 +493,7 @@ export class BlogView extends ItemView {
         attr: { target: "_blank", rel: "noopener" },
       });
     const count = this.selection.entries.filter((e) => e.publish).length;
+    const items = activity(this.plugin, this.context, this.selection);
     const history = recentReleases(settings);
     hero.createEl("p", {
       cls: "corkoro-hint",
@@ -393,8 +502,10 @@ export class BlogView extends ItemView {
         count +
         " 篇文章 · " +
         (history[0]
-          ? history[0].state + " · " + history[0].time
-          : "尚未核对部署状态"),
+          ? "上次发布记录　" + history[0].state + " · " + history[0].time
+          : settings.remote
+            ? "尚未核对部署状态"
+            : "未连接 GitHub"),
     });
     const report = this.online?.report ?? this.comparison?.report.articles;
     if (report) {
@@ -421,8 +532,22 @@ export class BlogView extends ItemView {
       });
     }
     this.renderSelectionChanges(this.context, hero);
-    if (this.dirty)
-      hero.createEl("p", { text: "笔记或设置有变化，请重新构建后核对。" });
+    const pending = items.filter((r) => r.changed);
+    hero.createDiv({
+      cls: "corkoro-local",
+      text:
+        "本地内容　" +
+        (!snapshot(settings.activity, this.context.scope)?.files
+          ? "尚未构建"
+          : pending.length
+            ? pending.length + " 篇待核对"
+            : this.dirty
+              ? "输入有变化，请重新构建"
+              : "已选笔记修改时间与上次构建一致") +
+        "　·　预览" +
+        (this.plugin.previewRunning ? "运行中" : "未开启"),
+    });
+
     const actions = hero.createDiv({ cls: "corkoro-actions" });
     const action = (text: string, fn: () => void, primary = false) => {
       const b = actions.createEl("button", { text });
@@ -433,7 +558,12 @@ export class BlogView extends ItemView {
     const connected = !!(settings.blogRepository && settings.publishBranch);
     action(
       count ? "管理文章" : "添加文章",
-      () => this.switchPage("文章"),
+      () => {
+        this.articles.filter = count ? "已选" : "添加文章";
+        this.articles.query = "";
+        this.articles.category = "";
+        this.switchPage("文章");
+      },
       !count,
     );
     action(
@@ -461,6 +591,83 @@ export class BlogView extends ItemView {
       this.renderUpload();
     }
     this.renderPlan();
+    const steps: [boolean, string, () => void][] = [
+      [true, "初始化网站", () => this.plugin.settingsDialog()],
+      [
+        !!count || site.pages.some((p) => p.publish),
+        "选择文章或页面",
+        () => {
+          this.articles.filter = count ? "已选" : "添加文章";
+          this.switchPage("文章");
+        },
+      ],
+      [
+        site.title !== "我的博客" || !!site.profile || !!site.address,
+        "填写网站资料",
+        () => void editSite(this.plugin),
+      ],
+      [!!site.address, "设置站点地址", () => void editSite(this.plugin)],
+      [
+        connected && !!settings.remote,
+        "配置 GitHub",
+        () => this.plugin.settingsDialog(),
+      ],
+      [
+        history.some((h) => h.state === "已上线"),
+        "首次发布",
+        () => {
+          if (!connected || !settings.remote) this.plugin.settingsDialog();
+          else void this.act(() => this.build(true), "正在核对整站");
+        },
+      ],
+    ];
+    const done = steps.filter(([ok]) => ok).length;
+    const guide = root.createEl("details", { cls: "corkoro-guide" });
+    guide.open = this.guideOpen ?? (!connected && !count);
+    guide.ontoggle = () => {
+      if (guide.isConnected) this.guideOpen = guide.open;
+    };
+    guide.createEl("summary", {
+      text:
+        "完善博客　" +
+        done +
+        " / " +
+        steps.length +
+        "　·　仅本地预览可跳过发布设置",
+    });
+    for (const [ok, title, go] of steps)
+      guide.createEl("button", { text: (ok ? "✓ " : "○ ") + title }).onclick =
+        go;
+
+    const shelf = root.createDiv({ cls: "corkoro-shelf" });
+    const selected = items.filter((r) => r.entry.publish);
+    for (const [heading, rows] of [
+      ["最近修改", [...selected].sort((a, b) => b.mtime - a.mtime)],
+      ["最近加入", [...selected].sort((a, b) => a.rank - b.rank)],
+    ] as const) {
+      const card = shelf.createDiv();
+      card.createEl("h3", { text: heading });
+      if (!rows.length)
+        card.createEl("p", {
+          cls: "corkoro-hint",
+          text: "选入文章后在这里显示。",
+        });
+      for (const r of rows.slice(0, 5)) {
+        const b = card.createEl("button", { cls: "corkoro-recent" });
+        b.createSpan({ text: r.file?.basename ?? r.entry.source });
+        b.createEl("small", {
+          text:
+            heading === "最近修改" && r.mtime
+              ? new Date(r.mtime).toLocaleDateString()
+              : r.state,
+        });
+        const file = r.file;
+        if (file)
+          b.onclick = () =>
+            void this.app.workspace.getLeaf("tab").openFile(file);
+      }
+    }
+
     if (history.length) {
       root.createEl("h3", { text: "最近发布记录" });
       for (const event of history.slice(0, 5))
@@ -582,6 +789,7 @@ export class BlogView extends ItemView {
 
     const ctx = await this.sync();
     this.online = undefined;
+    const stamps = capture(this.plugin, ctx, this.selection!);
     const config = ctx.filename;
     const articles = this.selection!.entries.filter((e) => e.publish).map(
       (e) => [e.id, e.slug],
@@ -603,6 +811,7 @@ export class BlogView extends ItemView {
     const output = builtSite.parse(requireSuccess(result));
     if (ctx.version !== result.configVersion)
       throw new Error("构建期间配置已变化，请重新构建。");
+    if (revision === this.noteRevision) settings.activity = stamps;
     settings.builtArticles = JSON.stringify({
       scope: ctx.scope,
       articles,
@@ -847,9 +1056,21 @@ export class BlogView extends ItemView {
       const group = summary.createEl("details");
       group.createEl("summary", { text: `${title}（${files.length}）` });
       group.open =
-        (title === "冲突" || title === "本次移除") && files.length > 0;
+        title === "冲突" ||
+        (title === "本次移除" && files.some((f) => !f.startsWith("pagefind/")));
       const list = group.createEl("ul");
-      for (const file of files) list.createEl("li", { text: file });
+      const generated = files.filter((f) => f.startsWith("pagefind/"));
+      for (const file of files)
+        if (!file.startsWith("pagefind/"))
+          list.createEl("li", {
+            text: file,
+            cls: title === "本次移除" ? "is-risk" : "",
+          });
+      if (generated.length) {
+        const indices = group.createEl("details");
+        indices.createEl("summary", { text: "搜索索引 · " + generated.length });
+        indices.createEl("pre", { text: generated.join("\n") });
+      }
     }
     if (
       !report.conflict.length &&
@@ -1281,6 +1502,9 @@ export class BlogView extends ItemView {
         ctx.version,
       ]);
       const current = await this.plugin.selectionContext();
+      const previous =
+        (this.context?.scope === current.scope ? this.selection : undefined) ??
+        ctx.config.publication;
       if (
         current.version !== result.configVersion ||
         current.scope !== ctx.scope
@@ -1296,6 +1520,8 @@ export class BlogView extends ItemView {
         throw new Error("同步期间笔记仍在变化，请保存后重试。");
       }
       this.selection = syncedSelection.parse(result.data);
+      if (trackAdditions(this.plugin, current, previous, this.selection))
+        await this.plugin.saveData(this.plugin.settings);
       this.context = current;
       return current;
     } catch (error) {

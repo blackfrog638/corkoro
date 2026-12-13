@@ -1,6 +1,9 @@
+import { parseJson } from "../../../packages/content-contract/src/index.js";
 import { parseArgs } from "node:util";
 import {
   articleAccess,
+  accessRequest,
+  accessSummary,
   actionStatus,
   commentQueue,
   moderationList,
@@ -17,7 +20,7 @@ export async function runModeration(args: string[], signal: AbortSignal) {
   const article = ["article-status", "open-article", "close-article"].includes(
     action ?? "",
   );
-  const readOnly = list || action === "article-status";
+
   let values, positionals;
   try {
     const parsed = parseArgs({
@@ -66,10 +69,23 @@ export async function runModeration(args: string[], signal: AbortSignal) {
     return fail(2, "INVALID_ORIGIN");
   const number = list ? (values.after ?? "0") : positionals[0]!;
   if (typeof number !== "string") return fail(2, "INVALID_ARGUMENT");
+  let batch;
+  if (action === "articles") {
+    try {
+      batch = accessRequest.parse(parseJson(new TextEncoder().encode(number)));
+    } catch {
+      return fail(2, "INVALID_ARGUMENT");
+    }
+  }
+  const readOnly =
+    list ||
+    action === "article-status" ||
+    (!!batch && batch.enabled === undefined);
   if (article && !articleAccess.shape.articleId.safeParse(number).success)
     return fail(2, "INVALID_ARGUMENT");
   if (
     !article &&
+    !batch &&
     (!/^\d+$/.test(number) ||
       !Number.isSafeInteger(Number(number)) ||
       (!list && Number(number) < 1))
@@ -82,11 +98,13 @@ export async function runModeration(args: string[], signal: AbortSignal) {
     !/^[A-Za-z0-9_-]{43,128}$/.test(token)
   )
     return fail(2, "ADMIN_CREDENTIALS_UNAVAILABLE");
-  url.pathname = article
-    ? "/admin/articles/" + number
-    : list
-      ? "/admin/comments"
-      : "/admin/comments/" + Number(number) + "/" + action;
+  url.pathname = batch
+    ? "/admin/articles"
+    : article
+      ? "/admin/articles/" + number
+      : list
+        ? "/admin/comments"
+        : "/admin/comments/" + Number(number) + "/" + action;
   if (list && values.status !== undefined) {
     const queue = commentQueue.safeParse(values.status);
     if (!queue.success) return fail(2, "INVALID_ARGUMENT");
@@ -96,7 +114,16 @@ export async function runModeration(args: string[], signal: AbortSignal) {
   if (signal.aborted) return fail(130, "CANCELLED");
   try {
     const response = await fetch(url, {
-      method: readOnly ? "GET" : article ? "PUT" : "POST",
+      method: batch
+        ? readOnly
+          ? "POST"
+          : "PUT"
+        : readOnly
+          ? "GET"
+          : article
+            ? "PUT"
+            : "POST",
+      ...(batch ? { body: JSON.stringify(batch) } : {}),
       ...(article && !readOnly
         ? {
             body: JSON.stringify({
@@ -108,7 +135,9 @@ export async function runModeration(args: string[], signal: AbortSignal) {
       redirect: "error",
       signal: AbortSignal.any([signal, AbortSignal.timeout(30000)]),
       headers: {
-        ...(article && !readOnly ? { "Content-Type": "application/json" } : {}),
+        ...(batch || (article && !readOnly)
+          ? { "Content-Type": "application/json" }
+          : {}),
         Authorization: "Bearer " + token,
       },
     });
@@ -116,6 +145,20 @@ export async function runModeration(args: string[], signal: AbortSignal) {
       return fail(4, "ADMIN_HTTP_" + response.status);
     if (response.status !== 200) throw new Error();
     const body: unknown = await response.json();
+    if (batch) {
+      const data = accessSummary.parse(body);
+      const request = batch;
+      if (
+        data.articles.length !== request.ids.length ||
+        data.articles.some(
+          (a, i) =>
+            a.articleId !== request.ids[i] ||
+            (request.enabled !== undefined && request.enabled !== a.enabled),
+        )
+      )
+        throw new Error();
+      return { command, ok: true, exitCode: 0, data };
+    }
     const data = article
       ? articleAccess.parse(body)
       : list

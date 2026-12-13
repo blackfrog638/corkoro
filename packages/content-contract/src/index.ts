@@ -169,6 +169,7 @@ export const commandSchema = z.enum([
   "inspect",
   "init",
   "content sync",
+  "content site",
   "content taxonomy",
   "content comments",
   "content list",
@@ -470,6 +471,9 @@ export const envelopeSchema = z
           changed: z.boolean(),
         });
         break;
+      case "content site":
+        schema = z.strictObject({ changed: z.boolean() });
+        break;
       case "content taxonomy":
         schema = z.strictObject({
           taxonomy: taxonomySettings.nullable(),
@@ -497,13 +501,23 @@ export const envelopeSchema = z
   });
 export type Envelope = z.infer<typeof envelopeSchema>;
 
-// The JSON visitor detects duplicate decoded keys (including escaped spellings).
+export const siteEditorSchema = z.strictObject({
+  title: configSchema.shape.site.shape.title,
+  address: siteAddressSchema.nullable(),
+  profile: profileSchema.nullable(),
+  friends: friendSchema.array(),
+  theme: configSchema.shape.theme.shape.settings,
+});
+export function parseSite(value: string) {
+  return siteEditorSchema.parse(parseJson(new TextEncoder().encode(value)));
+}
 export function parseMapping(value: string) {
   return taxonomySettings
     .nullable()
     .parse(parseJson(new TextEncoder().encode(value)));
 }
 
+// The JSON visitor detects duplicate decoded keys (including escaped spellings).
 export function parseJson(bytes: Uint8Array): unknown {
   let input = new TextDecoder("utf-8", { fatal: true })
     .decode(bytes)
@@ -605,7 +619,8 @@ export const requestSchema = z
                       ? ["config", "slug", "target"]
                       : r.command === "content sync"
                         ? ["config", "source", "version", "target"]
-                        : r.command === "content taxonomy" ||
+                        : r.command === "content site" ||
+                            r.command === "content taxonomy" ||
                             r.command === "content comments"
                           ? ["config", "version", "target"]
                           : r.command === "content remove"
@@ -623,6 +638,13 @@ export const requestSchema = z
       !commentsOriginSchema.safeParse(r.target).success
     )
       ctx.addIssue({ code: "custom", message: "Invalid comments origin" });
+    if (r.command === "content site") {
+      try {
+        parseSite(r.target ?? "");
+      } catch {
+        ctx.addIssue({ code: "custom", message: "Invalid site fields" });
+      }
+    }
     if (r.command === "content taxonomy") {
       try {
         parseMapping(r.target ?? "");
