@@ -146,7 +146,7 @@ pnpm --silent corkoro plan --config "E:/notes/陌生 Vault/网站/corkoro.config
 
 `compare-site --out-dir <目录> --repo <本地仓库根目录> --branch <分支> [--json]` 在内存捕获当前已提交站点，与指定本地分支比较。结果为统一 JSON 封装，`data` 含 `branch`、`commit`、`buildId`、`deploymentId` 及 `add`、`update`、`unchanged`、`remove`、`preserve`、`conflict` 路径列表。发现冲突返回 3，仍附完整差异。无论成功或失败，`effect=none`、`configVersion=null`。命令不重建站点、不保存快照、不修改 Git 或访问远端。
 
-`deploy --snapshot <file> --repo <local-repo> --branch <branch> --expected <commit> --deployment-id <id> [--json]`。也可以用 `--out-dir <目录>` 替换 `--snapshot <file>`，两者必须且只能指定一个。输出目录模式重新捕获站点，仅在快照标识与已核对的 deploymentId 一致时进入同一套提交流程。expected 使用差异报告中的基准 commit。成功结果的 stage 为 local_commit，commit 为目标分支提交号。远端推送使用 upload:site，上线查询使用 status。前置条件和重试示例见 [runbook](runbook.md)。
+`deploy (--snapshot <file> | --out-dir <目录>) --repo <local-repo> --branch <branch> --expected <commit> --deployment-id <id> [--json]`。快照文件和输出目录必须且只能指定一个。输出目录模式重新捕获站点，仅在快照标识与已核对的 deploymentId 一致时进入同一套提交流程。expected 使用差异报告中的基准 commit。成功结果的 stage 为 local_commit，commit 为目标分支提交号。远端推送使用 upload:site，上线查询使用 status。前置条件和重试示例见 [runbook](runbook.md)。
 
 ## 文章比较
 
@@ -173,9 +173,9 @@ remotes 返回可选择的远端名称和推送地址。clone 在新目录建立
 
 ## 评论管理命令
 
-`comments list --origin <url> [--after <id>]` 默认查询一页待审评论。`comments approve|reject <id> --origin <url>` 审核指定评论。均支持 `--json`。认证和退出码见[运行手册](runbook.md#用-cli-审核)。本地评论数据库使用 `comments export|restore --db <SQLite路径> --file <备份路径> [--json]`。
+`comments list [--status pending|visible|hidden] --origin <url> [--after <id>] [--json]` 默认查询一页待审评论。`comments approve|reject <id> --origin <url> [--json]` 审核指定评论。认证和退出码见[运行手册](runbook.md#用-cli-审核)。本地评论数据库使用 `comments export|restore --db <SQLite路径> --file <备份路径> [--json]`。
 
-`comments list` 新增 `--status pending|visible|hidden`，默认 pending。`comments hide|unhide <id> --origin <url> [--json]` 设置已批准评论的可见性。管理 HTTP 列表使用同名 status 查询参数，POST /admin/comments/{id}/hide 或 /unhide 返回 hidden 或 visible，未批准返回 409。
+`comments list` 默认仅查询 pending 队列。`comments hide|unhide <id> --origin <url> [--json]` 设置已批准评论的可见性。管理 HTTP 列表使用同名 status 查询参数，POST /admin/comments/{id}/hide 或 /unhide 返回 hidden 或 visible，未批准返回 409。
 
 `comments article-status|open-article|close-article <articleId> --origin <管理地址> [--json]` 查询或设置单篇文章评论权限，使用同一套管理员认证和退出码。成功回执含 articleId 和 enabled。
 

@@ -34,4 +34,4 @@ node install.mjs --upgrade "你的 Obsidian 库路径"
 
 普通切换错误会触发回滚。如果进程被强制关闭或回滚遇到文件占用，请保持 Vault 关闭，确认安装器已经退出，再检查 Obsidian 配置目录内的 `.corkoro-install-work`。若 `plugins/corkoro` 缺失且工作目录中有 `previous`，先把 `previous` 移回 `plugins/corkoro`，其中包含完整旧插件和设置。把残留工作目录改名留存，再重试升级。保留旧运行时，直到确认新版可用。
 
-站点配置了 `site.address` 后，点击「构建并预览」，从预览页脚的「RSS 订阅」复制链接。正式发布后，请使用公开站点的同一入口订阅。
+站点配置了 `site.address` 后，在「博客」点击「本地预览」，从预览页脚的「RSS 订阅」复制链接。正式发布后，请使用公开站点的同一入口订阅。

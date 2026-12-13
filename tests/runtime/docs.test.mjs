@@ -67,3 +67,26 @@ test("docs report broken paths, headings, scripts, commands and strict schema vi
       errors.join("\n"),
     );
 });
+
+test("the CLI manual covers commands and options, including grouped actions without pnpm", () => {
+  const manual = (lines) =>
+    verify("", { "docs/cli.md": lines.join("\n") }).errors;
+  const add = "`content add <file> --config <file> --slug <slug> [--json]`";
+  const comments = [
+    "```text",
+    "comments hide|unhide <id> --origin <url> --json",
+    "```",
+  ];
+  assert.deepEqual(manual([add, ...comments]), []);
+  assert.deepEqual(manual([add.replace(" --slug <slug>", ""), ...comments]), [
+    "docs/cli.md Missing option for content add: --slug",
+  ]);
+  const errors = manual([add, "`comments hide|missing <id> --wrong`"]);
+  assert.ok(
+    errors.some((e) => e.includes("Unknown option for comments hide: --wrong")),
+  );
+  assert.ok(
+    errors.some((e) => e.includes("Unknown CLI command: comments missing")),
+  );
+  assert.ok(errors.some((e) => e.includes("Missing command: comments unhide")));
+});

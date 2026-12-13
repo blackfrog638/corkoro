@@ -18,6 +18,8 @@ pnpm run verify:model
 
 build 编译 TypeScript 并复制 Windows 和 POSIX 事务辅助脚本、核对并复制 SQL 迁移到 dist；test 先构建，再运行真实测试。有限状态模型是另一项验证，不能代替运行时测试。三平台的 CI 任务均执行真实入口验收。
 
+检查范围见[CI 与本地回归](#ci-与本地回归)。
+
 ## 桌面平台实测范围
 
 | 平台与目标卷 | 只读 CLI | 配置、独立内容包和站点指针写入 | 整站构建与预览 |
@@ -40,7 +42,7 @@ POSIX 写入依赖 /usr/bin/python3 及上述系统工具。POSIX 后端以 0600
 
 在「建站与连接 → 编辑网站资料」维护名称、地址、资料、链接及配色。保存会调用带版本的 `content site`。在「评论 → 评论权限」点「查询全部权限」读取文章状态与公开评论数。批量修改需要配套的管理服务和 `comments articles`。自动检查默认关闭，在设置开启后即使关闭工作台仍按 5、15、30 或 60 分钟的间隔查询。重新保存管理连接后需再次启用。见 [CLI 参数](cli.md#编辑网站资料)。
 
-从仓库根运行 `pnpm run build` 和 `pnpm run build:obsidian`。后者会运行 `pnpm run typecheck:obsidian` 并将插件安装文件写到 `apps/obsidian-plugin/dist/corkoro`。CI 通过 `pnpm run verify:obsidian` 构建并验证安装包独立加载。源码安装和本地回归步骤见[插件开发说明](../apps/obsidian-plugin/README.md)。发行包首装、公开网址与站内搜索的验收结果见[图文使用手册](obsidian-plugin-guide.md)。
+从仓库根运行 `pnpm run build` 和 `pnpm run build:obsidian`。后者会运行 `pnpm run typecheck:obsidian` 并将插件安装文件写到 `apps/obsidian-plugin/dist/corkoro`。`pnpm run verify:obsidian` 同时构建 CLI 和插件，验证独立加载、工作台选文、计划、预览和异步操作。CI 另用隔离 Vault 验证桌面包首装、升级、站点资料保存与首页内容。源码安装和本地回归步骤见[插件开发说明](../apps/obsidian-plugin/README.md)。发行包首装、公开网址与站内搜索的验收结果见[图文使用手册](obsidian-plugin-guide.md)。
 
 插件使用配套 CLI 和用户指定的本地 Node。用户显式启动的预览服务会在插件停止预览、卸载或父进程退出时关闭。面板通过配套 CLI 提交和推送。
 
@@ -354,7 +356,7 @@ node tools/verification/d1-restore.mjs "$sourceSql" "$restoredSql"
 工作流在 push、pull_request 和手动触发时运行。平台任务按锁文件安装、核对 Node、类型检查并执行完整回归，限时 20 分钟。Linux 任务还运行以下检查。
 
 - `pnpm run format:check` 用 Prettier 检查 apps、packages、tests、tools 下的 TypeScript、JavaScript 与 CSS。只对需要调整的文件运行 `pnpm exec prettier --write <文件>`。
-- `pnpm run verify:docs` 先构建，再检查 Git 已登记文档中的本地 Markdown 链接、图片、标题锚点、pnpm 脚本、CLI 示例和 JSON 代码块。JSON 示例的围栏注明 `json config`、`json publication`、`json site`、`json address` 或 `json envelope`，对应共享契约。完整人工配置也要通过结构校验。构建同时校验 SQL 迁移清单。
+- `pnpm run verify:docs` 先构建，再检查 Git 已登记文档中的本地 Markdown 链接、图片、标题锚点、pnpm 脚本、CLI 示例和 JSON 代码块。CLI 命令和参数以实际 `--help` 为准，[CLI 契约](cli.md) 的用法须覆盖每个命令和选项。JSON 示例的围栏注明 `json config`、`json publication`、`json site`、`json address` 或 `json envelope`，对应共享契约。完整人工配置也要通过结构校验。安装文档中的 Node、pnpm、Obsidian 最低版本、桌面协议及源码包版本与项目配置核对。构建同时校验 SQL 迁移清单。
 - 检查不会执行文档中的命令、访问外链、推断语义或验证私人 Vault 内的双链。测试笔记中的故意坏链交给内容测试。新增文件先纳入 Git 再验证。
 
 `pnpm run verify:sites` 要求先执行 `pnpm run build`，复制仓库人工 Vault 到系统临时目录，通过真实 CLI 构建 selected/pages-only，确认空配置和未授权引用返回退出 3；核对输入文件摘要及站点指针清单。临时目录保留供排查，路径打印在结果中，不写真实 Vault。
