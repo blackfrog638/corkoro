@@ -613,6 +613,81 @@ test("simultaneous initializers never overwrite each other", async (t) => {
   );
 });
 
+test("competing staged initializers install one marker and commit only the winner's config", async (t) => {
+  const s = await sandbox(t);
+  const parent = path.dirname(s.config);
+  const writers = 5;
+  const ready = Promise.withResolvers();
+  const locking = Promise.withResolvers();
+  let staged = 0;
+  let installed = 0;
+  // Hold each writer after observing a missing state directory. All of them
+  // must now try to install their own marker, regardless of process timing.
+  const open = fs.open;
+  t.mock.method(fs, "open", async (file, ...args) => {
+    if (path.basename(file) === "marker.json" && args[0] === "wx") {
+      if (++staged === writers) ready.resolve();
+      await ready.promise;
+    }
+    return open(file, ...args);
+  });
+  // Also race first use of the native lock carrier instead of letting one
+  // process create it while the other processes are still staging markers.
+  const readFile = fs.readFile;
+  t.mock.method(fs, "readFile", async (file, ...args) => {
+    const bytes = await readFile(file, ...args);
+    if (path.basename(file) === "marker.json") {
+      if (++installed === writers) locking.resolve();
+      await locking.promise;
+    }
+    return bytes;
+  });
+  const outputs = Array.from({ length: writers }, (_, i) =>
+    path.join(s.root, "out-" + i),
+  );
+  const results = await Promise.all(
+    outputs.map((outDir) =>
+      execute({
+        command: "init",
+        source: s.vault,
+        config: s.config,
+        outDir,
+        format: "obsidian-markdown",
+      })
+        // A preflight error must not strand the other writers at the barrier.
+        .finally(() => {
+          ready.resolve();
+          locking.resolve();
+        }),
+    ),
+  );
+  const detail = JSON.stringify(results.map((r) => r.diagnostics));
+  assert.equal(staged, writers, detail);
+  assert.equal(installed, writers, detail);
+  const winner = results.findIndex((r) => r.effect === "committed");
+  assert.notEqual(winner, -1, detail);
+  for (const [i, result] of results.entries()) {
+    if (i === winner) {
+      assert.equal(result.exitCode, 0, detail);
+      continue;
+    }
+    assert.equal(result.effect, "none", detail);
+    assert.equal(result.exitCode, 4, detail);
+    assert.ok(
+      ["CONFIG_BUSY", "CONFIG_EXISTS"].includes(result.diagnostics[0].code),
+      detail,
+    );
+  }
+  const config = configSchema.parse(parseJson(await fs.readFile(s.config)));
+  assert.equal(path.resolve(parent, config.output.directory), outputs[winner]);
+  assert.deepEqual(config.publication.entries, []);
+  assert.ok(
+    !(await fs.readdir(parent)).some((name) =>
+      name.startsWith(".corkoro-init-"),
+    ),
+  );
+});
+
 test("init refuses a pre-existing unmarked state directory", async (t) => {
   const s = await sandbox(t);
   const state = path.join(path.dirname(s.config), ".corkoro-state");

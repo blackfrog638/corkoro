@@ -204,6 +204,8 @@ process.exitCode = result.exitCode;
 
 手工编辑器/同步软件不得与命令同时写同一配置。锁忙立即返回 CONFIG_BUSY，不自动重试；不要删除 .corkoro-state 锁载体。进程退出后 OS 释放锁，可重用遗留载体。事务目录被扫描和发布规则排除；旧临时文件不自动重放，给 CLEANUP_PENDING，需人工确认后清理。
 
+多个进程同时初始化同一个配置时，只有一个可以创建配置。其他进程遇到 CONFIG_BUSY 或 CONFIG_EXISTS 时先重读配置。若 POSIX 辅助程序报告 IO_ERROR，诊断会在可用时附带阶段（support、install-state、lock、commit）和系统错误名，便于区分卷探测、目录创建、锁操作和提交失败。提交结果未知时仍先重读，不能据此自动重试。
+
 退出 5/effect=unknown 或无响应时，先 list/读取配置，再决定是否重试。130 仅表示已知提交前取消。已提交后取消不回滚。效果、错误和恢复详见 [结果协议](cli-protocol.md)与[事务规则](config-transactions.md)。尚未验证断电耐久性，也不保证恶意本地进程并发替换路径时安全。
 
 ## 部署交接

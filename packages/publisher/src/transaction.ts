@@ -87,14 +87,16 @@ export async function openTransaction(input: string, signal?: AbortSignal) {
     await exited;
   };
   const send = (v: unknown) => child.stdin.write(JSON.stringify(v) + "\n");
-  const receive = async () => {
+  const receive = async (
+    phase: "support" | "install-state" | "lock" | "commit",
+  ) => {
     const line = await iterator.next();
     if (line.done || spawnError)
       throw new Failure(
         committing ? "COMMIT_UNKNOWN" : "TRANSACTION_UNSUPPORTED",
         committing ? 5 : 4,
       );
-    let r: { status?: string; code?: string };
+    let r: { status?: string; code?: string; error?: unknown };
     try {
       r = JSON.parse(line.value);
       if (
@@ -118,13 +120,19 @@ export async function openTransaction(input: string, signal?: AbortSignal) {
         committing ? 5 : 4,
       );
     }
+    if (
+      r.code === "IO_ERROR" &&
+      typeof r.error === "string" &&
+      /^E[A-Z0-9]{1,31}$/.test(r.error)
+    )
+      throw new Failure(r.code, 4, `Transaction ${phase} failed (${r.error})`);
     if (r.code) throw new Failure(r.code, r.code === "COMMIT_UNKNOWN" ? 5 : 4);
     return r;
   };
   let stateDir: string;
   try {
     send({ path: target });
-    await receive();
+    await receive("support");
     cancelled(signal);
     await fs.mkdir(parent, { recursive: true });
     stateDir = path.join(parent, ".corkoro-state");
@@ -149,7 +157,7 @@ export async function openTransaction(input: string, signal?: AbortSignal) {
           await file.close();
         }
         send({ action: "install-state", stage });
-        await receive();
+        await receive("install-state");
       } finally {
         const current = await fs
           .lstat(stage, { bigint: true })
@@ -199,7 +207,7 @@ export async function openTransaction(input: string, signal?: AbortSignal) {
     } else {
       send({ action: "lock" });
     }
-    await receive();
+    await receive("lock");
     cancelled(signal);
     await safeFile(target, true);
   } catch (e) {
@@ -289,7 +297,7 @@ export async function openTransaction(input: string, signal?: AbortSignal) {
         await verifyTargetIdentity();
         committing = true;
         send({ action: "commit", temp, expected });
-        const response = await receive();
+        const response = await receive("commit");
         if (response.status !== "committed")
           throw new Failure("COMMIT_UNKNOWN", 5);
         return {

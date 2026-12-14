@@ -15,6 +15,14 @@ def reply(**fields):
     print(json.dumps(fields), flush=True)
 
 
+def io_error(number, *, committing=False):
+    if committing and number == errno.EIO:
+        reply(code="COMMIT_UNKNOWN")
+        return
+    # Do not return exception strings: they may include a private path.
+    reply(code="IO_ERROR", error=errno.errorcode.get(number))
+
+
 def supported(directory):
     while not os.path.exists(directory):
         directory = os.path.dirname(directory)
@@ -132,7 +140,7 @@ def commit():
         try:
             os.replace(temp, name, src_dir_fd=state_fd, dst_dir_fd=parent_fd)
         except OSError as exc:
-            reply(code="COMMIT_UNKNOWN" if exc.errno == errno.EIO else "IO_ERROR")
+            io_error(exc.errno, committing=True)
             return
     else:
         result = exclusive(state_fd, os.fsencode(temp), parent_fd, os.fsencode(name), 1 if linux else 4)
@@ -141,7 +149,7 @@ def commit():
             if error == errno.EEXIST:
                 reply(code="CONFIG_EXISTS")
                 return
-            reply(code="COMMIT_UNKNOWN" if error == errno.EIO else "IO_ERROR")
+            io_error(error, committing=True)
             return
     reply(status="committed")
 
@@ -152,5 +160,5 @@ except EOFError:
     pass
 except subprocess.SubprocessError:
     reply(code="TRANSACTION_UNSUPPORTED")
-except OSError:
-    reply(code="IO_ERROR")
+except OSError as exc:
+    io_error(exc.errno)
