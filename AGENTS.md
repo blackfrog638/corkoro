@@ -52,7 +52,7 @@
 
 ## 验证与完成
 
-- 每个需求交付前审查相关改动，按影响范围运行测试和实际入口验收。修复发现的问题并复验，验收通过后按约定式提交（Conventional Commits），例如 `fix(publisher): 修正并发初始化的错误分类`。
+- 每个需求交付前审查相关改动，按影响范围运行测试和实际入口验收。修复发现的问题并复验。按[英文提交规范](docs/runbook.md#英文提交规范)使用 Conventional Commits，标题格式为 `type(scope): summary`，例如 `fix(publisher): classify concurrent initialization errors correctly`。正文也使用英文。
 - 默认不创建 PR。大需求在独立分支完成，推送分支并确认对应提交的 CI 通过后，直接用 Git 合入主分支，再核对主分支 CI。
 
 - 内容处理：用人工样例验证双链、附件、中文路径、公开范围及稳定 ID。

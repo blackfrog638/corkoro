@@ -2,6 +2,20 @@
 
 这里维护当前操作步骤。命令和返回值以[CLI 契约](cli.md)为准，过往测试范围、平台和版本见[历史验收记录](verification-history.md)。[桌面用户手册](obsidian-plugin-guide.md)提供从空库到发布的图文步骤。
 
+## 英文提交规范
+
+手写 Git 提交统一使用英文 Conventional Commits。标题采用 `type(scope): summary`，冒号后留一个空格。类型和范围用小写英文，摘要用动词原形开头，简明说明改动，末尾不加句号。需要补充原因、兼容性或迁移步骤时，空一行再写英文正文。
+
+按改动目的选择类型。新增能力用 `feat`，修复缺陷用 `fix`，文档用 `docs`，测试用 `test`，重构用 `refactor`，构建和持续集成分别用 `build`、`ci`。范围写主要受影响的模块或主题，例如 `web`、`obsidian`、`publisher`、`roadmap` 和 `workflow`。不兼容变更在右括号后加 `!`，正文说明迁移方法。
+
+```text
+feat(web): discover bundled themes from source directories at build time
+fix(publisher): classify concurrent initialization errors correctly
+docs(workflow): standardize English commit messages
+```
+
+提交前核对暂存内容与标题是否一致。提交后用 `git log -1 --format=%B` 复查标题和正文。合并时若手写合并或压缩提交消息，也沿用此格式。
+
 ## 本地开发与验证
 
 开发运行版本固定 Node 26.13.0（.node-version），pnpm 11.25.0。package.json 的 Node 范围兼容 pnpm 自身携带的 24.22.1；运行 `pnpm exec node --version` 可核对真正执行脚本的 Node。依赖精确固定并提交 pnpm-lock.yaml；无须真实 Vault 或云凭据。
