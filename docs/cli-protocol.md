@@ -137,7 +137,7 @@ build 使用同一 envelope；data 为 { buildId, outputDirectory, siteDirectory
 
 ## 配置写入扩展
 
-`content site` 成功返回 `data: { changed }`，`content comments` 返回 `data: { commentsOrigin, changed }`。这两项和下方 taxonomy、sync 遵守同一[写入事务规则](config-transactions.md)，成功时返回最新 configVersion，未变化时不提交。
+`content site` 成功返回 `data: { changed }`，`content comments` 返回 `data: { commentsOrigin, changed }`。这两项和下方 taxonomy、sync 遵守同一[写入事务规则](config-transactions.md)，成功时返回最新 configVersion，未变化时不提交。编辑网站资料支持[完整主题和旧版配色](cli.md#编辑网站资料)。传入非法主题参数返回 INVALID_ARGUMENT（2）。现有配置中主题不兼容时返回 INVALID_CONFIG（2），不回退 default 或覆盖已有站点。
 
 `content taxonomy` 成功返回 `data: { taxonomy, changed }`，关闭时 taxonomy 为 null。无变化返回 effect none。版本不匹配返回 CONFIG_CHANGED（4），非法映射返回 INVALID_ARGUMENT（2）。提交未知按配置事务规则重读。
 

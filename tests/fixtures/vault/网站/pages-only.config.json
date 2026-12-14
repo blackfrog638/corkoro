@@ -41,10 +41,11 @@
     ]
   },
   "theme": {
-    "name": "default",
+    "name": "folio",
+    "apiVersion": 1,
     "settings": {
       "colorMode": "system",
-      "accentColor": "#3b82f6"
+      "accentColor": "#b54a2d"
     }
   },
   "output": {

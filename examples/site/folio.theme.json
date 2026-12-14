@@ -1,0 +1,15 @@
+{
+  "name": "folio",
+  "apiVersion": 1,
+  "settings": {
+    "colorMode": "system",
+    "accentColor": "#b54a2d",
+    "articleLayout": "cards",
+    "profilePosition": "top",
+    "fontFamily": "serif",
+    "palette": "warm",
+    "contentWidth": 720,
+    "fontSize": 18,
+    "homeLabel": "随笔与见闻"
+  }
+}

@@ -1119,4 +1119,61 @@ test("site editor checks version and preserves publication, pages and service se
     theme: { ...c.theme, settings: input.theme },
   });
   assert.equal((await save(input, result.configVersion)).data.changed, false);
+  const theme = {
+    name: "folio",
+    apiVersion: 1,
+    settings: {
+      ...input.theme,
+      articleLayout: "cards",
+      contentWidth: 720,
+      homeLabel: "作者文集",
+    },
+  };
+  const read = async () => JSON.parse(await fs.readFile(s.config, "utf8"));
+  const switchTo = { ...input, theme };
+  const invalid = await save(
+    { ...input, theme: { ...theme, apiVersion: 2 } },
+    result.configVersion,
+  );
+  assert.equal(invalid.exitCode, 2);
+  assert.deepEqual(await read(), updated);
+  const switched = await save(switchTo, result.configVersion);
+  assert.equal(switched.ok, true, JSON.stringify(switched));
+  assert.deepEqual(await read(), { ...updated, theme });
+  assert.equal((await save(switchTo, switched.configVersion)).effect, "none");
+  assert.equal(
+    (await save(input, result.configVersion)).diagnostics[0].code,
+    "CONFIG_CHANGED",
+  );
+  // Editing site data using the pre-0.13 shape must not reset a custom theme.
+  const colors = { colorMode: "system", accentColor: "#ABCDEF" };
+  const legacy = await save(
+    { ...input, title: "新名称", theme: colors },
+    switched.configVersion,
+  );
+  assert.equal(legacy.ok, true);
+  const expected = { ...theme, settings: { ...theme.settings, ...colors } };
+  assert.deepEqual((await read()).theme, expected);
+  assert.equal(
+    (
+      await run([
+        "content",
+        "add",
+        "文章/起步.md",
+        "--slug",
+        "first",
+        "--id",
+        "first",
+        "--config",
+        s.config,
+      ])
+    ).ok,
+    true,
+  );
+  assert.deepEqual((await read()).theme, expected);
+  assert.equal(
+    (await run(["content", "remove", "first", "--config", s.config])).ok,
+    true,
+  );
+  assert.deepEqual((await read()).theme, expected);
 });

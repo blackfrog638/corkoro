@@ -89,7 +89,7 @@ Vault 内单个配置文件的 publication.entries 是当前站点唯一的文�
 }
 ```
 
-顶层 schemaVersion、source、publication、site、theme、output 均必填。source.format 为 markdown 或 obsidian-markdown。publication 只包含 entries，不再支持 file。site 的 address、commentsOrigin 和 taxonomy 可选，title、profile、pages、friends 必填；允许 profile 为 null、pages/friends 为空。theme.name 首版只接受 default。所有对象拒绝未知字段及不支持的版本。
+顶层 schemaVersion、source、publication、site、theme、output 均必填。source.format 为 markdown 或 obsidian-markdown。publication 只包含 entries，不再支持 file。site 的 address、commentsOrigin 和 taxonomy 可选，title、profile、pages、friends 必填；允许 profile 为 null、pages/friends 为空。theme.name 接受 default 或 folio。所有对象拒绝未知字段及不支持的版本。
 
 配置文件路径相对调用者工作目录；配置中的文件路径相对配置文件目录。文章 entry.source 相对 source.root。site.pages[].source、profile.avatar 等路径相对配置目录，并必须解析到 source.root 内的文件。输出目录不得与源目录或资源根目录相同或互为祖先，也不能包含配置文件。配置允许位于源目录内，但不能被文章/页面/附件选择公开。
 
@@ -99,11 +99,11 @@ Vault 内单个配置文件的 publication.entries 是当前站点唯一的文�
 
 - site.title 是非空站点标题，不单独代表存在可发布内容。
 - site.profile 为 null 或包含非空 name、bio 字符串、socials 数组的对象；可选 avatar 为 Vault 内资源路径。socials 每项包含 label 和 http/https URL。不把其它任意配置字段透传到页面。
-- site.friends 是显式公开的列表，每项包含非空 name 和 http/https URL，可选 description。默认主题在列表非空时生成 /friends/；首版不抓取友链站点信息。
+- site.friends 是显式公开的列表，每项包含非空 name 和 http/https URL，可选 description。两款主题都在列表非空时生成 /friends/；首版不抓取友链站点信息。
 - site.pages 每项包含 id、source、route、publish。id 与文章 ID 同样稳定且全局唯一；source 指向 Vault 内 Markdown，但相对配置目录；publish 为布尔值。启用页面参与依赖分析，不进入文章列表和 RSS。
-- route 使用 /segment/ 形式的单段路由，segment 遵循文章 slug 规则。文章路由为 /<slug>/；首页 /、/friends/、/search/ 为默认主题保留路径。页面和所有文章 slug 的路由按 NFC 和忽略大小写检查冲突，包括停用条目，避免恢复时发生隐式覆盖。
+- route 使用 /segment/ 形式的单段路由，segment 遵循文章 slug 规则。文章路由为 /<slug>/；首页 /、/friends/、/search/ 为公共渲染层保留路径。页面和所有文章 slug 的路由按 NFC 和忽略大小写检查冲突，包括停用条目，避免恢复时发生隐式覆盖。
 - 同一个 Markdown 不能同时声明为文章和站点页。停用页面仍保留身份与路由，不要求源文件存在；启用页面必须存在。
-- theme.settings 首版包含 colorMode（system/light/dark）和 accentColor（# 加六位十六进制颜色）。配置其它主题名称或未支持设置时报错。首版不接外部 CSS/组件/主题包；默认主题由 Corkoro 提供，版本跟随工具。
+- theme.apiVersion 可省略，当前只接受数字 1。theme.settings 必填 colorMode（system/light/dark）和 accentColor（# 加六位十六进制颜色）。可选文章排列、作者位置、字体、底色、阅读宽度、字号和首页题签，范围见[主题设置表](themes.md#设置与默认值)。所有主题字段随内容包公开。未知模板、非法字段和不兼容版本拒绝构建。模板跟随工具版本，不支持外部 CSS、组件或主题包。
 - 配置中显式填写的 profile、friends 即为展示输入；不需要再把它们加入文章清单。头像及页面图片仍须位于 source.assetRoots 内。用户可在 Obsidian 里维护配置与被引用文件，不编辑生成的 Astro 项目。
 
 ## 配置内的文章发布清单
@@ -175,7 +175,7 @@ Vault 内单个配置文件的 publication.entries 是当前站点唯一的文�
 7. 停用后重新选择，ID/slug 保留；源改名未更新清单时失败，不创建新文章身份。
 8. 从不同工作目录调用，路径一致；中文和空格路径可用；只读命令下所有输入哈希不变；init/content 仅改变指定配置，正文和资源哈希不变。
 9. 无文章但有关于页/资料/友链时可以构建；页面不进入文章 RSS，路由冲突明确失败。
-10. 输出目录完全丢弃后可重建；配置和输入内保存全部身份及个人数据，默认主题来自固定工具版本。
+10. 输出目录完全丢弃后可重建；配置和输入内保存全部身份及个人数据，内置模板来自固定工具版本。
 
 `site.taxonomy` 控制已选文章的属性映射。它不决定文章是否入选。详见[决策 0019](decisions/0019-article-taxonomy.md)。
 

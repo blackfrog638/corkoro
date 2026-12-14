@@ -13,6 +13,7 @@ import {
 import { visit } from "jsonc-parser";
 import path from "node:path";
 import { commentsOriginSchema, siteAddressSchema } from "./site.js";
+import { siteThemeInput, themeSchema } from "./theme.js";
 
 export const excluded = new Set([
   ".git",
@@ -122,13 +123,7 @@ export const configSchema = z
       pages: z.array(pageSchema),
       friends: z.array(friendSchema),
     }),
-    theme: z.strictObject({
-      name: z.literal("default"),
-      settings: z.strictObject({
-        colorMode: z.enum(["system", "light", "dark"]),
-        accentColor: z.string().regex(/^#[0-9a-fA-F]{6}$/),
-      }),
-    }),
+    theme: themeSchema,
     output: z.strictObject({ directory: filePath }),
   })
   .superRefine((c, ctx) => {
@@ -490,7 +485,7 @@ export const siteEditorSchema = z.strictObject({
   address: siteAddressSchema.nullable(),
   profile: profileSchema.nullable(),
   friends: friendSchema.array(),
-  theme: configSchema.shape.theme.shape.settings,
+  theme: siteThemeInput,
 });
 export function parseSite(value: string) {
   return siteEditorSchema.parse(parseJson(new TextEncoder().encode(value)));

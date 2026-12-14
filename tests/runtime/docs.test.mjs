@@ -68,6 +68,24 @@ test("docs report broken paths, headings, scripts, commands and strict schema vi
     );
 });
 
+test("shared theme snippets and example files use the runtime theme contract", () => {
+  const preset = JSON.stringify({
+    name: "folio",
+    apiVersion: 1,
+    settings: { colorMode: "light", accentColor: "#123456", fontSize: 18 },
+  });
+  const check = (json) =>
+    verify(["```json theme", json, "```"].join("\n"), {
+      "examples/site/test.theme.json": json,
+    });
+  assert.deepEqual(check(preset).errors, []);
+  assert.equal(check(preset).examples, 2);
+  const errors = check(preset.replace("18", "100")).errors;
+  assert.equal(errors.length, 2);
+  for (const error of errors)
+    assert.match(error, /Invalid theme settings.fontSize/);
+});
+
 test("the CLI manual covers commands and options, including grouped actions without pnpm", () => {
   const manual = (lines) =>
     verify("", { "docs/cli.md": lines.join("\n") }).errors;

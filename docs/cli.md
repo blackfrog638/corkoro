@@ -45,7 +45,7 @@ corkoro content <action> [arguments] [options]
 
 ## 编辑网站资料
 
-`content site <json> --config <file> --version <configVersion> [--json]` 接收恰好包含 title、address、profile、friends 和 theme 的对象。前四项沿用 site 内的同名结构，address 为 null 时移除站点地址，profile 为 null 时清空个人资料。theme 使用 theme.settings 的结构。五项整体替换，保留页面、选文、属性映射、评论服务与其它配置。使用最近读取的配置版本，冲突时返回 CONFIG_CHANGED，成功返回 changed 和新配置版本。提交结果不明时先重读配置。
+`content site <json> --config <file> --version <configVersion> [--json]` 接收恰好包含 title、address、profile、friends 和 theme 的对象。前四项沿用 site 内的同名结构并整体替换，address 为 null 时移除站点地址，profile 为 null 时清空个人资料。theme 传入[完整主题对象](themes.md#可分享的配置)时替换整个 theme，省略的可选设置恢复为模板默认值。旧格式仅含 colorMode 和 accentColor 时只更新这两个颜色字段，保留模板及其他设置。两种格式都保留页面、选文、属性映射、评论服务与其它配置。使用最近读取的配置版本，冲突时返回 CONFIG_CHANGED，成功返回 changed 和新配置版本。提交结果不明时先重读配置。
 
 `content comments <origin|null> --config <file> --version <configVersion> [--json]` 按配置版本更新 site.commentsOrigin。远端使用 HTTPS，本地测试也支持 http://127.0.0.1 加可选端口。null 删除该字段。
 

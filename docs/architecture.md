@@ -7,7 +7,7 @@
 | 位置 | 内容 | 维护者 |
 | --- | --- | --- |
 | 用户 Vault | 原始文章、关于页、头像；一个配置文件内的发布清单、个人资料、友链、主题引用与设置 | 用户 / 插件 / 明确配置编辑命令 |
-| Corkoro 工具仓库 | 发布核心、CLI、内置默认主题及渲染器、插件、人工测试数据 | 工具开发者 |
+| Corkoro 工具仓库 | 发布核心、CLI、内置主题及渲染器、插件、人工测试数据 | 工具开发者 |
 | Vault 外的输出目录 | 公开内容包、生成的 Astro 站点项目、静态网站与构建记录 | 生成器 |
 
 用户不维护额外的站点源码项目。删除输出目录后，仅凭 Vault 输入、配置及固定版本的 Corkoro 可以重建；输出中不得存放唯一一份文章 ID、资料或主题设置。
@@ -22,7 +22,7 @@ Obsidian / agent / 终端
 文章 + 关于页 + 头像等资源
        ↓ 解析、选择、依赖规划、校验
 公开内容包（文章、站点页、公开资料和被引用资源）
-       ↓ Corkoro 内置默认主题
+       ↓ 公共渲染层 → Theme API v1 → 所选内置模板
 生成的 Astro 站点项目 → 静态网站 → 显式 deploy
 
 访客 → 评论组件 → Worker API → D1
@@ -36,7 +36,7 @@ Obsidian / agent / 终端
 - `tools/cli`：读取显式配置并调用核心；init 创建配置，content 选文操作只编辑 publication.entries，site、comments 和 taxonomy 子命令分别更新网站资料与主题、评论地址和文章属性映射。
 - `packages/publisher`：扫描线索、解析统一配置、确定文章和页面入口、分析资源、规划与执行生成。读取和写出使用适配边界，不导入 Obsidian API。
 - `packages/content-contract`：统一配置（含清单、资料和主题设置）、公开内容包及诊断的类型与运行时校验。
-- `apps/web`：提供内置默认主题与站点生成/渲染能力，读取已筛选的内容包，不读取私人 Vault。用户不修改这里的源码或生成站点的文件。
+- `apps/web`：提供内置主题与站点生成/渲染能力，读取已筛选的内容包，不读取私人 Vault。用户不修改这里的源码或生成站点的文件。
 - `apps/obsidian-plugin`：编辑 Vault 内配置、选择文章、调用同一 CLI、展示结果；不复制构建规则。
 - `apps/api`、`packages/api-contract`：动态业务及公开/管理数据边界，匿名评论审核约定不变。
 
@@ -56,7 +56,7 @@ inspect/check/plan/build 对所有输入只读；init 明确创建配置，conte
 
 单配置的 site 与 theme 字段也要经运行时校验。文章和页面的 ID/路由需检查冲突；配置内只提取允许的公开资料，不拷贝整份 JSON。没有文章但有站点页、个人资料或友链时可以构建，完全没有内容时不回退全库构建。
 
-当前只有 Corkoro 自带的 default 主题，通过配置设置配色模式和强调色。主题版本跟随工具版本。第三方主题、外部 CSS、布局覆盖和扩展应用尚未开放。后续分工见 [ADR 0030](decisions/0030-theme-extension-boundaries.md)，实施计划见[当前待办](roadmap.md#当前待办)。
+配置可选 default 和 folio。公共层准备导航、摘要、地址与正文，内置模板通过 Theme API v1 取得展示数据。可以分享经过严格校验的主题 JSON。模板随工具发行，不加载外部代码或样式。见[主题开发指南](themes.md)、[职责划分](decisions/0030-theme-extension-boundaries.md)和[版本决策](decisions/0031-theme-api.md)。
 
 主题与公共渲染职责、可选 site.address 地址契约见 [ADR 0010](decisions/0010-site-address-and-theme-boundaries.md)。地址校验及内容包传递、公共正文渲染与默认主题已实现；静态搜索已接入，完整 build CLI 已实现。
 

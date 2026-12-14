@@ -13,6 +13,7 @@ import { desktopRelease } from "../../dist/packages/content-contract/src/desktop
 
 const schemas = new Map([
   ["config", configSchema],
+  ["theme", configSchema.shape.theme],
   ["publication", configSchema.shape.publication],
   ["site", configSchema.shape.site.partial().strict()],
   ["address", configSchema.shape.site.shape.address],
@@ -94,6 +95,10 @@ export function checkDocs(paths, read, scripts, help) {
       targets.add(dir);
     if (/^(tests\/fixtures\/vault|examples)\/.*\.config\.json$/.test(file)) {
       validate(file, 1, "config", read(file));
+      continue;
+    }
+    if (/^examples\/.*\.theme\.json$/.test(file)) {
+      validate(file, 1, "theme", read(file));
       continue;
     }
     if (

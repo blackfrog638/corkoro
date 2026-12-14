@@ -16,7 +16,7 @@ E:/generated/my-blog/           工具生成的内容包、Astro 项目和静态
 E:/dev/corkoro/                 工具开发仓库
 ```
 
-配置内的 publication.entries 保存文章选择和稳定身份；site 保存关于页引用、个人资料、友链；theme 指向 Corkoro 自带的 default 主题及其设置。无需单独的 publication.json、theme 目录或用户维护的站点源码。关于页和头像仍为独立文件，不塞进 JSON。
+配置内的 publication.entries 保存文章选择和稳定身份，site 保存关于页引用、个人资料、友链，theme 选择 default 或 folio 并配置外观。可复制[文集主题预设](folio.theme.json)的内容替换 theme 值，或在插件导入。预设只用于交换，构建时仍只读取一份站点配置。详见[主题指南](../../docs/themes.md)。
 
 配置文件中的路径相对配置目录，文章 entry.source 相对 source.root；Markdown 正文中的相对引用以正文目录为准。输出必须在 Vault 与资源根目录外，不能与输入互为祖先。附件目录只表示允许查找的位置，只发布显式入口引用的支持资源。
 
@@ -27,7 +27,7 @@ E:/dev/corkoro/                 工具开发仓库
 | [corkoro.config.json](../../tests/fixtures/vault/网站/corkoro.config.json) | init 的空配置形态 | 零文章、零页面、无资料友链、空附件授权，不能构建 |
 | [selected.config.json](../../tests/fixtures/vault/网站/selected.config.json) | 两篇无属性文章，以及关于页、资料、友链 | plan 列出两篇文章、一页、被引用图片及头像 |
 | [blocked.config.json](../../tests/fixtures/vault/网站/blocked.config.json) | 文章引用未公开笔记 | 阻断链接/嵌入，不扩大选择 |
-| [pages-only.config.json](../../tests/fixtures/vault/网站/pages-only.config.json) | 零文章，有关于页、资料和友链 | plan 可构建；生成时页面不进文章列表，RSS 尚未实现 |
+| [pages-only.config.json](../../tests/fixtures/vault/网站/pages-only.config.json) | folio 零文章，有关于页、资料和友链 | 可构建，页面不进文章列表。配置站点地址后生成空 RSS 频道 |
 
 每份都是完整输入，通过 --config 选择一份，不合并配置。输出指向仓库内被忽略的 .local/example-sites 下不同目录；产物由 build 生成。带 publish true 属性的候选文章在所有配置中均未选择，不能自动发布。
 

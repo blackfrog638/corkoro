@@ -95,6 +95,11 @@ syncBuiltinESMExports();
     updated = json.loads(config.read_text("utf-8"))
     assert updated["publication"]["entries"] == selected
     assert updated["site"]["title"] == site["title"] and updated["theme"]["settings"] == site["theme"]
+    site["theme"] = dict(name="folio", apiVersion=1, settings=dict(
+        colorMode="light", accentColor="#a34a32", fontSize=19, homeLabel="Desktop theme"))
+    run("content", "site", json.dumps(site), "--config", config,
+        "--version", saved["configVersion"])
+    assert json.loads(config.read_text("utf-8"))["theme"] == site["theme"]
     run("build", "--config", config)
     preview = subprocess.Popen([*cli, "preview", "--out-dir", str(output), "--port", "0", "--json"],
                                cwd=work, stdout=subprocess.PIPE, encoding="utf-8")
@@ -105,6 +110,7 @@ syncBuiltinESMExports();
         with urlopen(url, timeout=10) as page:
             home = page.read()
             assert b"Desktop smoke" in home and "私人".encode() not in home
+            assert b'data-theme="folio"' in home and b"Desktop theme" in home
     finally:
         preview.terminate()
         preview.wait(timeout=10)

@@ -1,6 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
+import { initialTheme } from "../../content-contract/src/theme.js";
 import {
   configSchema,
   parseSite,
@@ -121,10 +122,7 @@ export async function execute(
           },
           publication: { entries: [] },
           site: { title: "我的博客", profile: null, pages: [], friends: [] },
-          theme: {
-            name: "default",
-            settings: { colorMode: "system", accentColor: "#3b82f6" },
-          },
+          theme: initialTheme("default"),
           output: { directory: rel(path.resolve(base, req.outDir!)) },
         });
         await validatePaths(c, filename);
@@ -180,7 +178,8 @@ export async function execute(
           c.site.friends = input.friends;
           if (input.address) c.site.address = input.address;
           else delete c.site.address;
-          c.theme.settings = input.theme;
+          if ("name" in input.theme) c.theme = input.theme;
+          else Object.assign(c.theme.settings, input.theme);
           result.data = { changed: before !== JSON.stringify(c) };
         }
         if (req.command === "content taxonomy") {

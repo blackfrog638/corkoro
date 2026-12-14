@@ -415,5 +415,134 @@ for (const [name, expected] of [
   }
   console.log(`${name}: expected exit ${expected}, inputs unchanged`);
 }
+async function verifyThemeSwitch() {
+  const filename = path.join(vault, "网站", "theme.config.json");
+  const config = JSON.parse(
+    await fs.readFile(path.join(vault, "网站", "selected.config.json"), "utf8"),
+  );
+  const output = path.join(root, "themes");
+  config.output.directory = "../../themes";
+  config.site.address = { origin: "https://example.org", base: "/notes/" };
+  config.site.commentsOrigin = "https://comments.example.org";
+  config.site.taxonomy = {
+    category: "category",
+    tags: "tags",
+    title: "title",
+    date: "date",
+  };
+  config.publication.entries[0].slug = "中文";
+  const article = path.join(vault, "文章", "起步.md");
+  await fs.writeFile(
+    article,
+    "---\ntitle: 文集起步\ncategory: 开发\ntags: [示例]\ndate: 2026-01-01\n---\n" +
+      (await fs.readFile(article, "utf8")),
+  );
+  const custom = JSON.parse(
+    await fs.readFile(
+      new URL("../../examples/site/folio.theme.json", import.meta.url),
+      "utf8",
+    ),
+  );
+  const build = async (theme, cwd) => {
+    await fs.writeFile(filename, JSON.stringify({ ...config, theme }));
+    const before = await inventory(vault);
+    const { stdout } = await promisify(execFile)(
+      process.execPath,
+      [cli, "build", "--config", filename, "--json"],
+      { cwd, windowsHide: true, timeout: 120000 },
+    );
+    const result = envelopeSchema.parse(JSON.parse(stdout));
+    assert.equal(result.ok, true);
+    assert.deepEqual(await inventory(vault), before);
+    const read = (file) =>
+      fs.readFile(path.join(result.data.siteDirectory, file), "utf8");
+    const home = await read("index.html");
+    const post = await read("中文/index.html");
+    assert.ok(home.includes('data-theme="' + theme.name + '"'));
+    assert.ok(home.includes('href="/notes/%E4%B8%AD%E6%96%87/">文集起步</a>'));
+    for (const page of [
+      "about",
+      "friends",
+      "topics/categories",
+      "topics/tags",
+    ]) {
+      assert.ok(home.includes('href="/notes/' + page + '/"'));
+      assert.ok(
+        (await read(page + "/index.html")).includes(
+          'data-theme="' + theme.name + '"',
+        ),
+      );
+    }
+    assert.match(post, /<h1>文集起步<\/h1>/);
+    assert.ok(post.includes('data-id="fixture-first"'));
+    assert.ok(post.includes('href="/notes/related/"'));
+    assert.ok(post.includes('src="/notes/assets/'));
+    const bundle = JSON.parse(await read("content.bundle.json"));
+    assert.deepEqual(bundle.manifest.theme, theme);
+    assert.doesNotMatch(
+      JSON.stringify(bundle),
+      /私人笔记|标记候选|selected\.config\.json/,
+    );
+    const index = JSON.parse(await read("pagefind/pagefind-entry.json"));
+    assert.equal(
+      Object.values(index.languages).reduce((n, l) => n + l.page_count, 0),
+      3,
+    );
+    const { files } = await readSite(output);
+    return {
+      home,
+      bundle,
+      rss: await read("feed/rss.xml"),
+      routes: files
+        .map((f) => f.path)
+        .filter(
+          (file) => file.endsWith("/index.html") || file === "index.html",
+        ),
+    };
+  };
+  const first = await build(config.theme, root);
+  const second = await build(custom, vault);
+  assert.notEqual(first.bundle.buildId, second.bundle.buildId);
+  assert.deepEqual(first.bundle.documents, second.bundle.documents);
+  assert.deepEqual(
+    first.bundle.manifest.documents,
+    second.bundle.manifest.documents,
+  );
+  assert.deepEqual(first.bundle.assets, second.bundle.assets);
+  assert.deepEqual(first.routes, second.routes);
+  assert.equal(first.rss, second.rss);
+  assert.match(first.home, /article-list list/);
+  assert.match(second.home, /article-list cards/);
+  assert.ok(second.home.includes(custom.settings.homeLabel));
+  const pointer = await fs.readFile(path.join(output, "site.current.json"));
+  await fs.writeFile(
+    filename,
+    JSON.stringify({ ...config, theme: { ...custom, apiVersion: 2 } }),
+  );
+  await assert.rejects(
+    promisify(execFile)(
+      process.execPath,
+      [cli, "build", "--config", filename, "--json"],
+      { cwd: root, windowsHide: true },
+    ),
+    (error) => {
+      const failure = envelopeSchema.parse(JSON.parse(error.stdout));
+      return (
+        error.code === 2 &&
+        failure.effect === "none" &&
+        failure.diagnostics[0].code === "INVALID_CONFIG"
+      );
+    },
+  );
+  assert.deepEqual(
+    await fs.readFile(path.join(output, "site.current.json")),
+    pointer,
+  );
+  console.log(
+    "themes: default → folio, stable routes, articles, assets, RSS, search and comments; incompatible theme kept the last build",
+  );
+}
+await verifyThemeSwitch();
+
 // Retain generated fixtures for diagnosis; never clean up an inferred user path.
 console.log(`Artificial verification output: ${root}`);

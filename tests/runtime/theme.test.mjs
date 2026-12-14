@@ -4,8 +4,15 @@ import {
   sealBundle,
   digestJson,
 } from "../../dist/packages/content-contract/src/bundle.js";
-import { defaultPages } from "../../dist/apps/web/src/theme.js";
+import { renderPages } from "../../dist/apps/web/src/pages.js";
 import { renderRss } from "../../dist/apps/web/src/rss.js";
+import {
+  themeSchema,
+  themeDefaults,
+  initialTheme,
+  themeApiVersion,
+} from "../../dist/packages/content-contract/src/theme.js";
+import { themes } from "../../dist/apps/web/src/theme.js";
 
 function sample({
   article = true,
@@ -72,13 +79,13 @@ test("RSS follows the public article identity, site address and article selectio
   delete bundle.manifest.site.address;
   assert.equal(renderRss(bundle), undefined);
   assert.doesNotMatch(
-    defaultPages(bundle)[0].html,
+    renderPages(bundle)[0].html,
     /application\/rss\+xml|feed\/rss\.xml/,
   );
 });
 
 test("default theme supplies accessible navigation and a title for a headingless document", () => {
-  const pages = defaultPages(sample());
+  const pages = renderPages(sample());
   const home = pages[0].html,
     article = pages[1].html;
   assert.match(home, /<title>测试站点<\/title>/);
@@ -91,7 +98,7 @@ test("default theme supplies accessible navigation and a title for a headingless
   assert.match(home, /bundle-path="\/blog\/pagefind\/" base-url="\/"/);
 });
 test("page-only sites hide the article section; profile and friends are optional and escaped", () => {
-  const pages = defaultPages(
+  const pages = renderPages(
     sample({
       article: false,
       profile: { name: "作者 <b>", bio: "简介", socials: [] },
@@ -106,7 +113,7 @@ test("page-only sites hide the article section; profile and friends are optional
   assert.match(pages.find((p) => p.slug === "friends").html, /友链 &lt;x&gt;/);
   assert.match(pages[1].html, /aria-current="page"[^>]*>没有一级标题的内容/);
   assert.equal(
-    defaultPages(sample()).some((p) => p.slug === "friends"),
+    renderPages(sample()).some((p) => p.slug === "friends"),
     false,
   );
 });
@@ -115,7 +122,7 @@ test("theme honors all configured color modes and does not mutate the public pac
     const bundle = sample({ mode }),
       before = JSON.stringify(bundle);
     assert.match(
-      defaultPages(bundle)[0].html,
+      renderPages(bundle)[0].html,
       new RegExp(`color-scheme:${mode === "system" ? "light dark" : mode}`),
     );
     assert.equal(JSON.stringify(bundle), before);
@@ -130,7 +137,7 @@ test("profile-only and friend-only sites render without article placeholders", (
     const { buildId, ...payload } = sample(site);
     payload.documents = [];
     payload.manifest.documents = [];
-    const pages = defaultPages(sealBundle(payload));
+    const pages = renderPages(sealBundle(payload));
     assert.doesNotMatch(pages[0].html, /<pagefind-|src="[^"]*pagefind/);
     assert.doesNotMatch(pages[0].html, /id="articles"/);
     if (site.profile) assert.match(pages[0].html, /公开资料/);
@@ -140,14 +147,156 @@ test("profile-only and friend-only sites render without article placeholders", (
 
 test("comments are opt-in and mount only on article routes", () => {
   const commentsOrigin = "https://comments.example.org";
-  const [home, article] = defaultPages(sample({ commentsOrigin }));
+  const [home, article] = renderPages(sample({ commentsOrigin }));
   assert.match(article.html, /data-id="entry"/);
   assert.match(article.html, /src="\/blog\/comment-client.js"/);
   for (const page of [
     home,
-    defaultPages(sample())[1],
-    defaultPages(sample({ commentsOrigin, article: false }))[1],
+    renderPages(sample())[1],
+    renderPages(sample({ commentsOrigin, article: false }))[1],
   ])
     assert.doesNotMatch(page.html, /comment-client.js/);
   assert.throws(() => sample({ commentsOrigin: "http://example.org" }));
+});
+
+test("all registered templates implement the current API and strict theme settings", () => {
+  const names = themeSchema.shape.name.options;
+  assert.deepEqual(Object.keys(themes), names);
+  for (const name of names) {
+    const template = themes[name];
+    assert.equal(template.apiVersion, themeApiVersion);
+    assert.equal(typeof template.home, "function");
+    assert.equal(typeof template.document, "function");
+    themeSchema.parse({
+      name,
+      apiVersion: template.apiVersion,
+      settings: themeDefaults[name],
+    });
+    assert.deepEqual(themeSchema.parse(initialTheme(name)), initialTheme(name));
+  }
+  const base = initialTheme("default");
+  for (const invalid of [
+    { name: "../other" },
+    { name: "constructor" },
+    { apiVersion: 0 },
+    { apiVersion: "1" },
+    { url: "https://example.org" },
+    { script: "x" },
+    { settings: {} },
+    ...[
+      { palette: "url(x)" },
+      { articleLayout: "hidden" },
+      { profilePosition: "none" },
+      { fontFamily: "custom" },
+      { fontSize: 13 },
+      { fontSize: 24.5 },
+      { fontSize: "18" },
+      { contentWidth: 961 },
+      { contentWidth: 559 },
+      { homeLabel: "a\nb" },
+      { homeLabel: "a\u2028b" },
+      { homeLabel: "   " },
+      { homeLabel: "一".repeat(49) },
+      { accentColor: "#123456;display:none" },
+      { css: "body{}" },
+    ].map((extra) => ({ settings: { ...base.settings, ...extra } })),
+  ]) {
+    const theme = { ...base, ...invalid };
+    assert.equal(
+      themeSchema.safeParse(theme).success,
+      false,
+      JSON.stringify(theme),
+    );
+    const { buildId, ...payload } = sample();
+    payload.manifest.theme = theme;
+    assert.throws(() => sealBundle(payload));
+  }
+});
+
+test("custom settings control layout and reading styles, never inject markup or select new routes", () => {
+  const original = sample({
+    profile: { name: "作者", bio: "简介", socials: [] },
+    friends: [{ name: "甲", url: "https://example.org" }],
+    commentsOrigin: "https://comments.example.org",
+  });
+  const { buildId, ...payload } = structuredClone(original);
+  const base = renderPages(original);
+  const doc = payload.manifest.documents[0];
+  doc.taxonomy = { category: "笔记", tags: ["记录"] };
+  doc.details = { summary: "自定义摘要", title: "标题 <x>" };
+  doc.title = doc.details.title;
+  const body = payload.documents[0].body;
+  body.children.unshift({
+    type: "heading",
+    depth: 1,
+    children: [{ type: "text", value: "原题" }],
+  });
+  doc.contentHash = digestJson(body);
+  payload.manifest.theme = {
+    name: "folio",
+    apiVersion: 1,
+    settings: {
+      ...original.manifest.theme.settings,
+      contentWidth: 816,
+      fontSize: 20,
+      homeLabel: "<img src=x onerror=alert(1)>",
+      palette: "slate",
+      fontFamily: "sans",
+    },
+  };
+  const bundle = sealBundle(payload);
+  const before = structuredClone(bundle);
+  const pages = renderPages(bundle);
+  assert.deepEqual(bundle, before);
+  assert.deepEqual(
+    pages.map((p) => p.slug),
+    [...base.map((p) => p.slug), "topics/categories", "topics/tags"],
+  );
+  const [home, article] = pages.map((p) => p.html);
+  assert.match(home, /class="masthead"/);
+  assert.match(home, /class="article-list cards"/);
+  assert.match(home, /class="profile-top"/);
+  assert.match(home, /&lt;img src=x onerror=alert\(1\)&gt;/);
+  assert.doesNotMatch(home, /<img src=x/);
+  assert.match(home, /自定义摘要/);
+  assert.match(article, /<h1>标题 &lt;x&gt;<\/h1>/);
+  assert.doesNotMatch(article, /原题/);
+  assert.match(article, /data-id="entry"/);
+  for (const { html } of pages) {
+    assert.match(html, /--reading-width:816px;--reading-size:1.25rem/);
+    assert.match(html, /--body-font:system-ui/);
+    assert.match(html, /--paper:light-dark\(#f6f8fc/);
+    assert.match(html, /href="\/blog\/friends\/"/);
+    assert.match(html, /href="\/blog\/topics\/tags\/"/);
+    assert.match(html, /href="\/blog\/feed\/rss.xml"/);
+  }
+  const settings = payload.manifest.theme.settings;
+  settings.articleLayout = "list";
+  settings.profilePosition = "sidebar";
+  const overridden = renderPages(sealBundle(payload))[0].html;
+  assert.match(overridden, /class="article-list list"/);
+  assert.match(overridden, /class="home-grid with-profile"/);
+});
+
+test("both themes support pages, friends or profiles without articles", () => {
+  for (const name of themeSchema.shape.name.options) {
+    const { buildId, ...payload } = sample({
+      article: false,
+      profile: { name: "作者", bio: "简介", socials: [] },
+      friends: [{ name: "甲", url: "https://example.org" }],
+    });
+    payload.manifest.theme = initialTheme(name);
+    const [home, page, friends] = renderPages(sealBundle(payload));
+    assert.match(home.html, /作者/);
+    assert.match(home.html, /href="\/blog\/entry\/"/);
+    assert.doesNotMatch(home.html, /id="articles"/);
+    assert.match(page.html, /正文/);
+    assert.match(friends.html, /甲/);
+    payload.manifest.documents = [];
+    payload.documents = [];
+    const empty = renderPages(sealBundle(payload));
+    assert.equal(empty.length, 2);
+    assert.doesNotMatch(empty[0].html, /pagefind-input placeholder/);
+    assert.match(empty[0].html, /简介/);
+  }
 });

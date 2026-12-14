@@ -40,13 +40,27 @@ POSIX 写入依赖 /usr/bin/python3 及上述系统工具。POSIX 后端以 0600
 
 从侧边栏或「打开博客面板」命令进入原生标签页。在「文章 → 添加文章」搜索笔记并勾选，回到「博客」点「本地预览」。笔记文件菜单提供选文、文章预览和评论入口，编辑器命令为「管理当前笔记的发布」。按站点设置连接后，在「评论」处理留言。推送成功后自动查询 Pages，待定时每隔 15 秒再查，最多追加 8 次。关闭标签页会停止部署轮询，可重开后手动核对。
 
-在「建站与连接 → 编辑网站资料」维护名称、地址、资料、链接及配色。保存会调用带版本的 `content site`。在「评论 → 评论权限」点「查询全部权限」读取文章状态与公开评论数。批量修改需要配套的管理服务和 `comments articles`。自动检查默认关闭，在设置开启后即使关闭工作台仍按 5、15、30 或 60 分钟的间隔查询。重新保存管理连接后需再次启用。见 [CLI 参数](cli.md#编辑网站资料)。
+在「建站与连接 → 编辑网站资料」维护名称、地址、资料、链接及[网站主题](#自定义网站主题)。保存会调用带版本的 `content site`。在「评论 → 评论权限」点「查询全部权限」读取文章状态与公开评论数。批量修改需要配套的管理服务和 `comments articles`。自动检查默认关闭，在设置开启后即使关闭工作台仍按 5、15、30 或 60 分钟的间隔查询。重新保存管理连接后需再次启用。见 [CLI 参数](cli.md#编辑网站资料)。
 
 从仓库根运行 `pnpm run build` 和 `pnpm run build:obsidian`。后者会运行 `pnpm run typecheck:obsidian` 并将插件安装文件写到 `apps/obsidian-plugin/dist/corkoro`。`pnpm run verify:obsidian` 同时构建 CLI 和插件，验证独立加载、工作台选文、计划、预览和异步操作。CI 另用隔离 Vault 验证桌面包首装、升级、站点资料保存与首页内容。源码安装和本地回归步骤见[插件开发说明](../apps/obsidian-plugin/README.md)。发行包首装、公开网址与站内搜索的验收结果见[图文使用手册](obsidian-plugin-guide.md)。
 
 插件使用配套 CLI 和用户指定的本地 Node。用户显式启动的预览服务会在插件停止预览、卸载或父进程退出时关闭。面板通过配套 CLI 提交和推送。
 
 查看发布差异时，在插件设置填写博客仓库本地目录和已有发布分支。在「博客」点「核对并发布」自动构建并比较。也可以展开「检查、发布计划与高级工具」，点「查看发布差异」复核已有构建。它调用 `pnpm corkoro compare-site --out-dir <目录> --repo <本地仓库根目录> --branch <分支> --json`，读取当前构建和该本地分支。核对新增、更新和「本次移除」，同时检查保留、未变化及冲突文件。用新 Vault 发布到已有站点时，「本次移除」可能包含旧文章及其资源，确认推送并完成 Pages 部署后，旧网址才会下线。核对差异后点击「确认并提交到本地分支」。目标分支须未被任何工作区检出。面板显示基准提交、新提交和快照标识，设置 GitHub 地址后可直接在面板确认推送、查询 Pages 状态。设置页的「测试连接」先检查桌面协议和发行版本，再扫描 Vault。推送结果未知时在博客面板点「核对推送状态」。首次连接和重试步骤见[插件使用指南](obsidian-plugin-guide.md)。
+
+## 自定义网站主题
+
+1. 在 Obsidian 打开「建站与连接 → 编辑网站资料」。切换前可先在「分享与导入主题」生成 JSON，复制留存。只分享主题对象，网站设置和首页题签会随站点公开。
+2. 选择 default 列表或 folio 文集，展开「自定义布局与排版」调整。切换模板保留已填写的值，包括强调色。想采用新模板的整套默认值，点「恢复本主题默认值」。也可以粘贴[示例预设](../examples/site/folio.theme.json)的内容并点「应用到表单」。导入失败时表单保持原样。
+3. 核对题签、配色、字号等选项后点「保存网站资料」。CLI 使用打开表单时的配置版本，发生冲突或结果不明时重新打开核对。保存后点「本地预览」重新构建，旧预览不会自动刷新。上线需另行核对和发布。
+4. 如要回退，重新导入上次留存的主题并保存，或选择 default 后恢复本主题默认值。切换之前的构建仍保留在输出目录，不能直接编辑或发布整个目录。
+
+终端用户可在配置中只替换 `theme` 对象，详见[主题设置表](themes.md#设置与默认值)。也可用带版本的 [content site](cli.md#编辑网站资料) 一次保存网站资料和主题。运行 check 后再 build。下面两条命令用零文章的 folio 样例验证，产物写到仓库内忽略的 `.local/example-sites/pages-only`。
+
+```powershell
+pnpm --silent corkoro check --config "tests/fixtures/vault/网站/pages-only.config.json" --json
+pnpm --silent corkoro build --config "tests/fixtures/vault/网站/pages-only.config.json" --json
+```
 
 ## 站点地址准备
 
@@ -145,7 +159,7 @@ pnpm corkoro build --config "tests/fixtures/vault/网站/selected.config.json" -
 
 成功结果 data.siteDirectory 是唯一应服务或部署的目录，其中 content.bundle.json 是同版本公开内容包，不包含原始私有配置。site.current.json 的摘要清单同时保护内容包、HTML 和搜索文件。不要公开输出根。旧版本与失败目录保留；退出 5 或失去响应后用网站库 readSite 核对。构建支持本页列出的本地卷，使用已安装的工具依赖。
 
-默认主题优先使用映射的标题和简介，其次取正文一级标题或文件名、首个顶层段落的摘要。Pagefind 索引只包含已公开文章和站点页正文，零文档时隐藏搜索。索引失败会阻止切换当前站点。配色通过 theme.settings 中的 colorMode 和 accentColor 调整。
+两款主题都优先使用映射的标题和简介，其次取正文一级标题或文件名、首个顶层段落的摘要。Pagefind 索引只包含已公开文章和站点页正文，零文档时隐藏搜索。索引失败会阻止切换当前站点。外观选项见[自定义网站主题](#自定义网站主题)。
 
 ## 本地预览
 
@@ -192,7 +206,7 @@ process.exitCode = result.exitCode;
 '@ | pnpm exec node --input-type=module
 ```
 
-网站库只读公开包，不需要 Vault 或 Obsidian。当前默认主题提供首页文章摘要、独立作者区、文章与普通页面阅读布局及友链卡片，支持配置配色及 base；完整 build CLI 已交付。Astro 7.4.11 已固定在锁文件，构建复用工具依赖，不另行联网安装。
+网站库只读公开包，不需要 Vault 或 Obsidian。两款内置模板都提供首页文章摘要、作者资料、文章与普通页面阅读布局及友链列表，支持配置外观及 base；完整 build CLI 已交付。Astro 7.4.11 已固定在锁文件，构建复用工具依赖，不另行联网安装。
 
 输出根保留随机版本目录与 site.current.json。`readSite` 验证活动静态文件摘要并返回 siteDirectory / projectDirectory。只服务或上传 siteDirectory，不要公开整个输出根，其中包含旧版本。可用本地静态服务器查看该目录；配置了 base 时服务器须把该目录挂载到相应前缀。也可使用下文的 preview 命令。
 
@@ -358,10 +372,10 @@ node tools/verification/d1-restore.mjs "$sourceSql" "$restoredSql"
 工作流在 push、pull_request 和手动触发时运行。平台任务按锁文件安装、核对 Node、类型检查并执行完整回归，限时 20 分钟。Linux 任务还运行以下检查。
 
 - `pnpm run format:check` 用 Prettier 检查 apps、packages、tests、tools 下的 TypeScript、JavaScript 与 CSS。只对需要调整的文件运行 `pnpm exec prettier --write <文件>`。
-- `pnpm run verify:docs` 先构建，再检查 Git 已登记文档中的本地 Markdown 链接、图片、标题锚点、pnpm 脚本、CLI 示例和 JSON 代码块。CLI 命令和参数以实际 `--help` 为准，[CLI 契约](cli.md) 的用法须覆盖每个命令和选项。JSON 示例的围栏注明 `json config`、`json publication`、`json site`、`json address` 或 `json envelope`，对应共享契约。完整人工配置也要通过结构校验。安装文档中的 Node、pnpm、Obsidian 最低版本、桌面协议及源码包版本与项目配置核对。构建同时校验 SQL 迁移清单。
+- `pnpm run verify:docs` 先构建，再检查 Git 已登记文档中的本地 Markdown 链接、图片、标题锚点、pnpm 脚本、CLI 示例和 JSON 代码块。CLI 命令和参数以实际 `--help` 为准，[CLI 契约](cli.md) 的用法须覆盖每个命令和选项。JSON 示例的围栏注明 `json config`、`json publication`、`json site`、`json theme`、`json address` 或 `json envelope`，对应共享契约。完整人工配置和 examples 中的 `.theme.json` 预设也要通过结构校验。安装文档中的 Node、pnpm、Obsidian 最低版本、桌面协议及源码包版本与项目配置核对。构建同时校验 SQL 迁移清单。
 - 检查不会执行文档中的命令、访问外链、推断语义或验证私人 Vault 内的双链。测试笔记中的故意坏链交给内容测试。新增文件先纳入 Git 再验证。
 
-`pnpm run verify:sites` 要求先执行 `pnpm run build`，复制仓库人工 Vault 到系统临时目录，通过真实 CLI 构建 selected/pages-only，确认空配置和未授权引用返回退出 3；核对输入文件摘要及站点指针清单。临时目录保留供排查，路径打印在结果中，不写真实 Vault。
+`pnpm run verify:sites` 要求先执行 `pnpm run build`，复制仓库人工 Vault 到系统临时目录，通过真实 CLI 构建 selected/pages-only，确认空配置和未授权引用返回退出 3，核对输入文件摘要及站点指针清单。再从不同工作目录对同一批公开材料切换 default 和 folio，检查路由、资源、评论、搜索和 RSS，确认不兼容设置不会覆盖有效站点。临时目录保留供排查，路径打印在结果中，不写真实 Vault。
 
 工作流只有 contents:read 权限，不保留 checkout 凭据，不用 secrets、不部署、不上传产物。PR 代码只在临时托管 runner 上运行，未使用 pull_request_target。固定 Action 来源：[checkout](https://github.com/actions/checkout)、[setup-node](https://github.com/actions/setup-node)、[pnpm/action-setup](https://github.com/pnpm/action-setup)。
 

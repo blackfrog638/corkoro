@@ -10,7 +10,7 @@
 | --- | --- |
 | format / schemaVersion | 固定 corkoro-content / 1；未知版本或字段拒绝 |
 | manifest.site | title、可空 profile、friends、可选 address 与 commentsOrigin；头像替换为资源 ID |
-| manifest.theme | 经过校验的内置 default 主题设置 |
+| manifest.theme | [内置模板名称、可选 API 版本和主题设置](themes.md#可分享的配置)，与配置共用严格校验。题签随包公开，不含外部主题源码 |
 | manifest.documents | id、article/page 类型、已编码单段 route、title、contentHash，文章可含 taxonomy、details，封面以资源 ID 表示 |
 | manifest.assets | id、mediaType、byteLength |
 | documents | id 与 body（root 内容树） |
@@ -26,6 +26,8 @@ AST 是数据，渲染器必须按白名单节点渲染、转义文字与属性�
 读入检查字段结构、文档/资源唯一性、路由冲突、清单与负载一一对应、摘要、base64 规范编码、资源类型与引用闭合；拒绝悬空引用和无引用附件。`readContentBundle` 额外对解码后的资源执行内容白名单验证。只调用 schema 不等于已完成资源内容检查。此协议未规定任意节点的所有父子组合，也未规定最终 HTML 样式；生成端由 CommonMark AST 投影，渲染端仍需按类型处理。
 
 产物不加入源路径、输入配置、停用清单或未选正文。作者主动写进已选正文、公开资料或 URL 的文字会保留，这不是自动隐私脱敏工具。
+
+主题设置按声明写入，未指定的可选值只在渲染时取模板默认值。旧版 default 包无需重封。仅改变主题会改变 buildId，正文摘要、文档身份、路由、资源和 RSS 不变。旧版严格读取器无法识别新主题或字段，读写双方请使用配套版本。
 
 ## 库 API
 

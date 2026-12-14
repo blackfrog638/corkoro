@@ -29,7 +29,7 @@ import {
   diag,
   compareDiagnostics,
 } from "../../../packages/publisher/src/errors.js";
-import { defaultPages } from "./theme.js";
+import { renderPages } from "./pages.js";
 import { renderRss, rssRoute } from "./rss.js";
 import { buildSearch } from "./search.js";
 
@@ -172,12 +172,7 @@ export async function buildSite(
     if (input && (await containsPath(output, input)))
       throw new Failure("OUTPUT_OVERLAP", 3);
     const bundle = captured ?? (await readContentBundle(input!));
-    let pages;
-    try {
-      pages = defaultPages(bundle);
-    } catch {
-      throw new Failure("SITE_ROUTE_UNSUPPORTED", 3);
-    }
+    const pages = renderPages(bundle);
     tx = await openTransaction(path.join(output, "site.current.json"), signal);
     if (tx.leftovers)
       result.diagnostics.push(diag("CLEANUP_PENDING", "warning"));

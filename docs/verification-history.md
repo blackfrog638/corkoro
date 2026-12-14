@@ -2,6 +2,12 @@
 
 以下按当时的版本和环境保留实测结果。当前操作步骤以[运行手册](runbook.md)为准，桌面交互与截图另见[插件手册](obsidian-plugin-guide.md)。
 
+## 自定义网站主题（2026-12-14）
+
+Windows 本地 NTFS，使用人工 Vault 和配套 CLI 对照 default 与 folio。检查带子路径的中文网址、选文、正文与附件、页面、分类标签、RSS、搜索页数和评论挂载 ID。未知主题接口版本退出 2，既有站点指针不变。旧式资料编辑、完整主题替换、版本冲突和重新选文通过真实 CLI 检查。
+
+浏览器在 1280 px 和 390 px 检查两款主题的首页、文章、关于、友链、分类及标签页，页面宽度未溢出。另核对深色大字号文章、零文章主页。两款主题均从 Pagefind 搜索「书店」并跳转到对应子路径的中文文章。打包插件通过模拟 Obsidian 宿主调用真实 CLI 保存并重读。主题控件另在浏览器模拟宿主验证导入、导出、非法字段拒绝与跟随模板默认值。独立解压的桌面包通过安装、升级与失败回滚、选文、主题切换、构建和 HTTP 预览。上述测试使用人工数据，没有在原生 Obsidian 中执行交互验收。
+
 ## 早期 CLI 实现记录（2026-11-12 至 11-14）
 
 2026-11-14 S5 进展：publisher 导出 captureContent(configPath, signal?)，返回只读捕获的公开 bundle、configVersion、outputDirectory、diagnostics；网站 buildSite 首参数可直接接收该 bundle。该入口已接入 build --config <file> [--json]，输出使用配置 output.directory。快照交接及后续单提交设计见 [决策 0012](decisions/0012-build-cli-snapshot-handoff.md)。

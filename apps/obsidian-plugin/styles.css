@@ -439,3 +439,36 @@
   width: var(--checkbox-size, 16px);
   margin: 0;
 }
+.corkoro-theme-editor {
+  padding-block: 12px;
+  border-block: 1px solid var(--background-modifier-border);
+  margin-block-end: 16px;
+}
+.corkoro-theme-editor label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-block: 6px;
+}
+.corkoro-theme-editor summary {
+  cursor: pointer;
+  padding-block: 8px;
+  font-weight: var(--font-medium);
+}
+.corkoro-theme-editor :is(select, input) {
+  max-width: 100%;
+}
+.corkoro-theme-editor textarea {
+  display: block;
+  width: 100%;
+  resize: vertical;
+  font-family: var(--font-monospace);
+}
+.corkoro-theme-editor button {
+  margin: 8px 8px 0 0;
+}
+.corkoro-theme-editor p[role="status"]:empty {
+  display: none;
+}

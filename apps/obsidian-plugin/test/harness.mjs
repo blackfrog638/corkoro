@@ -6,7 +6,7 @@ import { runInNewContext } from "node:vm";
 
 // Load the shipped CommonJS plugin in isolation. Only the Obsidian host and,
 // for deterministic race tests, the CLI process boundary are substituted.
-export async function loadBundle(vault, execute) {
+export async function loadBundle(vault, execute, host = {}) {
   class FileSystemAdapter {
     getBasePath() {
       return vault;
@@ -27,6 +27,7 @@ export async function loadBundle(vault, execute) {
           Plugin: class {},
           PluginSettingTab: class {},
           FileSystemAdapter,
+          ...host,
         };
       }
       assert.ok(isBuiltin(id), `Unbundled dependency: ${id}`);

@@ -2,6 +2,7 @@ import { Modal, Notice, Setting } from "obsidian";
 import type CorkoroPlugin from "./main.js";
 import { siteEditorSchema } from "../../../packages/content-contract/src/index.js";
 import { runCli, describeDiagnostics } from "./cli.js";
+import { themeEditor } from "./theme-editor.js";
 
 export async function editSite(plugin: CorkoroPlugin) {
   const ctx = await plugin.selectionContext().catch(() => null);
@@ -24,7 +25,10 @@ export async function editSite(plugin: CorkoroPlugin) {
       t.setValue(value).setPlaceholder(hint);
       input.setAttribute("aria-label", label);
     });
-    return () => input.value.trim();
+    // A single-line input strips line breaks. A theme-only edit must leave
+    // existing profile text and other untouched fields byte-for-byte intact.
+    const displayed = input.value;
+    return () => (input.value === displayed ? value : input.value.trim());
   };
   const title = field(root, "网站名称", site.title);
   const origin = field(
@@ -34,18 +38,7 @@ export async function editSite(plugin: CorkoroPlugin) {
     "https://example.org",
   );
   const base = field(root, "网站子路径", site.address?.base ?? "/", "/blog/");
-  let colorMode = theme.settings.colorMode;
-  new Setting(root).setName("主题模式").addDropdown((d) =>
-    d
-      .addOptions({ system: "跟随系统", light: "浅色", dark: "深色" })
-      .setValue(colorMode)
-      .onChange((v) => {
-        colorMode = v as typeof colorMode;
-      }),
-  );
-  const accent = field(root, "主题强调色", theme.settings.accentColor);
-  root.querySelector<HTMLInputElement>('input[aria-label="主题强调色"]')!.type =
-    "color";
+  const readTheme = themeEditor(root, theme);
   const profile = root.createEl("details");
   profile.open = !!site.profile;
   profile.createEl("summary", { text: "作者与社交链接" });
@@ -74,7 +67,9 @@ export async function editSite(plugin: CorkoroPlugin) {
       const read = () => ({
         label: label(),
         url: url(),
-        ...(desc?.() ? { description: desc() } : {}),
+        ...(desc && (desc() || item?.description === "")
+          ? { description: desc() }
+          : {}),
       });
       items.add(read);
       row.createEl("button", { text: "移除" }).onclick = () => {
@@ -100,12 +95,14 @@ export async function editSite(plugin: CorkoroPlugin) {
       .setButtonText("保存网站资料")
       .setCta()
       .onClick(async () => {
+        const appearance = readTheme();
+        if (!appearance) return;
         const data = siteEditorSchema.safeParse({
           title: title(),
           address: origin()
             ? { origin: origin().replace(/\/$/, ""), base: base() || "/" }
             : null,
-          theme: { colorMode, accentColor: accent() },
+          theme: appearance,
           profile:
             name() || bio() || avatar() || socials().length
               ? {
