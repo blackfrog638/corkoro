@@ -56,7 +56,7 @@ inspect/check/plan/build 对所有输入只读；init 明确创建配置，conte
 
 单配置的 site 与 theme 字段也要经运行时校验。文章和页面的 ID/路由需检查冲突；配置内只提取允许的公开资料，不拷贝整份 JSON。没有文章但有站点页、个人资料或友链时可以构建，完全没有内容时不回退全库构建。
 
-首版只有 Corkoro 自带的 default 主题，通过配置设置配色模式和强调色。主题版本跟随工具版本。第三方主题、外部 CSS、布局覆盖和用户组件接口暂不实现，未来若需要再设计。
+当前只有 Corkoro 自带的 default 主题，通过配置设置配色模式和强调色。主题版本跟随工具版本。第三方主题、外部 CSS、布局覆盖和扩展应用尚未开放。后续分工见 [ADR 0030](decisions/0030-theme-extension-boundaries.md)，实施计划见[当前待办](roadmap.md#当前待办)。
 
 主题与公共渲染职责、可选 site.address 地址契约见 [ADR 0010](decisions/0010-site-address-and-theme-boundaries.md)。地址校验及内容包传递、公共正文渲染与默认主题已实现；静态搜索已接入，完整 build CLI 已实现。
 

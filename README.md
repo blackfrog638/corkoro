@@ -25,7 +25,7 @@ CLI 支持检查与选择内容、生成公开内容包、构建 Astro 站点与
 - [发布范围协议](docs/publication.md)与[CLI 契约](docs/cli.md)
 - [命令状态机、反例与证明边界](docs/state-machine.md)
 - [七命令结果协议](docs/cli-protocol.md)与[配置事务规则](docs/config-transactions.md)
-- [开发计划与待确定事项](docs/roadmap.md)和[历史验收记录](docs/verification-history.md)
+- [开发计划](docs/roadmap.md) · [当前待办](docs/roadmap.md#当前待办) · [历史验收记录](docs/verification-history.md)
 - [本地开发和运维说明](docs/runbook.md)
 
 ## 目录
