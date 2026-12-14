@@ -23,6 +23,31 @@ def io_error(number, *, committing=False, operation=None):
     reply(code="IO_ERROR", error=errno.errorcode.get(number), operation=operation)
 
 
+def valid_carrier(st):
+    return stat.S_ISREG(st.st_mode) and st.st_nlink == 1 and st.st_size == 0
+
+
+def open_carrier(slots, name):
+    flags = os.O_RDWR | os.O_NOFOLLOW | os.O_NONBLOCK
+    existing = None
+    try:
+        lock = os.open(name, flags | os.O_CREAT | os.O_EXCL, 0o600, dir_fd=slots)
+    except (FileExistsError, FileNotFoundError):
+        # Concurrent first use on APFS can report ENOENT during creation.
+        # Only reuse a verified peer file. Never create again or retry flock.
+        existing = os.stat(name, dir_fd=slots, follow_symlinks=False)
+        if not valid_carrier(existing):
+            return None
+        lock = os.open(name, flags, dir_fd=slots)
+    opened = os.fstat(lock)
+    if not valid_carrier(opened) or (
+        existing is not None and not os.path.samestat(existing, opened)
+    ):
+        os.close(lock)
+        return None
+    return lock
+
+
 def open_lock_files(parent_fd, name, directory_flags, linux):
     # Keep native lookups relative to pinned directories. The stage labels
     # distinguish lookup errors from a failed flock without exposing paths.
@@ -51,10 +76,8 @@ def open_lock_files(parent_fd, name, directory_flags, linux):
                     return
         # Native lookup preserves filename equivalence for concurrent init.
         operation = "open-carrier"
-        lock = os.open(name, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW | os.O_NONBLOCK,
-                       0o600, dir_fd=slots)
-        st = os.fstat(lock)
-        if not stat.S_ISREG(st.st_mode) or st.st_nlink != 1 or st.st_size:
+        lock = open_carrier(slots, name)
+        if lock is None:
             reply(code="UNSAFE_TRANSACTION_STATE")
             return
         operation = "flock"

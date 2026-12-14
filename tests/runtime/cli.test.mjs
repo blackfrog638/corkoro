@@ -134,6 +134,82 @@ test(
 );
 
 test(
+  "POSIX first-use lookup can only reuse a valid carrier and still takes the real lock",
+  { skip: !["linux", "darwin"].includes(process.platform) },
+  async (t) => {
+    const s = await sandbox(t);
+    const helper = path.join(
+      repo,
+      "dist/packages/publisher/native/posix-transaction.py",
+    );
+    // Reproduce APFS returning ENOENT to a competing creator. Everything
+    // after that one syscall, including the other process's flock, is real.
+    function probe(target, error = "ENOENT") {
+      const output = execFileSync(
+        "/usr/bin/python3",
+        [
+          "-I",
+          "-c",
+          `import errno, os, runpy, sys
+from unittest.mock import patch
+helper, name, error = sys.argv[1:]
+original = os.open
+def open_file(path, flags, *args, **kwargs):
+    if path == name and flags & os.O_CREAT:
+        if open_file.called:
+            raise AssertionError("unexpected second creation attempt")
+        open_file.called = True
+        raise OSError(getattr(errno, error), "private path", name)
+    return original(path, flags, *args, **kwargs)
+open_file.called = False
+with patch("os.open", open_file):
+    runpy.run_path(helper, run_name="__main__")
+assert open_file.called`,
+          helper,
+          path.basename(target),
+          error,
+        ],
+        {
+          input: JSON.stringify({ path: target }) + '\n{"action":"lock"}\n',
+          encoding: "utf8",
+        },
+      );
+      const replies = output
+        .trim()
+        .split("\n")
+        .map((line) => JSON.parse(line));
+      assert.equal(replies.length, 2);
+      assert.deepEqual(replies[0], { status: "supported" });
+      return replies[1];
+    }
+    const owner = await openTransaction(s.config);
+    try {
+      assert.deepEqual(probe(s.config), { code: "CONFIG_BUSY" });
+    } finally {
+      await owner.close();
+    }
+    assert.deepEqual(probe(s.config), { status: "ready" });
+    for (const error of ["EIO", "EACCES", "ENOSPC", "ENOENT"]) {
+      const target = error === "ENOENT" ? s.config + ".missing" : s.config;
+      assert.deepEqual(probe(target, error), {
+        code: "IO_ERROR",
+        error,
+        operation: "open-carrier",
+      });
+    }
+    const slots = path.join(path.dirname(s.config), ".corkoro-state", "slots");
+    const carrier = path.join(slots, path.basename(s.config));
+    await fs.link(carrier, carrier + ".alias");
+    assert.deepEqual(probe(s.config), { code: "UNSAFE_TRANSACTION_STATE" });
+    assert.deepEqual((await fs.readdir(slots)).sort(), [
+      "main.json",
+      "main.json.alias",
+    ]);
+    await assert.rejects(fs.stat(s.config), { code: "ENOENT" });
+  },
+);
+
+test(
   "POSIX detects replacement of the locked parent before commit",
   {
     skip: !["darwin", "linux"].includes(process.platform),

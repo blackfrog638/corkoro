@@ -204,7 +204,7 @@ process.exitCode = result.exitCode;
 
 手工编辑器/同步软件不得与命令同时写同一配置。锁忙立即返回 CONFIG_BUSY，不自动重试；不要删除 .corkoro-state 锁载体。进程退出后 OS 释放锁，可重用遗留载体。事务目录被扫描和发布规则排除；旧临时文件不自动重放，给 CLEANUP_PENDING，需人工确认后清理。
 
-多个进程同时初始化同一个配置时，只有一个可以创建配置。其他进程遇到 CONFIG_BUSY 或 CONFIG_EXISTS 时先重读配置。若 POSIX 辅助程序报告 IO_ERROR，诊断会在可用时附带阶段（support、install-state、lock、commit）和系统错误名，便于区分卷探测、目录创建、锁操作和提交失败。提交结果未知时仍先重读，不能据此自动重试。
+多个进程同时初始化同一个配置时，只有一个可以创建配置。其他进程遇到 CONFIG_BUSY 或 CONFIG_EXISTS 时先重读配置。若 POSIX 辅助程序报告 IO_ERROR，诊断会在可用时附带阶段（support、install-state、lock、commit）、操作和系统错误名。例如 `lock open-carrier failed (ENOENT)` 表示无法取得锁文件，不能据此判定已有进程持锁。提交结果未知时仍先重读，不能自动重试。
 
 退出 5/effect=unknown 或无响应时，先 list/读取配置，再决定是否重试。130 仅表示已知提交前取消。已提交后取消不回滚。效果、错误和恢复详见 [结果协议](cli-protocol.md)与[事务规则](config-transactions.md)。尚未验证断电耐久性，也不保证恶意本地进程并发替换路径时安全。
 
@@ -371,6 +371,6 @@ node tools/verification/d1-restore.mjs "$sourceSql" "$restoredSql"
 
 bundle.test.mjs 另验证公开正文树、内容摘要与引用闭合、零文章站点、确定性重建、部分撤回、只读输入、校验与转换共享捕获字节、输出锁竞争、失去响应后的重读/幂等重试、暂存后进程退出、提交前取消、硬链接拒绝、父目录持锁行为及输出 junction 被替换后仍绑定原目标。生成内容包不代表网站已通过渲染或 UI 验收。
 
-三平台执行共用写入测试，并按操作系统验证持锁目录改名行为。正文、资源的哈希验证与抽象模型检查分别报告。
+三平台执行共用写入测试，包括五个写入者同时安装事务目录标记、核对胜出者的配置，以及持锁目录改名。两种 APFS 卷分别在 16 个新目录内运行双进程初始化。POSIX 测试还模拟首次打开锁文件失败，验证真实互斥、载体复用和异常分类。正文、资源的哈希验证与抽象模型检查分别报告。
 
 在仓库根运行 `pnpm run build`，再运行 `node --test tests/runtime/comments.test.mjs`。测试在内存 SQLite 上执行完整迁移清单，通过 D1 风格的语句适配器验证匿名提交、审核状态隔离、文章隔离、可选邮箱和分页。全量 `pnpm test` 包含此用例。同一用例文件通过 Worker fetch 入口发送标准 Request，并核验状态码和 JSON。限流使用测试绑定。恢复测试还会用临时端口启动本地服务并检查两个接口。
