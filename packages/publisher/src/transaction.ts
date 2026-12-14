@@ -96,7 +96,12 @@ export async function openTransaction(input: string, signal?: AbortSignal) {
         committing ? "COMMIT_UNKNOWN" : "TRANSACTION_UNSUPPORTED",
         committing ? 5 : 4,
       );
-    let r: { status?: string; code?: string; error?: unknown };
+    let r: {
+      status?: string;
+      code?: string;
+      error?: unknown;
+      operation?: unknown;
+    };
     try {
       r = JSON.parse(line.value);
       if (
@@ -124,8 +129,17 @@ export async function openTransaction(input: string, signal?: AbortSignal) {
       r.code === "IO_ERROR" &&
       typeof r.error === "string" &&
       /^E[A-Z0-9]{1,31}$/.test(r.error)
-    )
-      throw new Failure(r.code, 4, `Transaction ${phase} failed (${r.error})`);
+    ) {
+      const detail =
+        typeof r.operation === "string" && /^[a-z-]{1,20}$/.test(r.operation)
+          ? " " + r.operation
+          : "";
+      throw new Failure(
+        r.code,
+        4,
+        `Transaction ${phase}${detail} failed (${r.error})`,
+      );
+    }
     if (r.code) throw new Failure(r.code, r.code === "COMMIT_UNKNOWN" ? 5 : 4);
     return r;
   };

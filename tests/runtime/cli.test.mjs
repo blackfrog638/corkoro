@@ -595,6 +595,13 @@ test("configuration conflict, precommit cancellation and absent-only creation pr
 });
 
 test("simultaneous initializers never overwrite each other", async (t) => {
+  // APFS first-use races can depend on the order of the native lookups.
+  // Every trial runs with a fresh directory and must pass independently.
+  const rounds = process.platform === "darwin" ? 16 : 1;
+  for (let i = 0; i < rounds; i++) await checkConcurrentInit(t);
+});
+
+async function checkConcurrentInit(t) {
   const s = await sandbox(t);
   const results = await Promise.all([init(s), init(s)]);
   assert.equal(results.filter((r) => r.effect === "committed").length, 1);
@@ -611,7 +618,7 @@ test("simultaneous initializers never overwrite each other", async (t) => {
     (await run(["content", "list", "--config", s.config])).data.entries.length,
     0,
   );
-});
+}
 
 test("competing staged initializers install one marker and commit only the winner's config", async (t) => {
   const s = await sandbox(t);

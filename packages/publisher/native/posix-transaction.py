@@ -15,12 +15,57 @@ def reply(**fields):
     print(json.dumps(fields), flush=True)
 
 
-def io_error(number, *, committing=False):
+def io_error(number, *, committing=False, operation=None):
     if committing and number == errno.EIO:
         reply(code="COMMIT_UNKNOWN")
         return
     # Do not return exception strings: they may include a private path.
-    reply(code="IO_ERROR", error=errno.errorcode.get(number))
+    reply(code="IO_ERROR", error=errno.errorcode.get(number), operation=operation)
+
+
+def open_lock_files(parent_fd, name, directory_flags, linux):
+    # Keep native lookups relative to pinned directories. The stage labels
+    # distinguish lookup errors from a failed flock without exposing paths.
+    operation = "open-state"
+    try:
+        state_fd = os.open(".corkoro-state", directory_flags, dir_fd=parent_fd)
+        operation = "mkdir-slots"
+        try:
+            os.mkdir("slots", 0o700, dir_fd=state_fd)
+        except FileExistsError:
+            pass
+        operation = "open-slots"
+        slots = os.open("slots", directory_flags, dir_fd=state_fd)
+        if any(os.fstat(fd).st_dev != os.fstat(parent_fd).st_dev for fd in (state_fd, slots)):
+            reply(code="TRANSACTION_UNSUPPORTED")
+            return
+        if linux:
+            # ext4 can enable case folding per directory (FS_IOC_GETFLAGS).
+            import array
+            operation = "check-flags"
+            flags = array.array("l", [0])
+            for fd in (slots, parent_fd):
+                fcntl.ioctl(fd, 0x80006601 | (flags.itemsize << 16), flags)
+                if flags[0] & 0x40000000:
+                    reply(code="TRANSACTION_UNSUPPORTED")
+                    return
+        # Native lookup preserves filename equivalence for concurrent init.
+        operation = "open-carrier"
+        lock = os.open(name, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW | os.O_NONBLOCK,
+                       0o600, dir_fd=slots)
+        st = os.fstat(lock)
+        if not stat.S_ISREG(st.st_mode) or st.st_nlink != 1 or st.st_size:
+            reply(code="UNSAFE_TRANSACTION_STATE")
+            return
+        operation = "flock"
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            reply(code="CONFIG_BUSY")
+            return
+        return state_fd
+    except OSError as exc:
+        io_error(exc.errno, operation=operation)
 
 
 def supported(directory):
@@ -83,36 +128,8 @@ def commit():
         request = json.loads(input())
     if request.get("action") != "lock":
         return
-    state_fd = os.open(".corkoro-state", directory_flags, dir_fd=parent_fd)
-    # Native lookup preserves the volume's filename equivalence rules, even
-    # for a concurrent init where the actual target does not exist yet.
-    try:
-        os.mkdir("slots", 0o700, dir_fd=state_fd)
-    except FileExistsError:
-        pass
-    slots = os.open("slots", directory_flags, dir_fd=state_fd)
-    if any(os.fstat(fd).st_dev != os.fstat(parent_fd).st_dev for fd in (state_fd, slots)):
-        reply(code="TRANSACTION_UNSUPPORTED")
-        return
-    if linux:
-        # ext4 can enable case folding per directory (FS_IOC_GETFLAGS).
-        import array
-        flags = array.array("l", [0])
-        for fd in (slots, parent_fd):
-            fcntl.ioctl(fd, 0x80006601 | (flags.itemsize << 16), flags)
-            if flags[0] & 0x40000000:
-                reply(code="TRANSACTION_UNSUPPORTED")
-                return
-    lock = os.open(name, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW | os.O_NONBLOCK,
-                   0o600, dir_fd=slots)
-    st = os.fstat(lock)
-    if not stat.S_ISREG(st.st_mode) or st.st_nlink != 1 or st.st_size:
-        reply(code="UNSAFE_TRANSACTION_STATE")
-        return
-    try:
-        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-    except BlockingIOError:
-        reply(code="CONFIG_BUSY")
+    state_fd = open_lock_files(parent_fd, name, directory_flags, linux)
+    if state_fd is None:
         return
     reply(status="ready")
     request = json.loads(input())
