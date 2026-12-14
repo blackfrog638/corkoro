@@ -134,6 +134,82 @@ test(
 );
 
 test(
+  "POSIX first-use lookup can only reuse a valid carrier and still takes the real lock",
+  { skip: !["linux", "darwin"].includes(process.platform) },
+  async (t) => {
+    const s = await sandbox(t);
+    const helper = path.join(
+      repo,
+      "dist/packages/publisher/native/posix-transaction.py",
+    );
+    // Reproduce APFS returning ENOENT to a competing creator. Everything
+    // after that one syscall, including the other process's flock, is real.
+    function probe(target, error = "ENOENT") {
+      const output = execFileSync(
+        "/usr/bin/python3",
+        [
+          "-I",
+          "-c",
+          `import errno, os, runpy, sys
+from unittest.mock import patch
+helper, name, error = sys.argv[1:]
+original = os.open
+def open_file(path, flags, *args, **kwargs):
+    if path == name and flags & os.O_CREAT:
+        if open_file.called:
+            raise AssertionError("unexpected second creation attempt")
+        open_file.called = True
+        raise OSError(getattr(errno, error), "private path", name)
+    return original(path, flags, *args, **kwargs)
+open_file.called = False
+with patch("os.open", open_file):
+    runpy.run_path(helper, run_name="__main__")
+assert open_file.called`,
+          helper,
+          path.basename(target),
+          error,
+        ],
+        {
+          input: JSON.stringify({ path: target }) + '\n{"action":"lock"}\n',
+          encoding: "utf8",
+        },
+      );
+      const replies = output
+        .trim()
+        .split("\n")
+        .map((line) => JSON.parse(line));
+      assert.equal(replies.length, 2);
+      assert.deepEqual(replies[0], { status: "supported" });
+      return replies[1];
+    }
+    const owner = await openTransaction(s.config);
+    try {
+      assert.deepEqual(probe(s.config), { code: "CONFIG_BUSY" });
+    } finally {
+      await owner.close();
+    }
+    assert.deepEqual(probe(s.config), { status: "ready" });
+    for (const error of ["EIO", "EACCES", "ENOSPC", "ENOENT"]) {
+      const target = error === "ENOENT" ? s.config + ".missing" : s.config;
+      assert.deepEqual(probe(target, error), {
+        code: "IO_ERROR",
+        error,
+        operation: "open-carrier",
+      });
+    }
+    const slots = path.join(path.dirname(s.config), ".corkoro-state", "slots");
+    const carrier = path.join(slots, path.basename(s.config));
+    await fs.link(carrier, carrier + ".alias");
+    assert.deepEqual(probe(s.config), { code: "UNSAFE_TRANSACTION_STATE" });
+    assert.deepEqual((await fs.readdir(slots)).sort(), [
+      "main.json",
+      "main.json.alias",
+    ]);
+    await assert.rejects(fs.stat(s.config), { code: "ENOENT" });
+  },
+);
+
+test(
   "POSIX detects replacement of the locked parent before commit",
   {
     skip: !["darwin", "linux"].includes(process.platform),
@@ -595,6 +671,13 @@ test("configuration conflict, precommit cancellation and absent-only creation pr
 });
 
 test("simultaneous initializers never overwrite each other", async (t) => {
+  // APFS first-use races can depend on the order of the native lookups.
+  // Every trial runs with a fresh directory and must pass independently.
+  const rounds = process.platform === "darwin" ? 16 : 1;
+  for (let i = 0; i < rounds; i++) await checkConcurrentInit(t);
+});
+
+async function checkConcurrentInit(t) {
   const s = await sandbox(t);
   const results = await Promise.all([init(s), init(s)]);
   assert.equal(results.filter((r) => r.effect === "committed").length, 1);
@@ -610,6 +693,81 @@ test("simultaneous initializers never overwrite each other", async (t) => {
   assert.equal(
     (await run(["content", "list", "--config", s.config])).data.entries.length,
     0,
+  );
+}
+
+test("competing staged initializers install one marker and commit only the winner's config", async (t) => {
+  const s = await sandbox(t);
+  const parent = path.dirname(s.config);
+  const writers = 5;
+  const ready = Promise.withResolvers();
+  const locking = Promise.withResolvers();
+  let staged = 0;
+  let installed = 0;
+  // Hold each writer after observing a missing state directory. All of them
+  // must now try to install their own marker, regardless of process timing.
+  const open = fs.open;
+  t.mock.method(fs, "open", async (file, ...args) => {
+    if (path.basename(file) === "marker.json" && args[0] === "wx") {
+      if (++staged === writers) ready.resolve();
+      await ready.promise;
+    }
+    return open(file, ...args);
+  });
+  // Also race first use of the native lock carrier instead of letting one
+  // process create it while the other processes are still staging markers.
+  const readFile = fs.readFile;
+  t.mock.method(fs, "readFile", async (file, ...args) => {
+    const bytes = await readFile(file, ...args);
+    if (path.basename(file) === "marker.json") {
+      if (++installed === writers) locking.resolve();
+      await locking.promise;
+    }
+    return bytes;
+  });
+  const outputs = Array.from({ length: writers }, (_, i) =>
+    path.join(s.root, "out-" + i),
+  );
+  const results = await Promise.all(
+    outputs.map((outDir) =>
+      execute({
+        command: "init",
+        source: s.vault,
+        config: s.config,
+        outDir,
+        format: "obsidian-markdown",
+      })
+        // A preflight error must not strand the other writers at the barrier.
+        .finally(() => {
+          ready.resolve();
+          locking.resolve();
+        }),
+    ),
+  );
+  const detail = JSON.stringify(results.map((r) => r.diagnostics));
+  assert.equal(staged, writers, detail);
+  assert.equal(installed, writers, detail);
+  const winner = results.findIndex((r) => r.effect === "committed");
+  assert.notEqual(winner, -1, detail);
+  for (const [i, result] of results.entries()) {
+    if (i === winner) {
+      assert.equal(result.exitCode, 0, detail);
+      continue;
+    }
+    assert.equal(result.effect, "none", detail);
+    assert.equal(result.exitCode, 4, detail);
+    assert.ok(
+      ["CONFIG_BUSY", "CONFIG_EXISTS"].includes(result.diagnostics[0].code),
+      detail,
+    );
+  }
+  const config = configSchema.parse(parseJson(await fs.readFile(s.config)));
+  assert.equal(path.resolve(parent, config.output.directory), outputs[winner]);
+  assert.deepEqual(config.publication.entries, []);
+  assert.ok(
+    !(await fs.readdir(parent)).some((name) =>
+      name.startsWith(".corkoro-init-"),
+    ),
   );
 });
 
