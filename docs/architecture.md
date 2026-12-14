@@ -56,7 +56,7 @@ inspect/check/plan/build 对所有输入只读；init 明确创建配置，conte
 
 单配置的 site 与 theme 字段也要经运行时校验。文章和页面的 ID/路由需检查冲突；配置内只提取允许的公开资料，不拷贝整份 JSON。没有文章但有站点页、个人资料或友链时可以构建，完全没有内容时不回退全库构建。
 
-配置可选 default 和 folio。公共层准备导航、摘要、地址与正文，内置模板通过 Theme API v1 取得展示数据。可以分享经过严格校验的主题 JSON。模板随工具发行，不加载外部代码或样式。见[主题开发指南](themes.md)、[职责划分](decisions/0030-theme-extension-boundaries.md)和[版本决策](decisions/0031-theme-api.md)。
+构建工具时从 apps/web/src/themes 自动生成主题清单和模板注册表。默认包含 default 和 folio。公共层准备导航、摘要、地址与正文，内置模板通过 Theme API v1 取得展示数据。可以分享经过严格校验的主题 JSON。模板随工具发行，不加载外部代码或样式。见[主题开发指南](themes.md)、[职责划分](decisions/0030-theme-extension-boundaries.md)和[版本决策](decisions/0031-theme-api.md)。
 
 主题与公共渲染职责、可选 site.address 地址契约见 [ADR 0010](decisions/0010-site-address-and-theme-boundaries.md)。地址校验及内容包传递、公共正文渲染与默认主题已实现；静态搜索已接入，完整 build CLI 已实现。
 

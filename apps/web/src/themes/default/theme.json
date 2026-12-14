@@ -1,0 +1,15 @@
+{
+  "apiVersion": 1,
+  "label": "默认 · Default",
+  "defaults": {
+    "colorMode": "system",
+    "accentColor": "#3b82f6",
+    "articleLayout": "list",
+    "profilePosition": "sidebar",
+    "fontFamily": "sans",
+    "palette": "natural",
+    "contentWidth": 740,
+    "fontSize": 17,
+    "homeLabel": "文字与记录"
+  }
+}

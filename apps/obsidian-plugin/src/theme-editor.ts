@@ -4,16 +4,12 @@ import {
   themeApiVersion,
   themeDefaults,
   themeLimits,
+  themeLabels,
   themeSchema,
   type Theme,
   type ThemeName,
   type ThemeSettings,
 } from "../../../packages/content-contract/src/theme.js";
-
-const names: Record<ThemeName, string> = {
-  default: "默认 · Default",
-  folio: "文集 · Folio",
-};
 
 export function themeEditor(host: HTMLElement, original: Theme) {
   const root = host.createDiv({ cls: "corkoro-theme-editor" });
@@ -32,7 +28,7 @@ export function themeEditor(host: HTMLElement, original: Theme) {
       control.createEl("option", { text: title }).value = value;
     return control;
   }
-  const name = select(root, "网站主题", names);
+  const name = select(root, "网站主题", themeLabels);
   const mode = select(root, "主题模式", {
     system: "跟随系统",
     light: "浅色",

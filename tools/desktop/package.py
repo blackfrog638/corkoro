@@ -28,7 +28,15 @@ tracked = subprocess.check_output([
     "apps/api/src/*.ts", "tools/cli/src/*.ts", "packages/publisher/native",
     "apps/api/migrations/*.sql", "docs/assets/obsidian-plugin",
 ], cwd=root).decode().split("\0")
-for source in filter(None, tracked):
+# Include locally added themes before git add. Never glob dist, which may
+# still contain compiled files for a theme removed since the last build.
+themes = "apps/web/src/themes/"
+sources = {s for s in tracked if s and not s.startswith(themes)}
+sources.update(p.relative_to(root).as_posix() for p in (root / themes).glob("*/**/*.ts")
+               if not p.relative_to(root / themes).parts[0].startswith("."))
+sources.update(("apps/web/src/themes.generated.ts",
+                "packages/content-contract/src/theme-catalog.generated.ts"))
+for source in sorted(sources):
     if source.endswith(".d.ts"):
         continue
     if source.startswith("docs/"):

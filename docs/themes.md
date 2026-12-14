@@ -43,11 +43,17 @@
 
 ## 贡献内置模板
 
-1. 按[共享主题契约](../packages/content-contract/src/theme.ts)注册名称与完整默认值，在[插件编辑器](../apps/obsidian-plugin/src/theme-editor.ts)提供显示名称。新模板应优先复用现有设置。增加设置时同步运行时结构、展示控件、预设示例和兼容性测试。不要在解析时补写缺省值，否则旧内容包摘要会改变。
-2. 实现 [ThemeV1](../apps/web/src/theme-api.ts)，在[模板表](../apps/web/src/theme.ts)注册。参考 folio 的首页、公共阅读布局与[样式](../apps/web/src/theme-styles.ts)。`apiVersion` 必须与工具支持的主题接口一致，具体实现版本随桌面包发行。
+在 Corkoro 源码的 `apps/web/src/themes/` 中，每个主题占一个目录。先复制 [folio 的入口](../apps/web/src/themes/folio/index.ts)、[清单](../apps/web/src/themes/folio/theme.json)和[样式](../apps/web/src/themes/folio/styles.css)到新目录，例如 `sakura/`。保留原目录，修改副本即可。目录名直接作为配置的 `theme.name`。不要把整个源码目录放进 Vault。
+
+1. 修改 `theme.json`。`label` 是插件显示名，须唯一。`apiVersion` 取 1，`defaults` 填全上表九个字段。目录名以小写英文字母开头，后续可用小写字母、数字和连字符，最长 48 个字符。保留 default 供初始化使用。主题根目录忽略点开头的条目，其余条目都按主题校验。
+2. 在 `index.ts` 默认导出符合 [ThemeLayout](../apps/web/src/theme-api.ts) 的对象。可以复用[公共列表和阅读布局](../apps/web/src/theme-parts.ts)。可选的 `styles.css` 会附加到公共样式后面，直接内嵌到页面。文件名区分大小写。扫描时只读取清单和样式，编译后模板拥有普通工具源码的权限，接入前须审查来源。
 3. `home` 接收站点标题、已解析设置、排序后的文章和作者区。文章含稳定 ID、标题、已加部署前缀的 URL、摘要、可选日期和封面地址及分类标签。保留全部文章链接和已配置的作者区，无文章时不生成空列表。
 4. `document` 同时支持 article 和 page。保留正文、返回首页、分类标签和启用的评论。可选 `friends` 缺省时使用公共友链列表。导航、搜索、分类标签索引、订阅入口、最终路由和公共页面框架由[渲染层](../apps/web/src/pages.ts)生成。
 5. 仅以 Html 结尾的视图字段是已生成的 HTML 片段。其余文字、链接和属性用[公共转义函数](../apps/web/src/render.ts)处理，不再拼接 base。模板样式是工具自带的固定代码。禁止读取 Vault、配置原文、环境凭据和未选择材料，或让主题决定公开范围。当前不提供新静态资源加载接口。
+
+运行 `pnpm run typecheck` 生成注册表并检查模板。运行 `pnpm run package:desktop` 重新构建 CLI 与插件，安装同一包的两个组件后，在「网站主题」选择新名称。仅在本机测试时无需 git add，提交时需包含整个新主题目录。自动生成的两个 `*.generated.ts` 文件由工具管理，不要手改或提交。
+
+移除自定义主题前，先在旧版中切换到保留的主题并保存。移出该目录后重新构建。若配置仍引用缺失的主题，校验会拒绝，需恢复原主题或手动更正配置。使用新增主题的配置和内容包需要包含相同主题的工具构建。相同版本号的自制包也可能含有不同主题，请保留对应源码与安装包。
 
 ## 兼容性检查
 

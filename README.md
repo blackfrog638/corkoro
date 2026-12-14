@@ -8,7 +8,7 @@
 
 CLI 支持检查与选择内容、生成公开内容包、构建 Astro 站点与 Pagefind 索引，以及在本地预览。发布时，`deploy` 将快照提交到指定的本地博客分支，`upload:site` 推送核对过的提交，`status` 查询 GitHub Pages 部署记录。评论公开 HTTP 接口与数据层已在 Node 和本地 SQLite 验收，管理 CLI 支持列出、批准和拒绝待审评论，以及本地 SQLite 评论备份与恢复。Cloudflare 预览环境已通过真实 Worker/D1 的提交、审核与限流验收，并完成独立 D1 备份恢复演练。文章页可通过 site.commentsOrigin 启用评论列表和待审提交表单。
 
-源码版 0.13.0 提供原生博客工作台、可筛选的文章列表、网站资料编辑器和可选的待审提醒，可在「博客」「文章」「评论」间切换，从笔记菜单进入预览，并核对整站变化。插件使用站点自己的评论服务地址和管理凭据，支持在 Obsidian 中审核、隐藏和恢复留言，按文章设置评论权限，并保存管理连接。运行 `pnpm run package:desktop` 打包，同一发行包中的插件与 CLI 配套使用。
+源码版 0.14.0 提供原生博客工作台、可筛选的文章列表、网站资料编辑器和可选的待审提醒，可在「博客」「文章」「评论」间切换，从笔记菜单进入预览，并核对整站变化。插件使用站点自己的评论服务地址和管理凭据，支持在 Obsidian 中审核、隐藏和恢复留言，按文章设置评论权限，并保存管理连接。运行 `pnpm run package:desktop` 打包，同一发行包中的插件与 CLI 配套使用。
 
 **下载 [0.10.0 桌面发行包](https://github.com/blackfrog638/corkoro/releases/tag/obsidian-0.10.0)。** 包内附插件、配套 CLI 和图文手册。安装程序会为所选 Vault 配置运行路径。[安装步骤](tools/desktop/INSTALL.md)
 
@@ -48,7 +48,7 @@ CLI、发布核心、站点和 API 由根包统一编译。Obsidian 插件通过
 
 真实文章、关于页、头像和配置保存在用户 Vault。一个 `corkoro.config.json` 内含发布清单、个人资料、友链及主题设置，通过 CLI `--config` 引用。配置路径字段相对配置目录，文章清单中的 source 相对源根目录。构建只读输入；init/content 可显式创建或修改指定配置。
 
-Corkoro 提供 default 列表与 folio 文集两款内置主题，支持[自定义布局、排版与配色](docs/runbook.md#自定义网站主题)，可以在插件中分享和导入主题 JSON。构建生成内容包、Astro 站点项目和静态网站，输出位于 Vault 外且可完全重建。用户无需维护或修改生成的站点项目；部署上传已生成的产物。Obsidian 插件收集配置、调用 CLI 和展示本地结果。依赖分析及发布规则在核心维护。人工测试样例和示例配置可以放在本仓库。
+Corkoro 提供 default 列表与 folio 文集两款内置主题，支持[自定义布局、排版与配色](docs/runbook.md#自定义网站主题)，可以在插件中分享和导入主题 JSON。源码构建会[自动识别新增的主题目录](docs/themes.md#贡献内置模板)。构建生成内容包、Astro 站点项目和静态网站，输出位于 Vault 外且可完全重建。用户无需维护或修改生成的站点项目；部署上传已生成的产物。Obsidian 插件收集配置、调用 CLI 和展示本地结果。依赖分析及发布规则在核心维护。人工测试样例和示例配置可以放在本仓库。
 
 陌生 Vault 的目标流程为 `inspect → init → content add/list → check → plan → build → preview → deploy`。初始化不选择文章；文章只有配置的 publication.entries 中 `publish: true` 的条目进入构建；关于页通过 site.pages 显式选择，资料和友链直接写在 site 中。没有文章但有页面或资料也可构建。扫描到的公开属性只是候选线索。用户显式运行 `content sync` 或为指定配置、源目录和属性启用[桌面属性选文](docs/runbook.md#桌面属性选文)后，布尔属性才会同步到清单。单独构建不会自动同步，引用也不会公开其他笔记。
 

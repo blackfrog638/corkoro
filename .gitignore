@@ -28,3 +28,7 @@ backups/
 *.db
 .obsidian/
 .corkoro-state/
+
+# Theme registries generated before TypeScript compilation
+/apps/web/src/themes.generated.ts
+/packages/content-contract/src/theme-catalog.generated.ts

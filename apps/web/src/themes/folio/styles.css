@@ -1,0 +1,74 @@
+.shell {
+  max-width: 1024px;
+}
+.site-header {
+  border-bottom: 3px double var(--line);
+}
+.brand {
+  letter-spacing: 0.06em;
+}
+.brand::before {
+  border: 0;
+  border-radius: 0;
+  transform: rotate(45deg);
+}
+main {
+  padding-top: 32px;
+}
+.masthead {
+  text-align: center;
+  padding-block: clamp(24px, 4vw, 56px);
+  margin-bottom: 32px;
+  border-bottom: 1px solid var(--line);
+}
+.masthead h1 {
+  font-size: clamp(2.3rem, 6vw, 4.75rem);
+  margin: 0;
+  letter-spacing: 0.035em;
+}
+.masthead .eyebrow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  letter-spacing: 0.28em;
+}
+.masthead .eyebrow::before,
+.masthead .eyebrow::after {
+  content: "";
+  width: 36px;
+  border-top: 2px solid var(--accent);
+}
+.profile-top .profile {
+  border: none;
+  padding-top: 0;
+}
+.cards .article-row {
+  background: color-mix(in srgb, var(--surface) 45%, var(--paper));
+  border-radius: 0;
+}
+.article-number {
+  font-family: Georgia, serif;
+  font-style: italic;
+  font-size: 1rem;
+}
+.prose h1 {
+  border-bottom: 3px double var(--line);
+  padding-bottom: 0.65em;
+}
+.prose h2 {
+  border-inline-start: 4px solid var(--accent);
+  padding-inline-start: 14px;
+}
+.friend-list li {
+  border-radius: 0;
+  border-width: 1px 0;
+}
+@media (max-width: 760px) {
+  .masthead {
+    padding-top: 8px;
+  }
+  .profile-top {
+    margin-bottom: 32px;
+  }
+}

@@ -12,6 +12,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadBundle } from "./harness.mjs";
+import { themeLabels } from "../../../dist/packages/content-contract/src/theme.js";
 
 // Only model host controls used by the installed settings tab and site dialog.
 // The plugin reads a real Vault configuration and saves through the actual CLI.
@@ -217,6 +218,10 @@ test("installed theme editor imports only valid presets, previews form defaults 
   assert.deepEqual((await saved()).theme, fields);
   await open();
   const theme = get("网站主题");
+  assert.deepEqual(
+    theme.options.map((item) => [item.value, item.text]),
+    Object.entries(themeLabels),
+  );
   theme.value = "default";
   theme.onchange();
   assert.equal(get("首页题签").value, "工作室");

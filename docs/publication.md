@@ -89,7 +89,7 @@ Vault 内单个配置文件的 publication.entries 是当前站点唯一的文�
 }
 ```
 
-顶层 schemaVersion、source、publication、site、theme、output 均必填。source.format 为 markdown 或 obsidian-markdown。publication 只包含 entries，不再支持 file。site 的 address、commentsOrigin 和 taxonomy 可选，title、profile、pages、friends 必填；允许 profile 为 null、pages/friends 为空。theme.name 接受 default 或 folio。所有对象拒绝未知字段及不支持的版本。
+顶层 schemaVersion、source、publication、site、theme、output 均必填。source.format 为 markdown 或 obsidian-markdown。publication 只包含 entries，不再支持 file。site 的 address、commentsOrigin 和 taxonomy 可选，title、profile、pages、friends 必填；允许 profile 为 null、pages/friends 为空。theme.name 必须是当前工具构建中已注册的主题目录名，标准包包括 default 和 folio。所有对象拒绝未知字段及不支持的版本。
 
 配置文件路径相对调用者工作目录；配置中的文件路径相对配置文件目录。文章 entry.source 相对 source.root。site.pages[].source、profile.avatar 等路径相对配置目录，并必须解析到 source.root 内的文件。输出目录不得与源目录或资源根目录相同或互为祖先，也不能包含配置文件。配置允许位于源目录内，但不能被文章/页面/附件选择公开。
 

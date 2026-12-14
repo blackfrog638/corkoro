@@ -40,3 +40,5 @@ export interface ThemeV1 {
     items: readonly { name: string; url: string; description?: string }[],
   ): string;
 }
+
+export type ThemeLayout = Omit<ThemeV1, "apiVersion" | "styles">;

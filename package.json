@@ -8,9 +8,9 @@
     "node": ">=24.22.1 <27"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.json && node tools/build-assets.mjs",
-    "typecheck": "tsc -p tsconfig.json --noEmit",
-    "typecheck:obsidian": "tsc -p apps/obsidian-plugin/tsconfig.json",
+    "build": "node tools/discover-themes.mjs && tsc -p tsconfig.json && node tools/build-assets.mjs",
+    "typecheck": "node tools/discover-themes.mjs && tsc -p tsconfig.json --noEmit",
+    "typecheck:obsidian": "node tools/discover-themes.mjs && tsc -p apps/obsidian-plugin/tsconfig.json",
     "build:obsidian": "pnpm run typecheck:obsidian && node apps/obsidian-plugin/build.mjs",
     "package:desktop": "pnpm run build && pnpm run build:obsidian && python tools/desktop/package.py",
     "verify:obsidian": "pnpm run build && pnpm run build:obsidian && node --test apps/obsidian-plugin/test/*.test.mjs",

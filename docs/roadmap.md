@@ -33,7 +33,7 @@
 | 外部输入与选文 | 扫描陌生 Vault、空清单初始化、手动选文、显式属性同步、稳定 ID 和版本受控的站点设置 | [发布范围](publication.md)、[配置事务](config-transactions.md) |
 | 公开内容 | 引用诊断、附件校验、可解释计划和确定性内容包。引用不能扩大授权 | [内容包](content-bundle.md)、[引用规则](decisions/0008-readonly-reference-planning.md)、[图片与文字](decisions/0023-import-compatibility.md) |
 | 网站 | 生成 Astro 项目和静态网站，提供内置主题、站点页、个人资料、友链、分类标签、Pagefind 搜索和配置地址后的 RSS | [站点实施记录](site-implementation-plan.md)、[文章属性](decisions/0021-article-details.md) |
-| 用户自定义主题 | 共用 Theme API v1 的 default 和 folio，支持在 Vault 配置或插件中切换模板、自定义排版与配色、导入和分享严格校验的 JSON 预设。旧配置继续使用 default | [操作](runbook.md#自定义网站主题)、[开发指南与兼容性检查](themes.md)、[决策](decisions/0031-theme-api.md) |
+| 用户自定义主题 | 共用 Theme API v1 的 default 和 folio，支持在 Vault 配置或插件中切换模板、自定义排版与配色、导入和分享严格校验的 JSON 预设。旧配置继续使用 default，构建时自动识别独立主题目录 | [操作](runbook.md#自定义网站主题)、[开发指南与兼容性检查](themes.md)、[决策](decisions/0031-theme-api.md) |
 | 发布 | 本地预览、差异核对、显式提交与推送、GitHub Pages 状态查询。上传和上线分开确认 | [快照](decisions/0014-deployment-snapshot.md)、[文章比较](decisions/0022-article-review.md) |
 | 评论 | 独立公开与管理 Worker、D1、匿名待审、审核、隐藏、按文章开关、批量管理及本地 SQLite 备份与恢复 | [评论服务](../apps/api/README.md)、[环境边界](decisions/0026-comment-deployment.md) |
 | 桌面 | 原生 Obsidian 工作台、文章筛选、网站资料编辑、发布核对、评论收件箱和可选提醒 | [交互设计](../apps/obsidian-plugin/DESIGN.md)、[用户手册](obsidian-plugin-guide.md)、[配套版本](decisions/0029-desktop-release.md) |

@@ -1,0 +1,15 @@
+{
+  "apiVersion": 1,
+  "label": "文集 · Folio",
+  "defaults": {
+    "colorMode": "system",
+    "accentColor": "#b54a2d",
+    "articleLayout": "cards",
+    "profilePosition": "top",
+    "fontFamily": "serif",
+    "palette": "warm",
+    "contentWidth": 680,
+    "fontSize": 18,
+    "homeLabel": "个人文集"
+  }
+}
