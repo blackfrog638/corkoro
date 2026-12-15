@@ -5,82 +5,122 @@ const picker = document.querySelector("#picker");
 const hour = document.querySelector("#hour");
 const live = document.querySelector("#live");
 const presets = [...document.querySelectorAll("[data-hour]")];
+const header = document.querySelector("header");
 
 // Quiet the center as text scrolls past the sun or moon. The margins stay in motion.
 const sky = document.querySelector(".sky");
 function softenSky() {
+  const progress = Math.min(
+    1,
+    Math.max(0, scrollY / Math.min(280, innerHeight * 0.32)),
+  );
+  sky.style.setProperty("--focus", progress * progress * (3 - 2 * progress));
   sky.style.setProperty(
     "--reading",
     Math.max(0, Math.min(1, scrollY / 90)) * 0.84,
   );
 }
 window.addEventListener("scroll", softenSky, { passive: true });
+window.addEventListener("resize", softenSky);
 softenSky();
 
 // Hour, zenith, middle, horizon, and paper.
-// Two stops at the same hour keep paper and ink on the same side of twilight.
+// Twilight has its own intermediate colours, independent of sun/moon visibility.
 const colors = [
   [0, "121e34", "243751", "34435b", "171f2b"],
   [4, "23304c", "3d5069", "685d69", "202633"],
-  [5.5, "505777", "725a71", "ae6e65", "2a2a37"],
-  [5.5, "acb2cd", "dbb4b6", "ef9e83", "fff6ee"],
-  [5.75, "a1aec9", "f0c1af", "ffad7b", "fff8f1"],
-  [6.5, "c5d2e2", "ffdecc", "ffc68d", "fffaf3"],
+  [4.75, "203e72", "465590", "925588", "292f59"],
+  [5.2, "2b4e85", "494985", "8b3e6c", "373465"],
+  [5.25, "6086b7", "8187b8", "bb6783", "8b739b"],
+  [5.35, "719ed1", "b4c4ec", "ffadc0", "ffe1bb"],
+  [5.5, "83addb", "c2d3f1", "ffb8c7", "fff0cc"],
+  [5.9, "92bce2", "d5e0f8", "ffc5bd", "fff2de"],
+  [6.5, "accfeb", "ede1ec", "ffd4b1", "fff8e8"],
   [9, "c5ddeb", "f5eddf", "ffe3c3", "fcfaf6"],
   [12, "bbd9eb", "e6f1f6", "f5f4eb", "fbfbf9"],
   [15, "c2d9e7", "f5efe1", "ffdeb9", "fcfaf6"],
-  [17, "d1cddd", "ffd6bc", "ffb07d", "fff8f0"],
-  [18, "b0aecb", "f9b69b", "fc905e", "fff6ed"],
-  [18.5, "acacce", "e6a8a0", "f28e67", "fff5eb"],
-  [18.5, "515371", "775a6f", "b46d63", "2d2835"],
-  [19, "495575", "645776", "96646a", "282836"],
+  [17, "b5d1e7", "ffe1ce", "ffb074", "fff8eb"],
+  [18, "92b3dd", "e6ccdf", "ffa57e", "ffe5ae"],
+  [18.5, "799ed4", "cebfe9", "ff9188", "ffda9e"],
+  [18.65, "719acf", "b7b6e4", "ff99a1", "ffce9e"],
+  [18.75, "6185bb", "8983b8", "c36880", "8e7099"],
+  [18.8, "2a4983", "49447f", "8d375e", "352d5e"],
+  [19.25, "213d72", "474581", "8e446c", "24294d"],
   [20, "273654", "425171", "675e75", "202634"],
   [24, "121e34", "243751", "34435b", "171f2b"],
 ];
-function paintColors(t) {
+function paletteAt(t) {
   const i = colors.findIndex(([hour]) => hour > t);
   const from = colors[i - 1];
   const to = colors[i];
   const k = (t - from[0]) / (to[0] - from[0]);
-  const names = ["zenith", "middle", "horizon", "paper"];
-  names.forEach((name, index) => {
+  return from.slice(1).map((hex, index) => {
     const channels = [0, 2, 4].map((start) => {
-      const a = parseInt(from[index + 1].slice(start, start + 2), 16);
+      const a = parseInt(hex.slice(start, start + 2), 16);
       const b = parseInt(to[index + 1].slice(start, start + 2), 16);
       return Math.round(a + (b - a) * k);
     });
-    root.style.setProperty("--" + name, "rgb(" + channels.join(" ") + ")");
+    return "rgb(" + channels.join(" ") + ")";
   });
+}
+
+// Signed hours from the nearer twilight midpoint (05:15 or 18:45).
+function daylightOffset(minutes) {
+  return Math.min(minutes - 315, 1125 - minutes) / 60;
 }
 
 function paintSky(minutes) {
   const t = minutes / 60;
-  paintColors(t);
+  const [zenith, middle, horizon, paper] = paletteAt(t);
+  // Only the reading column lingers in the previous light. Fade it out
+  // outside twilight so the original sky stays visible throughout the day.
+  const light = daylightOffset(minutes);
+  const veil = Math.max(0, 1 - Math.abs(light - 0.04) / 0.48);
+  const delay = 5 * Math.min(1, veil * 2);
+  const [readingTop, readingMiddle, readingHorizon, readingPaper] = paletteAt(
+    (minutes - delay) / 60,
+  );
+  const readingLight = daylightOffset(minutes - 5);
+  const twilight = Math.max(0, 1 - Math.abs(readingLight) / 0.72);
   const daylight = t >= 5.5 && t < 18.5;
   const angle = Math.PI * (daylight ? (t - 5.5) / 13 : ((t + 5.5) % 24) / 11);
   const height = Math.sin(angle);
   const x = 50 + 38 * Math.sin((Math.cos(angle) * Math.PI) / 2);
   const strength = Math.min(1, 5 * height);
   const vars = {
+    zenith,
+    middle,
+    horizon,
+    "sky-paper": paper,
+    veil: Math.min(1, veil * 1.35),
+    "reading-top": readingTop,
+    "reading-middle": readingMiddle,
+    "reading-horizon": readingHorizon,
+    "reading-paper": readingPaper,
+    // The warm band follows the sun, even briefly after it sets.
+    glow: Math.max(0, Math.min(1, (light + 0.95) / 0.7, (2 - light) / 1.5)),
+    rose: Math.max(0, Math.min(1, (readingLight + 0.02) / 0.16)),
+    "sun-side": t < 12 ? "88%" : "12%",
+    twilight: twilight * 100 + "%",
+    sunlight: Math.max(0, Math.min(1, light + 0.5)),
+    contrast: Math.max(0, 1 - Math.abs(readingLight) * 1.6) * 100 + "%",
     x: x + "%",
     // Flatten the arc overhead to keep the disk clear of article titles.
     drop: 1 - height,
-    tilt: x - 50 + "deg",
+    tilt: -28 + 10 * Math.cos(angle) + "deg",
     lift: 4 * Math.sin((t * Math.PI) / 6) + "%",
     bank: 1 + 0.2 * Math.cos((t * Math.PI) / 4),
     flight: (t < 12 ? 18 : 76) + 3 * Math.sin((t * Math.PI) / 6) + "%",
     flock: daylight ? 0.57 * Math.min(strength, Math.abs(t - 12) * 1.5) : 0,
     day: daylight ? strength : 0,
     night: daylight ? 0 : strength,
-    ink: daylight ? "#36322e" : "#f1eee8",
-    muted: daylight ? "#575451" : "#d0d6df",
-    accent: daylight ? "#874423" : "#ffd4aa",
-    halo: daylight ? "#fff1d984" : "#cec5ed10",
-    rim: daylight ? "#fffdf4" : "#dacfe963",
-    cloud: daylight ? "#fffaf0" : "#b1afd34a",
-    shade: daylight ? "#c7b8bf" : "#7883ae40",
+    halo: daylight
+      ? `rgb(255 241 217 / ${0.52 * strength})`
+      : `rgb(206 197 237 / ${0.06 * strength})`,
   };
-  root.classList.toggle("night", !daylight);
+  // The text changes polarity once, five minutes after the outer sky.
+  root.classList.toggle("night", readingLight < 0);
+  header.classList.toggle("night", light < 0);
   for (const [key, value] of Object.entries(vars))
     root.style.setProperty("--" + key, value);
   const digits = (n) => String(n).padStart(2, "0");

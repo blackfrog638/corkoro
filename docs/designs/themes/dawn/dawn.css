@@ -3,16 +3,54 @@
   --zenith: #c5d6e2;
   --middle: #f6e5d7;
   --horizon: #ffdebc;
-  --paper: #fcfaf6;
-  --ink: #37332f;
-  --muted: #706961;
-  --accent: #9a522c;
-  --rule: color-mix(in srgb, var(--ink) 15%, transparent);
+  --sky-paper: #fcfaf6;
+  --contrast: 0%;
+  --twilight: 0%;
+  --sunlight: 1;
   --serif:
     Georgia, "Songti SC", "Noto Serif SC", "Source Han Serif SC", STSong,
     SimSun, serif;
   --hero: clamp(370px, 30vw, 480px);
   --column: 790px;
+}
+@property --ink {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #36322e;
+}
+@property --muted {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #575451;
+}
+@property --accent {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #874423;
+}
+:root,
+header {
+  --surface: #fff5ed;
+  --paper: color-mix(in srgb, var(--sky-paper), var(--surface) var(--contrast));
+  --ink: color-mix(
+    in srgb,
+    #36322e,
+    color-mix(in srgb, black, #23111b var(--twilight)) var(--contrast)
+  );
+  --muted: color-mix(in srgb, #575451, black var(--contrast));
+  --accent: color-mix(in srgb, #874423, black var(--contrast));
+  --rule: color-mix(in srgb, var(--ink) 15%, transparent);
+}
+:root.night,
+header.night {
+  --surface: #2a2937;
+  --ink: color-mix(
+    in srgb,
+    #f1eee8,
+    color-mix(in srgb, white, #fff5dc var(--twilight)) var(--contrast)
+  );
+  --muted: color-mix(in srgb, #d0d6df, white var(--contrast));
+  --accent: color-mix(in srgb, #ffd4aa, white var(--contrast));
 }
 * {
   box-sizing: border-box;
@@ -72,13 +110,55 @@ p {
 
 /* Keep one sky behind every page, with softer contrast under the text. */
 .sky {
+  --daylight: calc(var(--sunlight) * 100%);
+  --warmth: calc(var(--glow, 0) * 100%);
+  --rim: color-mix(
+    in srgb,
+    color-mix(in srgb, #dacfe963, #fffdf4 var(--daylight)),
+    #ffe1bd var(--warmth)
+  );
+  --cloud: color-mix(
+    in srgb,
+    color-mix(in srgb, #b1afd34a, #fffaf0 var(--daylight)),
+    #ff967fbd var(--warmth)
+  );
+  --shade: color-mix(
+    in srgb,
+    color-mix(in srgb, #7883ae40, #c7b8bf var(--daylight)),
+    #805ba0 var(--warmth)
+  );
   --y: calc(clamp(92px, 12vh, 106px) + min(51vh, 490px) * var(--drop, 0.5));
+}
+.sky,
+.sky::before,
+.sky::after {
   --wash: linear-gradient(
     var(--zenith),
-    color-mix(in srgb, var(--middle) 54%, var(--paper)) 44%,
-    color-mix(in srgb, var(--horizon) 36%, var(--paper)) 80%,
-    color-mix(in srgb, var(--horizon) 24%, var(--paper))
+    color-mix(
+        in srgb,
+        var(--middle) calc(54% + var(--warmth) * 0.32),
+        var(--sky-paper)
+      )
+      44%,
+    color-mix(
+        in srgb,
+        var(--horizon) calc(36% + var(--warmth) * 0.36),
+        var(--sky-paper)
+      )
+      calc(80% - var(--warmth) * 0.11),
+    color-mix(
+      in srgb,
+      var(--horizon) calc(24% - var(--warmth) * 0.12),
+      var(--sky-paper)
+    )
   );
+  --blush: radial-gradient(
+    ellipse 53% 19% at var(--sun-side, 50%) 61%,
+    rgb(255 113 114 / calc(0.44 * var(--glow, 0) * var(--rose, 0))),
+    transparent
+  );
+}
+.sky {
   position: fixed;
   z-index: -1;
   inset: 0;
@@ -90,13 +170,32 @@ p {
       var(--halo, #ffe7bdab),
       transparent
     ),
-    var(--wash);
+    var(--blush), var(--wash);
 }
+.sky::before,
 .sky::after {
+  --zenith: var(--reading-top);
+  --middle: var(--reading-middle);
+  --horizon: var(--reading-horizon);
+  --sky-paper: var(--reading-paper);
+  background: var(--blush), var(--wash);
   content: "";
   position: absolute;
   inset: 0;
-  background: var(--wash);
+}
+.sky::before {
+  opacity: var(--veil, 0);
+  mask-image:
+    linear-gradient(transparent, #0003 60px, #000d 140px, black 205px),
+    radial-gradient(
+      ellipse max(72vw, var(--column)) 160% at center,
+      black 32%,
+      #000d 53%,
+      transparent 82%
+    );
+  mask-composite: intersect;
+}
+.sky::after {
   opacity: var(--reading, 0);
   mask-image: linear-gradient(
     to right,
@@ -104,6 +203,24 @@ p {
     black max(13%, 50% - var(--column) / 2),
     black min(87%, 50% + var(--column) / 2),
     transparent min(97%, 50% + var(--column) / 2 + 96px)
+  );
+}
+.reading-light {
+  display: none;
+}
+[data-page="article"] .reading-light {
+  display: block;
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  background-color: var(--surface);
+  opacity: calc(var(--focus, 0) * 0.46);
+  mask-image: radial-gradient(
+    ellipse max(65vw, 760px) 180% at center,
+    black 26%,
+    #000e 49%,
+    #0005 72%,
+    transparent 92%
   );
 }
 .grain {
@@ -122,7 +239,7 @@ p {
     black
   );
 }
-.night .stars circle:nth-child(3n) {
+.stars circle:nth-child(3n) {
   animation: glimmer 5.5s ease-in-out infinite alternate;
 }
 @keyframes glimmer {
@@ -143,7 +260,7 @@ p {
   position: absolute;
   inset: 0;
 }
-.orb :is(circle, path),
+.sun circle,
 .clouds path {
   vector-effect: non-scaling-stroke;
 }
@@ -156,16 +273,17 @@ p {
   inset: -135%;
   background: radial-gradient(
     closest-side,
-    #fff8df8c,
-    #ffdda538 50%,
+    #fff8dfb0,
+    color-mix(in srgb, #ffd48a54, #ff6575ad var(--warmth)) 32%,
+    color-mix(in srgb, #ffda9924, #ff67894a var(--warmth)) 58%,
     transparent
   );
   opacity: var(--day, 1);
 }
 .moon {
   opacity: var(--night, 0);
-  filter: drop-shadow(0 0 12px #ffebae38);
-  transform: rotate(var(--tilt, 0deg)) scale(0.94);
+  filter: drop-shadow(0 0 7px #fff0bd50);
+  transform: rotate(var(--tilt, -28deg));
 }
 .clouds {
   --fade: black 30%, #0006 54%, transparent 83%;
@@ -260,6 +378,7 @@ p {
 
 /* Site navigation and the optional time preview. */
 header {
+  color: var(--ink);
   position: absolute;
   inset: clamp(20px, 2.3vw, 32px) 0 auto;
   width: min(86%, 1240px);
@@ -291,12 +410,11 @@ nav a,
   stroke-width: 1.55;
   stroke-linecap: round;
 }
-.night-mark,
-.night .day-mark {
-  display: none;
+.night-mark {
+  opacity: calc(1 - var(--sunlight));
 }
-.night .night-mark {
-  display: block;
+.day-mark {
+  opacity: var(--sunlight);
 }
 #time {
   font:
@@ -356,7 +474,7 @@ dialog {
   left: 0;
   top: calc(100% + 10px);
   padding: 18px 22px 10px;
-  width: min(306px, 100%);
+  width: min(336px, 100%);
   font-size: 14px;
 }
 .picker-row {
@@ -402,7 +520,7 @@ dialog {
 }
 .presets button {
   min-height: 40px;
-  padding: 0 4px;
+  padding: 0 2px;
 }
 .presets [aria-pressed="true"],
 .filters [aria-pressed="true"] {
@@ -498,8 +616,9 @@ figure svg {
   display: block;
   border-radius: 5px;
 }
-.night :is(.cover, figure svg, .profile svg) {
-  filter: brightness(0.8) saturate(0.85);
+:is(.cover, figure svg, .profile svg) {
+  filter: brightness(calc(0.8 + 0.2 * var(--sunlight)))
+    saturate(calc(0.85 + 0.15 * var(--sunlight)));
 }
 [data-page="home"]:not([data-sample="plain"]) article:has(.cover) {
   grid-template-columns: minmax(0, 1fr) 25%;
@@ -684,9 +803,14 @@ body:not([data-page="home"]) .masthead p {
 [data-page="archive"] article h2 {
   font-size: 20px;
 }
-[data-page="article"],
 [data-page="about"] {
   --column: 664px;
+}
+[data-page="article"] {
+  --column: 808px;
+}
+[data-page="article"] :is(main, footer) {
+  width: min(var(--column), 100% - clamp(28px, 8vw, 72px));
 }
 [data-page="article"] article {
   display: block;
@@ -705,7 +829,7 @@ body:not([data-page="home"]) .masthead p {
   padding-bottom: clamp(30px, 4vw, 54px);
 }
 .masthead .cover {
-  width: min(86vw, 880px);
+  width: min(92vw, 880px);
   margin-top: clamp(24px, 3vw, 40px);
 }
 [data-page="article"] .summary {
@@ -1273,6 +1397,18 @@ dialog form:focus-within {
   }
   .socials {
     font-size: 12px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .reading-light {
+    transition: background-color 360ms ease;
+  }
+  :root,
+  header {
+    transition:
+      --ink 160ms ease-in-out,
+      --muted 160ms ease-in-out,
+      --accent 160ms ease-in-out;
   }
 }
 @media (prefers-reduced-motion: reduce) {

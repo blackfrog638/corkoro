@@ -14,36 +14,34 @@
       <div class="orb">
         <svg class="sun" viewBox="0 0 100 100">
           <defs>
-            <linearGradient id="sunlight" x1=".18" y1="0" x2=".64" y2="1">
-              <stop stop-color="#fffdf1" stop-opacity=".9" />
-              <stop offset=".6" stop-color="#ffe4ab" stop-opacity=".48" />
-              <stop offset="1" stop-color="#f6b477" stop-opacity=".15" />
+            <linearGradient id="sunlight" x2="0" y2="1">
+              <stop stop-color="#fffef0" stop-opacity=".88" />
+              <stop offset="1" stop-color="#fff8cd" stop-opacity=".6" />
             </linearGradient>
-            <linearGradient id="solar-rim" x1=".22" y1="0" x2=".62" y2="1">
-              <stop stop-color="#cc8450" stop-opacity=".72" />
-              <stop offset=".62" stop-color="#dc9258" stop-opacity=".42" />
-              <stop offset="1" stop-color="#fff9df" stop-opacity=".85" />
+            <linearGradient id="solar-rim" x2="0" y2="1">
+              <stop stop-color="#fffef3" />
+              <stop offset=".58" stop-color="#fffcdd" stop-opacity=".8" />
+              <stop offset="1" stop-color="#fff6d6" stop-opacity=".15" />
             </linearGradient>
           </defs>
           <circle
             cx="50"
             cy="50"
-            r="48"
+            r="39"
             fill="url(#sunlight)"
             stroke="url(#solar-rim)"
           />
         </svg>
         <svg class="moon" viewBox="0 0 100 100">
           <defs>
-            <linearGradient id="moonlight" x1="0" y1=".7" x2=".74" y2=".3">
-              <stop stop-color="#fff5d4" stop-opacity=".7" />
-              <stop offset="1" stop-color="#fffaea" stop-opacity=".12" />
+            <linearGradient id="moonlight">
+              <stop stop-color="#fff8d9" />
+              <stop offset="1" stop-color="#fff6d9" stop-opacity=".48" />
             </linearGradient>
           </defs>
           <path
-            d="M32 7a46 46 0 1 0 54 71A48 48 0 0 1 32 7Z"
+            d="M50 6A44 44 0 0 0 50 94A23 44 0 0 1 50 6Z"
             fill="url(#moonlight)"
-            stroke="#fff5d4e6"
           />
         </svg>
       </div>
@@ -131,6 +129,7 @@
         <path d="M115 6q4-1 8 2 3-4 10-5-7 3-9 7h-2q-3-3-7-4Z" />
       </svg>
       <div class="grain"></div>
+      <div class="reading-light"></div>
     </div>
 
     <header>
@@ -181,9 +180,11 @@
         </div>
         <input type="range" id="hour" min="0" max="1439" step="1" value="390" />
         <div class="picker-row presets">
+          <button data-hour="5.6">05:36</button>
           <button data-hour="6.25">06:15</button>
           <button data-hour="12">12:00</button>
           <button data-hour="17.75">17:45</button>
+          <button data-hour="18.8">18:48</button>
           <button data-hour="22">22:00</button>
         </div>
       </section>
