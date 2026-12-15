@@ -1,0 +1,862 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Dawn</title>
+    <link rel="stylesheet" href="dawn.css" />
+    <script defer src="sky.js"></script>
+    <script defer src="journal.js"></script>
+  </head>
+  <body>
+    <div class="sky" aria-hidden="true">
+      <svg class="stars" width="100%" height="100%"></svg>
+      <div class="orb">
+        <svg class="sun" viewBox="0 0 100 100">
+          <defs>
+            <linearGradient id="sunlight" x1=".18" y1="0" x2=".64" y2="1">
+              <stop stop-color="#fffdf1" stop-opacity=".9" />
+              <stop offset=".6" stop-color="#ffe4ab" stop-opacity=".48" />
+              <stop offset="1" stop-color="#f6b477" stop-opacity=".15" />
+            </linearGradient>
+            <linearGradient id="solar-rim" x1=".22" y1="0" x2=".62" y2="1">
+              <stop stop-color="#cc8450" stop-opacity=".72" />
+              <stop offset=".62" stop-color="#dc9258" stop-opacity=".42" />
+              <stop offset="1" stop-color="#fff9df" stop-opacity=".85" />
+            </linearGradient>
+          </defs>
+          <circle
+            cx="50"
+            cy="50"
+            r="48"
+            fill="url(#sunlight)"
+            stroke="url(#solar-rim)"
+          />
+        </svg>
+        <svg class="moon" viewBox="0 0 100 100">
+          <defs>
+            <linearGradient id="moonlight" x1="0" y1=".7" x2=".74" y2=".3">
+              <stop stop-color="#fff5d4" stop-opacity=".7" />
+              <stop offset="1" stop-color="#fffaea" stop-opacity=".12" />
+            </linearGradient>
+          </defs>
+          <path
+            d="M32 7a46 46 0 1 0 54 71A48 48 0 0 1 32 7Z"
+            fill="url(#moonlight)"
+            stroke="#fff5d4e6"
+          />
+        </svg>
+      </div>
+
+      <!-- The cloud edges and their colour share a path so they move together. -->
+      <svg class="clouds west" viewBox="0 0 600 240">
+        <defs>
+          <linearGradient id="vapour" x2="0" y2="1">
+            <stop stop-color="var(--rim)" stop-opacity=".85" />
+            <stop offset=".32" stop-color="var(--cloud)" stop-opacity=".64" />
+            <stop offset=".73" stop-color="var(--shade)" stop-opacity=".23" />
+            <stop offset="1" stop-color="var(--shade)" stop-opacity="0" />
+          </linearGradient>
+          <linearGradient id="silk" x2="0" y2="1">
+            <stop stop-color="var(--rim)" stop-opacity=".74" />
+            <stop offset=".52" stop-color="var(--cloud)" stop-opacity=".42" />
+            <stop offset="1" stop-color="var(--cloud)" stop-opacity="0" />
+          </linearGradient>
+          <linearGradient id="contour" x2="0" y2="1">
+            <stop stop-color="var(--rim)" />
+            <stop offset=".45" stop-color="var(--rim)" stop-opacity=".88" />
+            <stop offset=".78" stop-color="var(--shade)" stop-opacity=".13" />
+            <stop offset="1" stop-color="var(--shade)" stop-opacity="0" />
+          </linearGradient>
+        </defs>
+        <g class="mist">
+          <path
+            class="silk"
+            d="M-46 33C83 45 105 84 218 75C167 82 141 84 104 80C37 73 17 51-46 65Z"
+          />
+          <path
+            class="vapour"
+            d="M-46 69C24 64 63 101 121 92C144 76 163 79 173 78C190 50 238 43 262 80Q282 78 299 94C331 82 345 112 411 115C459 116 492 121 540 132C421 114 392 143 261 135C109 124 51 148-46 133Z"
+          />
+          <path
+            class="silk"
+            d="M256 44C305 44 336 24 365 33C382 29 393 38 439 40C411 42 332 43 256 44Z"
+          />
+        </g>
+        <g class="drift">
+          <path
+            class="vapour"
+            d="M-46 101C28 72 73 127 131 111Q172 98 199 120C238 115 249 134 300 136C370 137 420 158 484 145C406 167 351 147 289 160C191 177 64 147-46 174Z"
+          />
+          <path
+            class="silk lit"
+            d="M-46 122C-9 119 28 140 91 137C136 128 143 144 216 147C162 154 142 149 109 158C65 166 37 148-46 153Z"
+          />
+          <path
+            class="silk"
+            d="M111 181C192 186 269 154 411 177C310 168 217 194 111 181Z"
+          />
+        </g>
+      </svg>
+      <svg class="clouds east" viewBox="0 0 600 240">
+        <g class="mist">
+          <path
+            class="silk lit"
+            d="M645 26C488 32 513 83 316 85C493 103 519 44 645 54Z"
+          />
+          <path
+            class="vapour"
+            d="M645 58C561 55 572 82 512 80C446 77 462 124 391 122C310 118 255 151 142 136C305 161 388 134 460 139C536 146 581 124 645 128Z"
+          />
+        </g>
+        <g class="drift">
+          <path
+            class="vapour"
+            d="M645 95C582 86 559 126 497 113C476 99 462 100 450 102C416 77 372 95 361 119C332 117 323 134 293 139C230 149 174 137 112 156C208 143 271 169 378 158C508 145 566 177 645 154Z"
+          />
+          <path
+            class="silk lit"
+            d="M645 124C574 118 550 159 458 133C425 124 416 137 394 137C347 135 323 151 266 152C343 156 374 147 445 156C519 165 591 131 645 149Z"
+          />
+          <path
+            class="silk"
+            d="M645 172C503 147 455 190 290 177C408 202 515 166 645 188Z"
+          />
+        </g>
+      </svg>
+      <svg class="birds" viewBox="0 0 134 55" fill="currentColor">
+        <path d="M1 36q8-1 13 4 4-7 15-8-10 3-14 11l-2 .2Q9 38 1 36Z" />
+        <path d="M36 18q12 0 17 7 7-9 19-8-12 2-18 11h-2q-5-8-16-10Z" />
+        <path d="M82 30q7 0 11 4 4-6 12-6-8 2-11 8h-2q-4-5-10-6Z" />
+        <path d="M115 6q4-1 8 2 3-4 10-5-7 3-9 7h-2q-3-3-7-4Z" />
+      </svg>
+      <div class="grain"></div>
+    </div>
+
+    <header>
+      <button
+        id="clock"
+        aria-controls="picker"
+        aria-expanded="false"
+        title="预览一天中的天空"
+      >
+        <svg
+          class="mark"
+          viewBox="0 0 44 36"
+          width="44"
+          height="36"
+          aria-hidden="true"
+        >
+          <g class="day-mark">
+            <path
+              d="M11 22a11 11 0 0 1 22 0M22 2v5M8 8l3.5 3.5M36 8l-3.5 3.5M3 15l4 1.5M41 15l-4 1.5M14.5 4l1.3 3.4M29.5 4l-1.3 3.4"
+            />
+          </g>
+          <path
+            class="night-mark"
+            d="M30 22A10 10 0 0 1 20 5 12.5 12.5 0 0 0 12 22M30 6v6m-3-3h6"
+          />
+          <path d="M1.5 22h41M8 27h28m-21 5h14" />
+        </svg>
+        <time id="time">06:30</time>
+        <svg
+          class="chevron"
+          viewBox="0 0 12 8"
+          width="10"
+          height="8"
+          aria-hidden="true"
+        >
+          <path
+            d="m1 1.5 5 5 5-5"
+            stroke="currentColor"
+            fill="none"
+            stroke-width="1.3"
+          />
+        </svg>
+      </button>
+      <section id="picker" aria-label="天空预览" hidden>
+        <div class="picker-row">
+          <label for="hour">预览天空</label>
+          <button id="live">跟随本地时间</button>
+        </div>
+        <input type="range" id="hour" min="0" max="1439" step="1" value="390" />
+        <div class="picker-row presets">
+          <button data-hour="6.25">06:15</button>
+          <button data-hour="12">12:00</button>
+          <button data-hour="17.75">17:45</button>
+          <button data-hour="22">22:00</button>
+        </div>
+      </section>
+      <nav aria-label="主导航">
+        <a href="#home" aria-current="page">首页</a>
+        <a href="#archive">归档</a>
+        <button id="more" aria-expanded="false" aria-controls="links">
+          更多
+          <svg
+            width="10"
+            height="8"
+            viewBox="0 0 12 8"
+            class="chevron"
+            aria-hidden="true"
+          >
+            <path
+              d="m1 1.5 5 5 5-5"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.3"
+            />
+          </svg>
+        </button>
+        <div id="links">
+          <a href="#categories">分类</a>
+          <a href="#tags">标签</a>
+          <a href="#friends">友链</a>
+          <a href="#about">关于</a>
+        </div>
+        <button id="find" aria-label="搜索文章" title="搜索文章">
+          <svg
+            viewBox="0 0 24 24"
+            width="22"
+            height="22"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.65"
+            aria-hidden="true"
+          >
+            <circle cx="10.5" cy="10.5" r="7.5" />
+            <path d="M16 16l5.5 5.5" stroke-linecap="round" />
+          </svg>
+        </button>
+      </nav>
+    </header>
+
+    <main>
+      <div class="masthead">
+        <h1>Dawn</h1>
+        <p>在日升月落之间，记下寻常。</p>
+      </div>
+      <div class="collection">
+        <section class="journal" aria-label="文章">
+          <div class="index-head">
+            <h2>近作</h2>
+            <div class="filters" role="group" aria-label="按分类浏览"></div>
+          </div>
+          <div class="entries">
+            <article data-kind="随笔" data-tags="日常 光影">
+              <h2><a href="#winter-light">冬日的光，落在书桌上</a></h2>
+              <svg
+                class="cover"
+                viewBox="0 0 640 360"
+                role="img"
+                aria-label="冬日下午的阳光斜照在摊开的书和茶杯上"
+              >
+                <defs>
+                  <linearGradient id="wood" x2=".6" y2="1">
+                    <stop stop-color="#d39762" />
+                    <stop offset=".52" stop-color="#ffd89a" />
+                    <stop offset="1" stop-color="#d2955c" />
+                  </linearGradient>
+                  <linearGradient id="glass" x2=".25" y2="1">
+                    <stop stop-color="#9ab3bd" />
+                    <stop offset="1" stop-color="#fff1cf" />
+                  </linearGradient>
+                  <linearGradient id="leaf">
+                    <stop stop-color="#fff6d5" />
+                    <stop offset=".45" stop-color="#ffe9b5" />
+                    <stop offset=".52" stop-color="#be926c" />
+                    <stop offset=".61" stop-color="#ffe9b5" />
+                    <stop offset="1" stop-color="#fffbdf" />
+                  </linearGradient>
+                  <linearGradient id="porcelain">
+                    <stop stop-color="#b77247" />
+                    <stop offset=".65" stop-color="#ffdea4" />
+                    <stop offset="1" stop-color="#fff8d6" />
+                  </linearGradient>
+                  <pattern
+                    id="lines"
+                    width="124"
+                    height="20"
+                    patternUnits="userSpaceOnUse"
+                  >
+                    <path
+                      d="M0 4H109M0 9H106M0 14H92M0 19H105"
+                      stroke="#896b4e"
+                      opacity=".6"
+                      stroke-width="1.5"
+                    />
+                  </pattern>
+                </defs>
+                <rect width="640" height="360" fill="url(#glass)" />
+                <path
+                  d="M0 97L90 45L160 78L223 55L390 83L488 64L552 72L640 22V180H0"
+                  fill="#bac4b9"
+                  opacity=".7"
+                />
+                <path
+                  d="M0 78L94 110L141 80L269 111L396 90L583 109L640 64V158H0"
+                  fill="#829391"
+                  opacity=".56"
+                />
+                <g fill="none" stroke="#786556" stroke-linecap="round">
+                  <path
+                    d="M64 162Q181 32 299 17T417 -21M149 78L172 -6"
+                    stroke-width="5"
+                  />
+                  <path
+                    d="M182 58L220 2L244 -9M144 87L83 65L34 24M121 78L44 76M268 24L345 43L408 30M158 48L128 17M339 42L380 60M584 -8L534 56L543 126M534 57L486 61L431 35M554 31L624 17"
+                    stroke-width="2"
+                  />
+                </g>
+                <path
+                  fill="#845843"
+                  d="M0 0H68V144H0ZM354 0H389V134H354ZM580 0H640V126H580Z"
+                />
+                <path
+                  fill="#ffedbf"
+                  d="M52 0H68V150H52ZM379 0H390V128H379ZM580 0H592V118H580Z"
+                />
+                <path d="M0 138L640 100V360H0" fill="url(#wood)" />
+                <path fill="#9b6643" d="M0 153L640 113V130L0 177Z" />
+                <path d="M0 139L640 101" stroke="#fff5ce" stroke-width="5" />
+                <path
+                  d="M0 248L640 181M0 346L640 255M384 360L640 319"
+                  stroke="#9e653f"
+                  opacity=".45"
+                  stroke-width="2"
+                />
+                <path
+                  fill="#754138"
+                  opacity=".44"
+                  d="M0 166L236 149L0 274ZM365 140L410 136L109 360H12ZM601 119L640 116V221L462 360H276Z"
+                />
+                <path
+                  d="M62 244L374 208L461 283L145 353L30 300Z"
+                  fill="#553f3d"
+                  opacity=".37"
+                />
+                <g transform="matrix(1 -.15 .52 .78 100 224)">
+                  <path
+                    d="M-8 1Q78 -10 150 9Q230 -12 302 0V142Q239 128 156 147Q90 128 -8 143Z"
+                    fill="#485558"
+                  />
+                  <path
+                    d="M0 -6Q77 -24 150 5Q231 -18 295 -6V134Q201 123 152 143Q90 120 0 134Z"
+                    fill="#eac396"
+                  />
+                  <path
+                    d="M5 -12Q77 -31 150 4Q220 -27 288 -13V122Q210 112 150 137Q85 106 5 121Z"
+                    fill="url(#leaf)"
+                  />
+                  <path
+                    d="M25 3L129 11V106L25 96ZM168 15L277 5V96L168 106Z"
+                    fill="url(#lines)"
+                  />
+                  <path d="M152 121L165 159L174 152" fill="#b04a2a" />
+                </g>
+                <path
+                  fill="#975436"
+                  d="M361 135L412 134L106 360H20Z"
+                  opacity=".18"
+                />
+                <ellipse
+                  cx="484"
+                  cy="224"
+                  rx="85"
+                  ry="17"
+                  fill="#724737"
+                  opacity=".55"
+                  transform="rotate(-12 484 224)"
+                />
+                <path
+                  d="M563 162C622 141 610 202 552 202"
+                  fill="none"
+                  stroke="#ffe4b3"
+                  stroke-width="10"
+                />
+                <path
+                  d="M473 150L480 209Q523 235 559 208L567 150Z"
+                  fill="url(#porcelain)"
+                />
+                <ellipse cx="520" cy="150" rx="47" ry="13" fill="#fff2ce" />
+                <ellipse cx="520" cy="152" rx="41" ry="9" fill="#964e2c" />
+                <path
+                  d="M503 135C474 115 528 96 505 71M523 126C500 109 550 88 533 59"
+                  fill="none"
+                  stroke="#fff9df"
+                  stroke-width="5"
+                  opacity=".6"
+                />
+                <path d="M466 316L573 244" stroke="#9e4224" stroke-width="8" />
+                <path d="M464 312L451 326L469 319" fill="#ffdb8a" />
+              </svg>
+              <time datetime="2026-12-12">2026.12.12</time>
+              <p class="summary">
+                太阳走得很慢，花了整整一个下午，才从书的一边走到另一边。
+              </p>
+              <div class="prose">
+                <p>
+                  搬来这里的第一个冬天，我把书桌转了个方向。原先面朝墙坐，墙上贴一张很大的地图。现在面朝窗，什么也没贴。
+                </p>
+                <p>
+                  窗外有一棵落了叶的悬铃木。每天午饭之后，阳光从枝桠中穿过来，在摊开的书上留下一些细小的、会动的标点。
+                </p>
+                <h3>窗边的时间</h3>
+                <p>
+                  今天读到一半，起身去烧水。等我端着杯子回来，光已经盖住了刚才读过的三行字。我把一支铅笔横放在明暗的交界处，想看看读完一章，它会走出多远。
+                </p>
+                <p>
+                  读到后来忘了这件事。直到楼下有人收起晾衣竿，金属相碰，清脆地响了一声，我才抬起头。
+                </p>
+                <p>铅笔整支躺在阴影里。书页的右下角，还剩一小块亮着。</p>
+              </div>
+            </article>
+            <article data-kind="读书" data-tags="日本文学 摘记">
+              <h2><a href="#pillow-book">重读《枕草子》</a></h2>
+              <time datetime="2026-11-28">2026.11.28</time>
+              <p class="summary">
+                一千年前，有人也这样耐心地看着天一点点亮起来。
+              </p>
+              <div class="prose">
+                <p>
+                  上次翻这本书，喜欢她写四季。这次最舍不得读完的，却是那些长短不一的清单。
+                </p>
+                <p>
+                  读到一半，我也试着在纸上记下<strong>今天让人高兴的事</strong>。
+                </p>
+                <ol>
+                  <li>毛衣口袋里找到一张干净的纸巾。</li>
+                  <li>走到路口正好绿灯。</li>
+                  <li>书里夹着的那朵小花，还保留着一点蓝色。</li>
+                </ol>
+                <p>写到第三行，茶已经凉了。我又添了一句，冷掉也好喝的茶。</p>
+                <blockquote>
+                  回头一看，原来把这些事写下来，也是今天让人高兴的事。
+                </blockquote>
+              </div>
+            </article>
+            <article data-kind="行旅" data-tags="海边 铁道 光影">
+              <h2><a href="#coast">沿着海岸线，坐一趟慢车</a></h2>
+              <svg
+                class="cover"
+                viewBox="0 0 640 360"
+                role="img"
+                aria-label="暮色里的海湾、远山和一艘白色帆船"
+              >
+                <defs>
+                  <linearGradient id="evening" x2="0" y2="1">
+                    <stop stop-color="#839fb6" />
+                    <stop offset=".43" stop-color="#ffddbd" />
+                    <stop offset=".58" stop-color="#ffb584" />
+                  </linearGradient>
+                  <linearGradient id="bay" x2=".15" y2="1">
+                    <stop stop-color="#edd3b5" />
+                    <stop offset=".35" stop-color="#92b5bb" />
+                    <stop offset="1" stop-color="#456c81" />
+                  </linearGradient>
+                  <path
+                    id="sail"
+                    d="M410 231L416 127L350 231ZM426 160Q459 210 467 226L421 230Z"
+                  />
+                </defs>
+                <rect width="640" height="360" fill="url(#evening)" />
+                <circle cx="242" cy="135" r="33" fill="#fff2cf" />
+                <path
+                  d="M0 46Q51 60 116 44T293 54Q237 43 175 60T0 77ZM640 70Q519 59 410 94L538 84Z"
+                  fill="#fff7e4"
+                  opacity=".54"
+                />
+                <path
+                  fill="#b8968a"
+                  d="M0 85L103 138L182 134L248 161L345 167L438 147L489 143L579 94L640 81V200H0"
+                />
+                <path
+                  fill="#727f90"
+                  d="M0 105L74 126L126 162L197 171L307 188L382 173L487 163L559 118L640 106V202H0"
+                />
+                <path fill="url(#bay)" d="M0 183H640V360H0Z" />
+                <path
+                  fill="#496375"
+                  d="M640 106L571 146L528 152L497 185L640 189ZM0 122L86 163L162 174L181 195L0 207Z"
+                />
+                <path
+                  fill="#fff2cf"
+                  opacity=".83"
+                  d="M196 187H296L224 192L313 195L194 200L267 202L175 206L232 210L300 208L268 215L309 217L185 223L262 226L201 232L275 235L174 241L259 241L280 246L210 249L307 254L226 256L167 264L210 255L173 252L223 245L157 242L223 225L131 220L242 215L181 207Z"
+                />
+                <g stroke="#ffedcf" stroke-width="2" fill="none" opacity=".72">
+                  <path
+                    d="M25 221H168M191 268H317M264 284H376M105 280H233M11 303L208 294M367 202H490M506 220H600M475 268H640M41 237H109M298 232H341M405 321L549 317M436 285H485M0 327L124 320"
+                  />
+                </g>
+                <path d="M333 236L484 231L464 246L357 247Z" fill="#374959" />
+                <path d="M418 112V236" stroke="#6a5550" stroke-width="3" />
+                <use href="#sail" fill="#fff8e3" />
+                <path
+                  d="M353 256L460 251L452 259L388 262L462 269L382 271L409 288L368 271L381 263Z"
+                  fill="#ffe2c4"
+                  opacity=".46"
+                />
+                <path
+                  fill="#264553"
+                  d="M0 167L71 218L90 267L200 292L229 319L324 343L342 360H0ZM640 241L575 298L505 315L482 360H640"
+                />
+                <path
+                  fill="#162f40"
+                  d="M0 256L92 283L144 343L252 360H0ZM640 319L570 323L526 360H640"
+                />
+                <path
+                  stroke="#344854"
+                  stroke-width="3"
+                  d="M82 66Q97 61 105 73Q110 63 124 61M139 83Q150 80 156 88Q163 80 172 81"
+                  fill="none"
+                />
+              </svg>
+              <time datetime="2026-11-06">2026.11.06</time>
+              <p class="summary">
+                在一个没有列入计划的小站下车，走到海边刚好是黄昏。
+              </p>
+              <div class="prose">
+                <p>
+                  列车每隔十来分钟停一次。海一直在左手边，偶尔被一排房子遮住，再出现时，颜色又深了一层。
+                </p>
+                <p>
+                  下车的理由很简单。透过车窗，我看见站台外有一条笔直的小路，尽头是一艘白船。
+                </p>
+                <p>
+                  等我走到水边，船已经开了。岸上有个小孩在挥手。我也站了一会儿，直到那道白色的浪花散开。
+                </p>
+              </div>
+            </article>
+            <article data-kind="随笔" data-tags="日常 植物" data-closed>
+              <h2><a href="#osmanthus">桂花开了以后</a></h2>
+              <time datetime="2026-10-15">2026.10.15</time>
+              <p class="summary">
+                巷口卖早点的阿姨，把一小枝秋天插进了玻璃瓶里。
+              </p>
+              <div class="prose">
+                <p>
+                  每年都是先闻到气味，再看见花。小区里那几棵桂树长得高，路过时需要仰起头，才能看见藏在叶子下面的一点黄。
+                </p>
+                <p>
+                  倒是在早点摊上，看清了花瓣的样子。四片，厚厚的，像从一小块黄油上刻下来的。
+                </p>
+              </div>
+            </article>
+            <article data-kind="读书" data-tags="旧书 摘记">
+              <h2><a href="#margins">旧书的空白处</a></h2>
+              <time datetime="2026-09-03">2026.09.03</time>
+              <p class="summary">
+                铅笔留下的问号，把两个陌生人的阅读连在了一起。
+              </p>
+              <div class="prose">
+                <p>
+                  从旧书店带回一本薄薄的散文集。读到四十七页，发现有人在我正想停下来的地方，轻轻打了一个问号。
+                </p>
+                <p>
+                  我用铅笔在旁边点了一个点。合上书才想起来，上一位读者大概不会再见到它了。
+                </p>
+                <hr />
+                <p>
+                  后来我也有了自己的清单，夹在那本<a href="#pillow-book"
+                    >《枕草子》</a
+                  >里。
+                </p>
+              </div>
+            </article>
+            <article data-kind="行旅" data-tags="京都 雨天">
+              <h2><a href="#rain">在京都等雨停</a></h2>
+              <time datetime="2026-06-21">2026.06.21</time>
+              <p class="summary">
+                躲在一间小小的喫茶店里，看伞面上的水珠滚进鸭川。
+              </p>
+              <div class="prose">
+                <p>
+                  雨下了两小时。店里换了三张唱片，邻桌的先生读完了一整份报纸。我把明信片写完，顺手在背面画了窗外的桥。
+                </p>
+                <figure>
+                  <svg
+                    viewBox="0 0 640 270"
+                    role="img"
+                    aria-label="细雨中横跨鸭川的桥和一把红伞"
+                  >
+                    <defs>
+                      <pattern
+                        id="rainfall"
+                        width="36"
+                        height="55"
+                        patternUnits="userSpaceOnUse"
+                      >
+                        <path
+                          d="M8 0L3 20M32 14L22 51"
+                          stroke="#fff"
+                          stroke-width="1.1"
+                          opacity=".48"
+                        />
+                      </pattern>
+                    </defs>
+                    <rect width="640" height="270" fill="#c4d1cf" />
+                    <path
+                      d="M0 48L100 72L220 43L392 90L510 46L640 85V183H0"
+                      fill="#94abae"
+                    />
+                    <path
+                      d="M0 102L69 70L210 92L312 80L468 100L580 57L640 78V202H0"
+                      fill="#657f80"
+                    />
+                    <path fill="#8faaa9" d="M0 146H640V270H0Z" />
+                    <path
+                      stroke="#c7dbcf"
+                      stroke-width="2"
+                      d="M40 188H172M213 232H383M438 181H545M353 195H477M102 248H330M409 245H603M35 216H152"
+                    />
+                    <path
+                      d="M-10 133Q300 94 650 116M136 121V180M490 113V174"
+                      fill="none"
+                      stroke="#524b49"
+                      stroke-width="14"
+                    />
+                    <path
+                      d="M-10 109Q300 70 650 92M-10 119Q300 80 650 102"
+                      stroke="#675450"
+                      stroke-width="4"
+                      fill="none"
+                    />
+                    <path d="M369 109L373 67L387 68L395 109Z" fill="#494444" />
+                    <path d="M341 79Q375 24 420 64Z" fill="#b23c24" />
+                    <path
+                      d="M0 132L48 157L102 270H0ZM640 157L581 186L533 270H640"
+                      fill="#384f4a"
+                    />
+                    <rect width="640" height="270" fill="url(#rainfall)" />
+                  </svg>
+                  <figcaption>
+                    鸭川，午后三点。寄给自己的一张明信片。
+                  </figcaption>
+                </figure>
+                <p>
+                  后来雨停了，阳光先落在河对岸。这边的人仍然撑着伞，慢慢走进那片亮处。
+                </p>
+              </div>
+            </article>
+            <article data-kind="随笔" data-tags="日常 书写">
+              <h2>
+                <a href="#logbook">把一年里看过的天空，装进一份小小的日历</a>
+              </h2>
+              <time datetime="2025-12-31">2025.12.31</time>
+              <p class="summary">
+                翻到年底，发现自己最常写下的天气是「薄晴」。
+              </p>
+              <div class="prose">
+                <p>
+                  今年试了一件新鲜事。每天起床后，在日记的第一行用
+                  <code>sky</code> 记下窗外的颜色。
+                </p>
+                <h3>从一月开始</h3>
+                <ul>
+                  <li>月初，雪后的天是<em>带一点银的蓝</em>。</li>
+                  <li>月末，屋瓦上一层薄霜，太阳晒到哪里，哪里就露出青灰。</li>
+                </ul>
+                <p>
+                  年末整理日记，写了几行代码把它们排在一起。忘了记录的那天就留白。
+                </p>
+                <pre><code>const days = ["雪青", "雾白", "薄晴", "", "晴"];
+const sky = days.map((color, day) =&gt; `${day + 1} 日 · ${color || "留白"}`);
+console.log(sky.join("\n"));</code></pre>
+                <p>
+                  最后印出来的那页，空白最多的那一段，刚好是我在路上的日子。
+                </p>
+              </div>
+            </article>
+            <article data-closed>
+              <h2><a href="#letter">给路过的人</a></h2>
+              <div class="prose">
+                <p>没有特意要说的事。只是窗外的风很好，想把窗开大一些。</p>
+              </div>
+            </article>
+          </div>
+          <a class="back" href="#home" hidden>← 返回首页</a>
+        </section>
+        <aside class="profile" aria-label="作者资料">
+          <svg viewBox="0 0 80 80" role="img" aria-label="林澄的头像">
+            <rect width="80" height="80" fill="#f6ddbf" />
+            <circle cx="49" cy="27" r="14" fill="#cd6a48" />
+            <path fill="#94a6a3" d="M0 28L16 35L28 31L56 46L80 28V80H0Z" />
+            <path fill="#46646a" d="M0 41L21 47L41 54L62 43L80 40V80H0Z" />
+            <path fill="#dcc5a0" d="M0 55H80V80H0Z" />
+            <path fill="#fff1d2" d="M34 57H60L37 60L59 62L33 65L42 62L24 60Z" />
+            <path fill="#324a4d" d="M0 45L26 59L32 67L57 73L80 56V80H0Z" />
+          </svg>
+          <div>
+            <h2><a href="#about">林澄</a></h2>
+            <p>住在朝东的窗边，记下读过的书和走过的路。</p>
+            <div class="socials">
+              <a href="#about">关于我</a
+              ><a
+                href="https://github.com/"
+                target="_blank"
+                rel="noopener noreferrer"
+                >GitHub ↗</a
+              ><a href="mailto:hello@example.com">邮件 ↗</a>
+            </div>
+          </div>
+        </aside>
+      </div>
+      <section class="about prose" hidden>
+        <p>你好，我是林澄。欢迎来 Dawn 坐坐。</p>
+        <p>
+          我住在一间朝东的房子里。喜欢在早上读书，在傍晚散步，偶尔带着一只小背包去别的城市。在这里，写下途中遇见的人和风景。
+        </p>
+        <p>
+          这里的天空跟着你的时钟变化。点一下左上角的时间，也可以提前看看今天的日落。
+        </p>
+        <p>
+          可以从<a href="#archive">归档</a>慢慢读起，也可以去看看我常去的<a
+            href="#friends"
+            >几个地方</a
+          >。
+        </p>
+      </section>
+      <section class="topics" aria-label="文章索引" hidden></section>
+      <section class="friends" aria-label="友链" hidden>
+        <a href="https://apod.nasa.gov/apod/astropix.html"
+          ><h2>每日天文一图</h2>
+          <p>每天留几分钟，看看地球之外的光。</p></a
+        >
+        <a href="https://www.dpm.org.cn/"
+          ><h2>故宫博物院</h2>
+          <p>隔着屏幕，沿着红墙慢慢走。</p></a
+        >
+        <a href="https://www.aozora.gr.jp/"
+          ><h2>青空文库</h2>
+          <p>在一页页日文原作里重读四季。</p></a
+        >
+        <a href="https://www.gutenberg.org/"
+          ><h2>Project Gutenberg</h2>
+          <p>一本旧书，和它的许多种语言。</p></a
+        >
+        <a href="https://zh.wikisource.org/"
+          ><h2>维基文库</h2>
+          <p>偶尔来这里翻翻古人的游记。</p></a
+        >
+        <a href="https://www.loc.gov/"><h2>美国国会图书馆</h2></a>
+      </section>
+      <section class="comments" hidden>
+        <h2>评论</h2>
+        <p class="empty">还没有公开评论。</p>
+        <ol></ol>
+        <button class="load" hidden>加载更多</button>
+        <form>
+          <div class="comment-author">
+            <label
+              >显示名
+              <input
+                id="comment-name"
+                required
+                maxlength="80"
+                placeholder="怎么称呼你"
+                autocomplete="nickname"
+              />
+            </label>
+            <label
+              >邮箱 <small>（必填，不公开）</small>
+              <input
+                type="email"
+                required
+                maxlength="254"
+                autocomplete="email"
+                placeholder="name@example.com"
+                pattern=".+@.+\..+"
+                title="请填写完整的邮箱地址，例如 name@example.com"
+              />
+            </label>
+          </div>
+          <label
+            >留言<textarea
+              required
+              maxlength="4000"
+              rows="4"
+              placeholder="写下此刻的想法…"
+            ></textarea>
+          </label>
+          <div class="comment-actions">
+            <small>审核通过后公开。预览不发送或保存表单内容。</small
+            ><button>提交评论</button>
+          </div>
+          <p role="status"></p>
+        </form>
+      </section>
+    </main>
+    <footer>
+      <span>© 2026 Dawn</span>
+      <button id="feed">
+        <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
+          <circle cx="3" cy="13" r="1.6" fill="currentColor" />
+          <path
+            d="M2 7a7 7 0 0 1 7 7M2 2a12 12 0 0 1 12 12"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.6"
+          />
+        </svg>
+        RSS 订阅
+      </button>
+      <span>由 Corkoro 生成</span>
+      <button id="settings">预览设置</button>
+    </footer>
+    <dialog id="search" aria-label="搜索文章与页面">
+      <form method="dialog">
+        <input
+          id="query"
+          aria-label="搜索文章"
+          type="search"
+          placeholder="搜索文章、标签和页面…"
+          autocomplete="off"
+          autofocus
+        />
+        <button aria-label="关闭搜索" type="submit" formnovalidate>×</button>
+      </form>
+      <div id="results" aria-live="polite"></div>
+    </dialog>
+    <dialog id="options" aria-label="预览设置">
+      <form method="dialog">
+        <h2>预览设置</h2>
+        <button aria-label="关闭设置">×</button>
+      </form>
+      <label
+        >首页文章<select id="layout">
+          <option value="list">列表</option>
+          <option value="cards">卡片</option>
+        </select></label
+      >
+      <label
+        >作者资料<select id="author">
+          <option value="after">文章下方</option>
+          <option value="top">文章上方</option>
+          <option value="sidebar">侧栏</option>
+          <option value="none">隐藏</option>
+        </select></label
+      >
+      <label
+        >示例内容<select id="sample">
+          <option value="all">完整站点</option>
+          <option value="plain">纯文字文章</option>
+          <option value="pages">仅页面与资料</option>
+        </select></label
+      >
+      <div class="actions">
+        <button id="reset">恢复默认</button><button id="apply">查看首页</button>
+      </div>
+    </dialog>
+    <dialog id="rss" aria-label="RSS 订阅">
+      <form method="dialog">
+        <h2>RSS 订阅</h2>
+        <button aria-label="关闭订阅">×</button>
+      </form>
+      <p>
+        在阅读器里订阅
+        Dawn，每次更新都会收到新文章。本地预览提供示例文件，正式订阅需要发布后的站点地址。
+      </p>
+      <a download="dawn.xml">下载 RSS 示例 ↓</a>
+    </dialog>
+  </body>
+</html>
