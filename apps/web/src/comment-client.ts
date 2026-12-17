@@ -1,5 +1,32 @@
+import type {
+  GithubProfile,
+  PublicComment,
+} from "../../../packages/api-contract/src/comments.js";
+import {
+  startLogin,
+  fetchOptions,
+  readSession,
+  returnedDraft,
+  forgetSession,
+} from "./comment-auth.js";
+
+type Parent = Pick<PublicComment, "id" | "displayName">;
+function initial(name: string) {
+  return Array.from(name.trim())[0] || "访";
+}
+
+function githubAvatar(id: number, name: string) {
+  const image = new Image(40, 40);
+  image.alt = "";
+  image.referrerPolicy = "no-referrer";
+  image.onerror = () => image.replaceWith(initial(name));
+  image.src = "https://avatars.githubusercontent.com/u/" + id + "?s=96";
+  return image;
+}
+
 async function setup(root: HTMLElement) {
-  const endpoint = new URL("/comments", root.dataset.api);
+  const api = root.dataset.api!;
+  const endpoint = new URL("/comments", api);
   if (endpoint.protocol === "http:" && location.hostname !== "127.0.0.1") {
     root.hidden = true;
     return;
@@ -9,8 +36,99 @@ async function setup(root: HTMLElement) {
   const listStatus = root.querySelector<HTMLElement>("[data-list-status]")!;
   const more = root.querySelector<HTMLButtonElement>("[data-more]")!;
   const form = root.querySelector("form")!;
+  const submit = form.querySelector<HTMLButtonElement>(
+    'button[type="submit"]',
+  )!;
+  const status = form.querySelector<HTMLElement>('[role="status"]')!;
+  const guest = form.querySelector<HTMLElement>(".guest")!;
+  const name = guest.querySelector("input")!;
+  const body = form.querySelector("textarea")!;
+  const banner = form.querySelector<HTMLElement>("[data-reply]")!;
+  const auth = form.querySelector<HTMLButtonElement>("[data-auth]")!;
+  const account = form.querySelector<HTMLElement>("[data-account]")!;
+  const choices = Array.from(
+    form.querySelectorAll<HTMLInputElement>('input[name="avatar"]'),
+  );
+  const github = choices.find((choice) => choice.value === "github")!;
+  const letter = choices.find((choice) => !choice.value)!;
+  const messages = new Map<number, PublicComment>();
+  let parent: Parent | undefined;
+  let token = readSession(api);
+  let clientId: string | undefined;
   let after = 0;
   let closed = false;
+
+  function setReply(item?: Parent) {
+    parent = item && { id: item.id, displayName: item.displayName };
+    banner.hidden = !item;
+    banner.querySelector("span")!.textContent = item
+      ? "回复 " + item.displayName
+      : "";
+    submit.textContent = item ? "提交回复" : "提交评论";
+  }
+  banner.querySelector("button")!.addEventListener("click", () => {
+    if (submit.disabled) return;
+    setReply();
+    status.textContent = "";
+    body.focus();
+  });
+
+  function setIdentity(viewer?: GithubProfile) {
+    if (!viewer && token) {
+      token = null;
+      forgetSession(api);
+    }
+    guest.hidden = name.disabled = !!viewer;
+    account.hidden = github.parentElement!.hidden = github.disabled = !viewer;
+    auth.hidden = !clientId;
+    account.textContent = viewer ? "GitHub · @" + viewer.login : "";
+    auth.textContent = viewer ? "退出登录" : "使用 GitHub 登录";
+    letter.nextElementSibling!.textContent = initial(
+      viewer?.login ?? name.value,
+    );
+    if (viewer) {
+      github.nextElementSibling!.replaceChildren(
+        githubAvatar(viewer.id, viewer.login),
+      );
+      github.checked = true;
+    } else if (github.checked) letter.checked = true;
+  }
+  name.addEventListener("input", () => {
+    letter.nextElementSibling!.textContent = initial(name.value);
+  });
+  function headers(): Record<string, string> {
+    return token ? { Authorization: "Bearer " + token } : {};
+  }
+  auth.addEventListener("click", async () => {
+    if (closed || !clientId || submit.disabled) return;
+    auth.disabled = submit.disabled = true;
+    try {
+      if (token) {
+        const res = await fetch(new URL("/auth/github", api), {
+          ...fetchOptions,
+          method: "DELETE",
+          headers: headers(),
+        });
+        if (!res.ok) throw new Error();
+        setIdentity();
+        status.textContent = "已退出 GitHub 登录。";
+      } else {
+        await startLogin(api, clientId, {
+          displayName: name.value,
+          body: body.value,
+          parent,
+          avatar: choices.find((c) => c.checked)?.value ?? "",
+        });
+      }
+    } catch {
+      status.textContent = token
+        ? "退出失败，请重试。"
+        : "无法登录，请允许当前标签页保存登录信息后重试。";
+    } finally {
+      auth.disabled = submit.disabled = closed;
+    }
+  });
+
   function closeComments() {
     closed = true;
     list.replaceChildren();
@@ -20,9 +138,73 @@ async function setup(root: HTMLElement) {
       root.hidden = true;
       return;
     }
-    form.querySelector("button")!.disabled = true;
-    form.querySelector("p")!.textContent =
+    submit.disabled = auth.disabled = true;
+    setReply();
+    status.textContent =
       "这篇文章的评论区已关闭。你可以复制留在输入框里的文字。";
+  }
+
+  function render(item: PublicComment) {
+    const li = document.createElement("li");
+    li.id = "comment-" + item.id;
+    const icon = document.createElement("span");
+    icon.className = "portrait";
+    icon.setAttribute("aria-hidden", "true");
+    const picture = choices
+      .find((c) => c.value === item.avatar)
+      ?.nextElementSibling?.querySelector("svg");
+    if (item.avatar === "github" && item.githubId)
+      icon.append(githubAvatar(item.githubId, item.displayName));
+    else if (picture) icon.append(picture.cloneNode(true));
+    else icon.textContent = initial(item.displayName);
+    const content = document.createElement("div");
+    const meta = document.createElement("div");
+    meta.className = "comment-meta";
+    const author = document.createElement("strong");
+    author.textContent = item.displayName;
+    meta.append(author);
+    if (item.githubId) {
+      const badge = document.createElement("span");
+      badge.className = "github-badge";
+      badge.title = "通过 GitHub 登录";
+      badge.textContent = "GitHub";
+      meta.append(badge);
+    }
+    const time = document.createElement("time");
+    time.dateTime = item.createdAt;
+    time.textContent = new Date(item.createdAt).toLocaleString("zh-CN", {
+      dateStyle: "medium",
+      timeStyle: "short",
+    });
+    const reply = document.createElement("button");
+    reply.type = "button";
+    reply.className = "minor";
+    reply.textContent = "回复";
+    reply.setAttribute("aria-label", "回复 " + item.displayName);
+    reply.addEventListener("click", () => {
+      if (submit.disabled) return;
+      setReply(item);
+      status.textContent = "";
+      form.scrollIntoView({ block: "center" });
+      body.focus({ preventScroll: true });
+    });
+    meta.append(time, reply);
+    content.append(meta);
+    const target = item.parentId && messages.get(item.parentId);
+    if (target) {
+      const reference = document.createElement("a");
+      reference.className = "comment-reference";
+      reference.href = "#comment-" + target.id;
+      reference.textContent =
+        "回复 " + target.displayName + " · " + target.body;
+      content.append(reference);
+    }
+    const text = document.createElement("p");
+    text.textContent = item.body;
+    content.append(text);
+    li.append(icon, content);
+    list.append(li);
+    messages.set(item.id, item);
   }
   async function load() {
     more.disabled = true;
@@ -33,35 +215,45 @@ async function setup(root: HTMLElement) {
         after: String(after),
         limit: "20",
       }).toString();
-      const res = await fetch(url, { credentials: "omit", redirect: "error" });
+      const res = await fetch(url, { ...fetchOptions, headers: headers() });
       if (closed) return;
       if (res.status === 404) {
         closeComments();
         return;
       }
       if (!res.ok) throw new Error();
-      const { comments } = await res.json();
+      const { comments, githubClientId, viewer } = await res.json();
       if (closed) return;
       if (!Array.isArray(comments)) throw new Error();
+      if (form.hidden) {
+        clientId = githubClientId;
+        const returned = returnedDraft(api);
+        if (returned) {
+          const { draft, error } = returned;
+          name.value = draft.displayName;
+          body.value = draft.body;
+          setReply(draft.parent);
+          status.textContent = error ?? "";
+        }
+        if (token && !viewer) status.textContent = "登录已过期，请重新登录。";
+        setIdentity(viewer);
+        const choice = choices.find(
+          (c) => c.value === returned?.draft.avatar && !c.disabled,
+        );
+        if (choice?.value) choice.checked = true;
+      }
       for (const item of comments) {
         if (
           item.articleId !== articleId ||
           !Number.isSafeInteger(item.id) ||
           item.id <= after ||
           typeof item.displayName !== "string" ||
-          typeof item.body !== "string"
+          typeof item.body !== "string" ||
+          (item.githubId !== undefined &&
+            (!Number.isSafeInteger(item.githubId) || item.githubId <= 0))
         )
           throw new Error();
-        const li = document.createElement("li"),
-          name = document.createElement("strong"),
-          body = document.createElement("p");
-        name.textContent = item.displayName;
-        body.textContent = item.body;
-        const time = document.createElement("time");
-        time.dateTime = item.createdAt;
-        time.textContent = new Date(item.createdAt).toLocaleString("zh-CN");
-        li.append(name, " · ", time, body);
-        list.append(li);
+        render(item);
         after = item.id;
       }
       listStatus.textContent = after ? "" : "还没有公开评论。";
@@ -80,32 +272,38 @@ async function setup(root: HTMLElement) {
   more.addEventListener("click", load);
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
-    const button = form.querySelector("button")!,
-      status = form.querySelector("p")!;
-    if (button.disabled) return;
-    button.disabled = true;
+    if (submit.disabled) return;
+    auth.disabled = submit.disabled = body.readOnly = true;
     const data = new FormData(form);
     status.textContent = "正在提交…";
     try {
       const res = await fetch(endpoint, {
+        ...fetchOptions,
         method: "POST",
-        credentials: "omit",
-        redirect: "error",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...headers() },
         body: JSON.stringify({
           articleId,
-          displayName: data.get("displayName"),
+          displayName: token ? undefined : data.get("displayName"),
           body: data.get("body"),
+          avatar: data.get("avatar") || undefined,
+          parentId: parent?.id,
         }),
       });
       if (res.status === 202) {
-        form.reset();
+        body.value = "";
+        setReply();
         status.textContent = "已提交，审核通过后会显示在这里。";
       } else if (res.status === 404) {
         closeComments();
         status.textContent =
           "这篇文章的评论区已关闭。留言未提交，你可以复制留存。";
-      } else if (res.status === 429)
+      } else if (res.status === 401) {
+        setIdentity();
+        status.textContent =
+          "登录已过期，留言已保留。请重新登录或以访客身份提交。";
+      } else if (res.status === 409)
+        status.textContent = "这条评论已不可回复。请取消回复或选择其他评论。";
+      else if (res.status === 429)
         status.textContent = "提交过于频繁，请稍后再试。";
       else if (res.status === 400)
         status.textContent = "请检查显示名和留言内容。";
@@ -113,7 +311,8 @@ async function setup(root: HTMLElement) {
     } catch {
       status.textContent = "无法确认提交结果，你的留言已保留。";
     } finally {
-      button.disabled = closed;
+      body.readOnly = false;
+      auth.disabled = submit.disabled = closed;
     }
   });
   await load();

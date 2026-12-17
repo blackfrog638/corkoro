@@ -304,6 +304,8 @@ pnpm --silent corkoro status --repo OWNER/BLOG --branch "$branch" --expected $lo
 
 本地测试先运行 `pnpm build`。生成 32 字节随机数并编码为 base64url，原令牌用于插件，服务进程通过 CORKORO_LOCAL_TOKEN_SHA256 接收它的 SHA-256 小写十六进制摘要。运行 `node tools/comments-local.mjs --database <库外专用SQLite绝对路径>`。服务仅监听回环地址，公开端为 http://127.0.0.1:8787，管理端为 http://127.0.0.1:8788。把两者分别填到站点配置和插件预览管理连接。附加 `--ephemeral-ports` 可让系统分配两个空闲端口，每个就绪服务输出一行含 service 和 port 的 JSON。初始文章权限为空，先在管理面板开放测试文章，再构建并预览。重启服务时传入相同数据库和摘要。浏览器可从本机 127.0.0.1 的 HTTP 预览页访问，兼容插件分配的临时端口。此演练服务的限流绑定固定放行。
 
+本地如需测试 GitHub 登录，使用专用测试应用。持久模式启动前明确设置 CORKORO_LOCAL_SITE_ORIGIN（例如 http://127.0.0.1:4321）、GITHUB_CLIENT_ID 和 GITHUB_CLIENT_SECRET。此时只允许指定的预览来源，浏览器须用相同端口。回调地址按下方[登录步骤](#启用-github-评论登录)拼接。未指定固定来源时本地服务不启用登录。
+
 一次性人工样例仍可使用 `node tools/comments-local.mjs <证书路径> <私钥路径>`，并设置配对的 CORKORO_ADMIN_TOKEN 与 CORKORO_ADMIN_ORIGIN。该模式沿用内存库、两篇样例及固定的 4321 预览端口。
 
 ## 插件评论连接
@@ -348,7 +350,7 @@ pnpm --silent corkoro comments export --db "$sourceDb" --file "$privateBackup" -
 pnpm --silent corkoro comments restore --file "$privateBackup" --db "$newDb" --json
 ```
 
-指定已应用全部迁移的本地 SQLite 源库。导出在同一读事务内捕获所有文章的评论、邮箱、审核决定与时间、隐藏标记、文章权限以及自增 ID 水位。当前导出 v3，读取 v1 至 v3。备份为明文 JSON，保存在受访问控制的仓库外私有目录。恢复和本地服务共用 [迁移清单](../apps/api/src/local-database.ts)，在同一事务写入表结构、应用标识、版本与数据。恢复后可用 `node tools/comments-local.mjs --database <新库绝对路径>` 启动并核对权限与待审列表。恢复目标路径须不存在，目录须支持硬链接。使用独占的新数据库路径，避免其他程序并发打开。数据集需能放入内存。成功返回数量和退出 0；参数错误退出 2；输入无效、文件已存在或读写失败退出 4。命令不连接云端 D1。人工往返验收使用 `node --test tests/runtime/comment-backup.test.mjs`（先构建）。
+指定已应用全部迁移的本地 SQLite 源库。导出在同一读事务内捕获所有文章的评论、邮箱、审核决定与时间、隐藏标记、文章权限以及自增 ID 水位。当前导出 v4，保留回复关系、GitHub 数字 ID 和头像选择，排除登录会话。读取 v1 至 v4，旧备份中的评论使用显示名首字。备份为明文 JSON，保存在受访问控制的仓库外私有目录。恢复和本地服务共用 [迁移清单](../apps/api/src/local-database.ts)，在同一事务写入表结构、应用标识、版本与数据。恢复后可用 `node tools/comments-local.mjs --database <新库绝对路径>` 启动并核对权限与待审列表。恢复目标路径须不存在，目录须支持硬链接。使用独占的新数据库路径，避免其他程序并发打开。数据集需能放入内存。成功返回数量和退出 0；参数错误退出 2；输入无效、文件已存在或读写失败退出 4。命令不连接云端 D1。人工往返验收使用 `node --test tests/runtime/comment-backup.test.mjs`（先构建）。
 
 ## Cloudflare 评论预览环境
 
@@ -368,7 +370,16 @@ pnpm dlx wrangler@4.165.0 deploy --config apps/api/wrangler.admin.preview.local.
 
 在 Vault 配置的 site 中填写 commentsOrigin，值为公开评论 Worker 的规范 HTTPS origin（无路径、无尾斜线）。Worker 的 COMMENT_SITE_ORIGIN 填博客的 origin。文章权限见[管理员审核评论](#管理员审核评论)。更改公开服务地址后重新构建并发布博客。只改文章权限时无需重新构建。省略 commentsOrigin 时站点不会加载评论客户端。
 
-文章页分页读取公开评论，提交后显示待审提示。Worker 对未开放文章返回 404，页面随后隐藏评论区。浏览器访问管理接口无需启用；管理令牌仅用于管理客户端。
+文章页按提交顺序分页读取公开评论。访客填写显示名，可选首字或六款内置头像。点击「回复」后可在表单确认对象或取消回复，已有的留言文字保留。留言和回复均须审核后公开。点击回复中的引用可跳转至原留言。隐藏原留言后，刷新页面时已公开的回复仍在，原引用消失。Worker 对未开放文章返回 404，页面随后隐藏评论区。管理令牌仅用于管理客户端。
+
+从旧版升级时，先备份数据库，应用全部迁移（包括 0005），更新公开和管理 Worker，再用新版工具重新构建并发布博客。只更新服务不会改变已经发布的表单。无需 GitHub 登录时，将公开 Worker 的 GITHUB_CLIENT_ID 留空即可。
+
+### 启用 GitHub 评论登录
+
+1. 确认已发布站点的 `assets/comment-login.html` 和 `comment-auth.js` 可以访问。在 GitHub 的 Developer settings → OAuth Apps 为这个环境[注册专用 OAuth App](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/creating-an-oauth-app)。Homepage URL 填博客首页，Authorization callback URL 填博客首页地址加 `assets/comment-login.html`。例如首页为 `https://example.org/blog/`，就填 `https://example.org/blog/assets/comment-login.html`。保留站点路径前缀，COMMENT_SITE_ORIGIN 仍只填 `https://example.org`。
+2. 在公开 Worker 的本地部署配置 vars 中填入 GITHUB_CLIENT_ID。使用 `pnpm dlx wrangler@4.165.0 secret put GITHUB_CLIENT_SECRET --config apps/api/wrangler.public.preview.local.json` 录入客户端密钥。核对预览目标，按上方步骤重新部署公开 Worker。密钥只交给公开 Worker，勿写入站点配置、博客产物或版本库。
+3. 在实际博客文章页点击「使用 GitHub 登录」，核对返回原文章、草稿和回复对象仍在。已登录时以 GitHub 用户名投稿，可使用自己的 GitHub 头像，也可改选内置图案或首字。核对未审核时公开列表不可见，批准后显示 GitHub 标记和所选头像。再试「退出登录」和访客留言。
+4. 会话有效期为两小时。浏览器需要允许当前标签页使用 sessionStorage。关闭登录入口时清空 GITHUB_CLIENT_ID 并重新部署。若要立即撤销已有登录，在指定环境清空 comment_sessions 表，原评论身份保留。详细数据范围见[决策 0035](decisions/0035-comment-identities-and-replies.md)。
 
 ### 云端 D1 恢复演练
 
@@ -383,7 +394,7 @@ pnpm dlx wrangler@4.165.0 d1 export RESTORE_DB --remote --config apps/api/wrangl
 node tools/verification/d1-restore.mjs "$sourceSql" "$restoredSql"
 ```
 
-仅将可信 Wrangler 导出的 SQL 传给验证工具，它会在两个独立内存 SQLite 库中执行 SQL。工具逐项对比应用表结构、迁移记录、评论及其私有字段、审核决定与时间、公开视图和评论编号水位。插入新评论和验证审核触发器只在内存副本上执行。成功退出 0 并输出汇总数量，失败退出 1。不要将备份、导入日志或含正文的诊断提交到仓库。
+仅将可信 Wrangler 导出的 SQL 传给验证工具，它会在两个独立内存 SQLite 库中执行 SQL。工具逐项对比应用表结构、迁移记录、评论及其私有字段、审核决定与时间、公开视图和评论编号水位。插入新评论和验证审核触发器只在内存副本上执行。成功退出 0 并输出汇总数量，失败退出 1。不要将备份、导入日志或含正文的诊断提交到仓库。 整库 SQL 包含临时会话摘要。恢复核验后，在恢复目标环境清空 comment_sessions 再接入公开 Worker，避免旧会话重新生效。
 
 ## CI 与本地回归
 

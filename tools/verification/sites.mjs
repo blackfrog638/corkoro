@@ -475,6 +475,13 @@ async function verifyThemeSwitch() {
     }
     assert.match(post, /<h1>文集起步<\/h1>/);
     assert.ok(post.includes('data-id="fixture-first"'));
+    assert.ok(post.includes('src="/notes/comment-client.js"'));
+    assert.match(await read("comment-client.js"), /\.\/comment-auth\.js/);
+    assert.match(await read("comment-auth.js"), /code_challenge/);
+    assert.match(
+      await read("assets/comment-login.html"),
+      /data-login-api="https:\/\/comments\.example\.org"/,
+    );
     assert.ok(post.includes('href="/notes/related/"'));
     assert.ok(post.includes('src="/notes/assets/'));
     const bundle = JSON.parse(await read("content.bundle.json"));

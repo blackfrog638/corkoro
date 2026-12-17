@@ -422,3 +422,218 @@ test("public comments CORS permits the configured site and rejects foreign write
   assert.equal(denied.status, 403);
   assert.equal(denied.headers.get("access-control-allow-origin"), null);
 });
+
+function publicService(t) {
+  const { sqlite, db } = database(t);
+  const site = "https://blog.example.org";
+  const env = {
+    DB: db,
+    COMMENT_SITE_ORIGIN: site,
+    COMMENT_ARTICLES: ["a", "b"],
+    COMMENT_LIMITER: { limit: async () => ({ success: true }) },
+  };
+  const call = (path, method = "GET", body, token, origin = site) =>
+    worker.fetch(
+      new Request("https://api.example.org" + path, {
+        method,
+        headers: {
+          origin,
+          "CF-Connecting-IP": "192.0.2.1",
+          "Content-Type": "application/json",
+          ...(token && { Authorization: "Bearer " + token }),
+        },
+        body: JSON.stringify(body),
+      }),
+      env,
+    );
+  const post = (data, token) =>
+    call(
+      "/comments",
+      "POST",
+      { articleId: "a", body: "hello", ...data },
+      token,
+    );
+  const get = async (token, after = 0) =>
+    (
+      await call(
+        "/comments?articleId=a&after=" + after,
+        "GET",
+        undefined,
+        token,
+      )
+    ).json();
+  return { sqlite, env, site, call, get, post };
+}
+
+test("replies require a visible parent in the same article at insertion and redact hidden references", async (t) => {
+  const { sqlite, env, get, post } = publicService(t);
+  const guest = {
+    displayName: "访客",
+    avatar: "fox",
+    email: "visitor@example.org",
+  };
+  for (const patch of [
+    { parentId: 0 },
+    { parentId: "1" },
+    { avatar: "https://example.org" },
+    { avatar: "github" },
+    { githubId: 1 },
+  ])
+    assert.equal((await post({ ...guest, ...patch })).status, 400);
+  assert.equal((await post(guest)).status, 202);
+  const reply = { ...guest, parentId: 1 };
+  assert.equal((await post(reply)).status, 409);
+  sqlite.exec(
+    "INSERT INTO comment_reviews(comment_id,decision) VALUES (1,'approved')",
+  );
+  assert.equal((await post({ ...reply, articleId: "b" })).status, 409);
+  assert.equal((await post({ ...reply, parentId: 999 })).status, 409);
+  assert.equal((await post(reply)).status, 202);
+  assert.equal((await get()).comments.length, 1);
+  sqlite.exec(
+    "INSERT INTO comment_reviews(comment_id,decision) VALUES (2,'approved')",
+  );
+  const page = await get(undefined, 1);
+  assert.equal(page.comments[0].parentId, 1);
+  assert.equal(page.comments[0].avatar, "fox");
+  assert.equal("email" in page.comments[0], false);
+  assert.equal((await post({ ...reply, parentId: 2 })).status, 202);
+  sqlite.exec(
+    "INSERT INTO comment_reviews(comment_id,decision) VALUES (3,'rejected')",
+  );
+  assert.equal((await post({ ...reply, parentId: 3 })).status, 409);
+  env.COMMENT_LIMITER.limit = async () => {
+    sqlite.exec("UPDATE comments SET hidden=1 WHERE id=1");
+    return { success: true };
+  };
+  assert.equal((await post(reply)).status, 409);
+  const visible = (await get()).comments;
+  assert.deepEqual(
+    visible.map((c) => c.id),
+    [2],
+  );
+  assert.equal("parentId" in visible[0], false);
+  sqlite.exec("UPDATE comments SET hidden=0 WHERE id=1");
+  assert.deepEqual(await get(undefined, 1), page);
+  assert.equal(sqlite.prepare("SELECT count(*) n FROM comments").get().n, 3);
+});
+
+test("GitHub exchange validates origin and PKCE, keeps tokens private and revokes comment sessions", async (t) => {
+  const { sqlite, site, env, call, get, post } = publicService(t);
+  const path = "/auth/github";
+  const input = {
+    code: "temporary",
+    verifier: "a".repeat(43),
+    redirectUri: site + "/blog/assets/comment-login.html",
+  };
+  const exchange = (data = input, origin = site) =>
+    call(path, "POST", data, undefined, origin);
+  assert.equal((await exchange()).status, 404);
+  env.GITHUB_CLIENT_ID = "client";
+  assert.deepEqual(await get(), { comments: [] });
+  env.GITHUB_CLIENT_SECRET = "test-only";
+  assert.deepEqual(await get(), { comments: [], githubClientId: "client" });
+  const preflight = await call(path, "OPTIONS");
+  assert.match(
+    preflight.headers.get("Access-Control-Allow-Headers"),
+    /Authorization/,
+  );
+  assert.match(preflight.headers.get("Access-Control-Allow-Methods"), /DELETE/);
+  let requests = 0;
+  const profile = { id: 42, login: "octo" };
+  t.mock.method(globalThis, "fetch", async (url, init) => {
+    requests++;
+    assert.equal(init.redirect, "error");
+    if (url === "https://github.com/login/oauth/access_token") {
+      assert.equal(init.body.get("client_secret"), env.GITHUB_CLIENT_SECRET);
+      assert.equal(init.body.get("code_verifier"), input.verifier);
+      assert.equal(init.body.get("redirect_uri"), input.redirectUri);
+      if (init.body.get("code") === "bad")
+        return Response.json({ error: "bad_verification_code" });
+      return Response.json({ access_token: "private-token" });
+    }
+    assert.equal(url, "https://api.github.com/user");
+    assert.equal(init.headers.Authorization, "Bearer private-token");
+    return Response.json({
+      ...profile,
+      email: "private@example.org",
+      avatar_url: "https://fake.invalid",
+    });
+  });
+  assert.equal((await exchange(input, "https://foreign.example")).status, 403);
+  assert.equal((await exchange({ ...input, verifier: "" })).status, 400);
+  assert.equal(
+    (
+      await exchange({
+        ...input,
+        redirectUri: "https://evil.example/assets/comment-login.html",
+      })
+    ).status,
+    401,
+  );
+  env.COMMENT_LIMITER.limit = async () => ({ success: false });
+  assert.equal((await exchange()).status, 429);
+  assert.equal(requests, 0);
+  env.COMMENT_LIMITER.limit = async () => ({ success: true });
+  assert.equal((await exchange({ ...input, code: "bad" })).status, 401);
+  const session = await (await exchange()).json();
+  assert.deepEqual(Object.keys(session), ["token"]);
+  assert.match(session.token, /^[\w-]{43}$/);
+  assert.deepEqual((await get(session.token)).viewer, profile);
+  const saved = sqlite.prepare("SELECT * FROM comment_sessions").get();
+  assert.notEqual(saved.token_hash, session.token);
+  assert.doesNotMatch(JSON.stringify(saved), /private-token|private@example/);
+  assert.equal(
+    (await post({ avatar: "github", displayName: "forged" }, session.token))
+      .status,
+    400,
+  );
+  assert.equal((await post({ avatar: "github" }, "a".repeat(43))).status, 401);
+  assert.equal((await post({ avatar: "github" }, session.token)).status, 202);
+  assert.deepEqual((await get()).comments, []);
+  sqlite.exec(
+    "INSERT INTO comment_reviews(comment_id,decision) VALUES(1,'approved')",
+  );
+  assert.equal(
+    (await post({ avatar: "leaf", parentId: 1 }, session.token)).status,
+    202,
+  );
+  sqlite.exec(
+    "INSERT INTO comment_reviews(comment_id,decision) VALUES(2,'approved')",
+  );
+  const published = await get();
+  assert.deepEqual(
+    published.comments.map((c) => [
+      c.displayName,
+      c.githubId,
+      c.avatar,
+      c.parentId,
+    ]),
+    [
+      ["octo", 42, "github", undefined],
+      ["octo", 42, "leaf", 1],
+    ],
+  );
+  assert.doesNotMatch(
+    JSON.stringify(published),
+    /test-only|private-token|email|viewer|hidden|status|token|fake/,
+  );
+  assert.equal(
+    (await call(path, "DELETE", undefined, session.token)).status,
+    200,
+  );
+  assert.equal((await post({ avatar: "github" }, session.token)).status, 401);
+  assert.equal(
+    sqlite.prepare("SELECT count(*) n FROM comment_sessions").get().n,
+    0,
+  );
+  const another = await (await exchange()).json();
+  sqlite.exec("UPDATE comment_sessions SET expires_at=0");
+  assert.equal((await post({}, another.token)).status, 401);
+  assert.equal((await get(another.token)).viewer, undefined);
+  assert.equal((await post({ displayName: "octo" })).status, 202);
+  assert.equal(
+    sqlite.prepare("SELECT github_id FROM comments WHERE id=3").get().github_id,
+    null,
+  );
+});

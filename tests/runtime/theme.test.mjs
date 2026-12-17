@@ -247,6 +247,13 @@ test("comments are opt-in and mount only on article routes", () => {
   const [home, article] = renderPages(sample({ commentsOrigin }));
   assert.match(article.html, /data-id="entry"/);
   assert.match(article.html, /src="\/blog\/comment-client.js"/);
+  assert.match(article.html, /data-auth hidden/);
+  assert.match(article.html, /取消回复/);
+  assert.equal(article.html.match(/name="avatar"/g)?.length, 8);
+  assert.doesNotMatch(
+    article.html,
+    /GITHUB_CLIENT_SECRET|https:\/\/avatars\.githubusercontent\.com/,
+  );
   for (const page of [
     home,
     renderPages(sample())[1],

@@ -1,6 +1,6 @@
 # 开发计划
 
-更新于 2026-12-14。操作步骤见[运行手册](runbook.md)，过去的实测范围见[验收记录](verification-history.md)。技术边界以已采用的[决策](decisions)为准。
+更新于 2026-12-17。操作步骤见[运行手册](runbook.md)，过去的实测范围见[验收记录](verification-history.md)。技术边界以已采用的[决策](decisions)为准。
 
 ## 当前待办
 
@@ -19,7 +19,7 @@
 ### 完善评论功能
 
 - [ ] 对照[文章页评论](runbook.md#文章页启用评论)和[评论工作台](../apps/obsidian-plugin/DESIGN.md)，分别收集访客提交、等待审核和博主管理时遇到的问题，确定下一轮改进范围。
-- [ ] 为选定改进补充端到端验收。新留言默认待审，公开接口不返回未批准或隐藏的留言、邮箱及内部审核信息，关闭再开启评论区保留历史留言。
+- [ ] 在独立预览环境用专用 GitHub OAuth App 验收真实授权、取消、回调、退出和头像加载，复核带路径前缀的站点。操作见[登录配置](runbook.md#启用-github-评论登录)。
 
 ### 项目 Wiki
 
@@ -35,7 +35,7 @@
 | 网站 | 生成 Astro 项目和静态网站，提供内置主题、站点页、个人资料、友链、分类标签、Pagefind 搜索和配置地址后的 RSS | [站点实施记录](site-implementation-plan.md)、[文章属性](decisions/0021-article-details.md) |
 | 用户自定义主题 | 共用 Theme API v1 的 default 和 folio，支持在 Vault 配置或插件中切换模板、自定义排版与配色、导入和分享严格校验的 JSON 预设。旧配置继续使用 default，构建时自动识别独立主题目录 | [操作](runbook.md#自定义网站主题)、[开发指南与兼容性检查](themes.md)、[决策](decisions/0031-theme-api.md) |
 | 发布 | 本地预览、差异核对、显式提交与推送、GitHub Pages 状态查询。上传和上线分开确认 | [快照](decisions/0014-deployment-snapshot.md)、[文章比较](decisions/0022-article-review.md) |
-| 评论 | 独立公开与管理 Worker、D1、匿名待审、审核、隐藏、按文章开关、批量管理及本地 SQLite 备份与恢复 | [评论服务](../apps/api/README.md)、[环境边界](decisions/0026-comment-deployment.md) |
+| 评论 | 独立公开与管理 Worker、D1、访客与 GitHub 登录、头像选择、待审回复、审核、隐藏、按文章开关、批量管理及本地 SQLite 备份与恢复 | [评论服务](../apps/api/README.md)、[环境边界](decisions/0026-comment-deployment.md) |
 | 桌面 | 原生 Obsidian 工作台、文章筛选、网站资料编辑、发布核对、评论收件箱和可选提醒 | [交互设计](../apps/obsidian-plugin/DESIGN.md)、[用户手册](obsidian-plugin-guide.md)、[配套版本](decisions/0029-desktop-release.md) |
 
 ## 持续验证

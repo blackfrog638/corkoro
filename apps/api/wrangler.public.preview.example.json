@@ -15,6 +15,7 @@
   ],
   "vars": {
     "COMMENT_SITE_ORIGIN": "https://blog.example.invalid",
+    "GITHUB_CLIENT_ID": "",
     "COMMENT_ARTICLES": []
   },
   "ratelimits": [

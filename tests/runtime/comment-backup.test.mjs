@@ -37,6 +37,9 @@ test("CLI restores a consistent private archive to a fresh database", async (t) 
   source.exec(
     "INSERT INTO comment_reviews(comment_id,decision) VALUES (2,'approved'),(3,'rejected'); UPDATE comments SET hidden=1 WHERE id=2; DELETE FROM comments WHERE id=8; INSERT INTO comment_article_access VALUES ('saved',0),('stable',1)",
   );
+  source.exec(`UPDATE comments SET avatar='whale' WHERE id=1;
+    UPDATE comments SET parent_id=2,display_name='octo',github_id=42,avatar='github',email=NULL WHERE id=3;
+    INSERT INTO comment_sessions VALUES('private-hash',42,'octo',9999999999999)`);
   source.close();
   const cli = fileURLToPath(
     new URL("../../dist/tools/cli/src/main.js", import.meta.url),
@@ -61,6 +64,12 @@ test("CLI restores a consistent private archive to a fresh database", async (t) 
     assert.ok(!r.stdout.includes("private@example.org"));
   }
   run("export", "source", "backup");
+  const archive = JSON.parse(readFileSync(path("backup")));
+  assert.equal(archive.format, "corkoro-comments-v4");
+  assert.equal(archive.comments[0].avatar, "whale");
+  assert.equal(archive.comments[2].githubId, 42);
+  assert.equal(archive.comments[2].parentId, 2);
+  assert.doesNotMatch(JSON.stringify(archive), /private-hash/);
   run("export", "source", "backup", 4);
   run("restore", "restored", "backup");
   run("restore", "restored", "backup", 4);
@@ -70,6 +79,10 @@ test("CLI restores a consistent private archive to a fresh database", async (t) 
     JSON.parse(readFileSync(path("backup"))),
   );
   const db = new DatabaseSync(path("restored"));
+  assert.equal(
+    db.prepare("SELECT count(*) n FROM comment_sessions").get().n,
+    0,
+  );
   assert.equal(
     db.prepare("PRAGMA application_id").get().application_id,
     0x434f524b,
@@ -101,10 +114,16 @@ test("CLI restores a consistent private archive to a fresh database", async (t) 
   );
   db.close();
   await verifyRestoredService(path("restored"));
-  for (const version of [1, 2]) {
+  await verifyRestoredService(path("restored"), "http://127.0.0.1:4321");
+  for (const version of [1, 2, 3]) {
     const legacy = JSON.parse(readFileSync(path("backup")));
     legacy.format = "corkoro-comments-v" + version;
-    delete legacy.articles;
+    if (version < 3) delete legacy.articles;
+    for (const row of legacy.comments) {
+      delete row.parentId;
+      delete row.avatar;
+      delete row.githubId;
+    }
     if (version === 1) for (const row of legacy.comments) delete row.hidden;
     const name = "legacy-" + version;
     writeFileSync(path(name), JSON.stringify(legacy));
@@ -115,7 +134,7 @@ test("CLI restores a consistent private archive to a fresh database", async (t) 
         restored
           .prepare("SELECT COUNT(*) AS n FROM comment_article_access")
           .get().n,
-        0,
+        version === 3 ? 2 : 0,
       );
       assert.equal(
         restored.prepare("SELECT COUNT(*) AS n FROM public_comments").get().n,
@@ -126,6 +145,18 @@ test("CLI restores a consistent private archive to a fresh database", async (t) 
     }
   }
   const invalid = JSON.parse(readFileSync(path("backup")));
+  for (const patch of [
+    { parentId: 1 },
+    { parentId: 3 },
+    { articleId: "other" },
+    { avatar: "url" },
+    { githubId: null },
+  ]) {
+    const modified = structuredClone(archive);
+    Object.assign(modified.comments[2], patch);
+    writeFileSync(path("bad"), JSON.stringify(modified));
+    run("restore", "absent", "bad", 4);
+  }
   invalid.comments[1].decision = "rejected";
   writeFileSync(path("bad"), JSON.stringify(invalid));
   run("restore", "absent", "bad", 4);
@@ -135,7 +166,7 @@ test("CLI restores a consistent private archive to a fresh database", async (t) 
   assert.equal(existsSync(path("stale")), false);
 });
 
-async function verifyRestoredService(database) {
+async function verifyRestoredService(database, loginOrigin = "") {
   const token = randomBytes(32).toString("base64url");
   const service = spawn(
     process.execPath,
@@ -148,6 +179,9 @@ async function verifyRestoredService(database) {
     {
       env: {
         ...process.env,
+        CORKORO_LOCAL_SITE_ORIGIN: loginOrigin,
+        GITHUB_CLIENT_ID: "local-client",
+        GITHUB_CLIENT_SECRET: "test-only",
         CORKORO_LOCAL_TOKEN_SHA256: createHash("sha256")
           .update(token)
           .digest("hex"),
@@ -168,6 +202,18 @@ async function verifyRestoredService(database) {
     assert.ok(urls.public && urls.admin, stderr);
     const read = (id) => fetch(urls.public + "/comments?articleId=" + id);
     assert.equal((await read("saved")).status, 404);
+    if (loginOrigin) {
+      const request = (origin) =>
+        fetch(urls.public + "/comments?articleId=stable", {
+          headers: { origin },
+        });
+      assert.deepEqual(await (await request(loginOrigin)).json(), {
+        comments: [],
+        githubClientId: "local-client",
+      });
+      assert.equal((await request("http://127.0.0.1:4322")).status, 403);
+      return;
+    }
     assert.deepEqual(await (await read("stable")).json(), { comments: [] });
     const response = await fetch(urls.public + "/comments", {
       method: "POST",

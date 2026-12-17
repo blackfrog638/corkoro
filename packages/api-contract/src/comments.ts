@@ -1,17 +1,46 @@
 import { z } from "zod";
 import { idSchema } from "../../content-contract/src/id.js";
 
-export const commentSubmission = z.strictObject({
+const id = z.number().int().positive();
+export const avatarPreset = z.enum([
+  "leaf",
+  "cat",
+  "whale",
+  "fox",
+  "flower",
+  "planet",
+]);
+export const githubProfile = z.object({
+  id,
+  login: z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,79}$/),
+});
+export const githubExchange = z.strictObject({
+  code: z.string().regex(/^[a-zA-Z0-9_-]{1,256}$/),
+  verifier: z.string().regex(/^[a-zA-Z0-9_-]{43}$/),
+  redirectUri: z.url().max(2048),
+});
+const message = z.strictObject({
   articleId: idSchema,
-  displayName: z.string().trim().min(1).max(80),
   body: z.string().trim().min(1).max(4000),
+  parentId: id.optional(),
+  avatar: avatarPreset.optional(),
+});
+export const commentSubmission = message.extend({
+  displayName: z.string().trim().min(1).max(80),
   email: z.email().max(254).optional(),
 });
+export const githubSubmission = message.extend({
+  avatar: z.union([avatarPreset, z.literal("github")]).optional(),
+});
 
-export const publicComment = commentSubmission.omit({ email: true }).extend({
-  id: z.number().int().positive(),
+export const publicComment = githubSubmission.extend({
+  id,
+  displayName: commentSubmission.shape.displayName,
+  githubId: id.optional(),
   createdAt: z.iso.datetime(),
 });
+export type PublicComment = z.infer<typeof publicComment>;
+export type GithubProfile = z.infer<typeof githubProfile>;
 
 export const commentPage = z.strictObject({
   articleId: idSchema,

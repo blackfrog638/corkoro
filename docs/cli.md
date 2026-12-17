@@ -181,4 +181,4 @@ remotes 返回可选择的远端名称和推送地址。clone 在新目录建立
 
 `comments articles <json> --origin <url> [--json]` 需管理凭据。仅提供 ids 数组时向管理端 POST /admin/articles 查询，另传布尔 enabled 时 PUT 同一路径统一设置权限。每次接受 1 到 50 个互异的稳定文章 ID。返回 articles，依请求顺序包含 articleId、enabled 和公开评论数 count。响应不明时重新查询。
 
-管理命令的 JSON 返回 command、ok、exitCode 和 data 或 error。写操作结果未知时先重查对应评论或文章状态。
+管理命令的 JSON 返回 command、ok、exitCode 和 data 或 error。写操作结果未知时先重查对应评论或文章状态。回复与其他留言使用相同的审核命令。导出 v4 包含回复关系、头像和 GitHub 身份，不含登录会话。恢复兼容 v1 至 v4，见[备份与恢复](runbook.md#本地评论数据库备份与恢复)。

@@ -30,6 +30,7 @@ import {
   compareDiagnostics,
 } from "../../../packages/publisher/src/errors.js";
 import { renderPages } from "./pages.js";
+import { loginCallback } from "./comments.js";
 import { renderRss, rssRoute } from "./rss.js";
 import { buildSearch } from "./search.js";
 
@@ -241,11 +242,18 @@ export async function buildSite(
       await fs.mkdir(path.dirname(destination), { recursive: true });
       await fs.writeFile(destination, rss);
     }
-    if (bundle.manifest.site.commentsOrigin)
-      await fs.copyFile(
-        new URL("./comment-client.js", import.meta.url),
-        path.join(project, "public", "comment-client.js"),
+    if (bundle.manifest.site.commentsOrigin) {
+      for (const file of ["comment-client.js", "comment-auth.js"])
+        await fs.copyFile(
+          new URL(file, import.meta.url),
+          path.join(project, "public", file),
+        );
+      await fs.writeFile(
+        path.join(project, "public/assets/comment-login.html"),
+        loginCallback(bundle.manifest.site.commentsOrigin),
+        { flag: "wx" },
       );
+    }
     for (const asset of bundle.assets)
       await fs.writeFile(
         path.join(project, "public/assets", asset.id),

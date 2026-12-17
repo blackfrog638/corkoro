@@ -23,6 +23,7 @@ test("D1 restore verification catches a changed private field or allocation wate
     `CREATE TABLE d1_migrations(id INTEGER PRIMARY KEY,name TEXT);
  INSERT INTO comments(article_id,display_name,body,email,created_at) VALUES('a','guest','private body','private@example.org','2026-11-01T00:00:00.000Z');
  INSERT INTO comment_reviews VALUES(1,'approved','2026-11-02T00:00:00.000Z');
+ INSERT INTO comments(article_id,display_name,body,github_id,avatar,parent_id,status,created_at) VALUES('a','octo','reply',42,'github',1,'approved','2026-11-02T00:00:00.000Z');
  INSERT INTO comment_article_access VALUES('a', 1);
  UPDATE sqlite_sequence SET seq=9 WHERE name='comments';`;
   const a = join(dir, "source.sql"),
@@ -31,6 +32,8 @@ test("D1 restore verification catches a changed private field or allocation wate
   for (const [extra, code] of [
     ["", 0],
     ["UPDATE comments SET email=NULL;", 1],
+    ["UPDATE comments SET avatar='cat';", 1],
+    ["UPDATE comments SET parent_id=NULL;", 1],
     ["UPDATE sqlite_sequence SET seq=8 WHERE name='comments';", 1],
     ["UPDATE comment_article_access SET enabled=0;", 1],
     ["UPDATE comments SET hidden=1;", 1],

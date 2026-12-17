@@ -3,10 +3,14 @@ import {
   articleAccess,
   publicComment,
   commentSubmission,
+  githubProfile,
   moderationDecision,
 } from "./comments.js";
 
 const row = publicComment.extend({
+  parentId: publicComment.shape.id.nullable().optional(),
+  githubId: publicComment.shape.id.nullable().optional(),
+  avatar: publicComment.shape.avatar.unwrap().nullable().optional(),
   hidden: z.union([z.literal(0), z.literal(1)]).optional(),
   email: commentSubmission.shape.email.unwrap().nullable(),
   status: z.enum(["pending", "approved", "rejected"]),
@@ -19,22 +23,33 @@ export const commentBackup = z
       "corkoro-comments-v1",
       "corkoro-comments-v2",
       "corkoro-comments-v3",
+      "corkoro-comments-v4",
     ]),
     articles: z.array(articleAccess).optional(),
     sequence: z.number().int().nonnegative(),
     comments: z.array(row),
   })
   .superRefine((value, ctx) => {
+    const profiles = value.format === "corkoro-comments-v4";
     if (
-      (value.format === "corkoro-comments-v3") !==
+      (profiles || value.format === "corkoro-comments-v3") !==
         (value.articles !== undefined) ||
       new Set(value.articles?.map((a) => a.articleId)).size !==
         (value.articles?.length ?? 0)
     )
       ctx.addIssue({ code: "custom", message: "Invalid article access" });
     let previous = 0;
+    const approved = new Map<number, string>();
     for (const item of value.comments) {
       if (
+        profiles !== (item.parentId !== undefined) ||
+        profiles !== (item.avatar !== undefined) ||
+        profiles !== (item.githubId !== undefined) ||
+        (item.parentId != null &&
+          approved.get(item.parentId) !== item.articleId) ||
+        (item.avatar === "github" && !item.githubId) ||
+        (item.githubId != null &&
+          !githubProfile.shape.login.safeParse(item.displayName).success) ||
         (value.format !== "corkoro-comments-v1") !==
           (item.hidden !== undefined) ||
         (item.hidden === 1 && item.status !== "approved") ||
@@ -45,5 +60,6 @@ export const commentBackup = z
       )
         ctx.addIssue({ code: "custom", message: "Invalid comment history" });
       previous = item.id;
+      if (item.status === "approved") approved.set(item.id, item.articleId);
     }
   });

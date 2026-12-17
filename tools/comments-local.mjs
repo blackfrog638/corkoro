@@ -11,6 +11,14 @@ import { migrateLocalDatabase } from "../dist/apps/api/src/local-database.js";
 
 const [cert, key, ports] = process.argv.slice(2);
 const persistent = cert === "--database";
+const localOrigin = /^http:\/\/127\.0\.0\.1:[1-9][0-9]{0,4}$/;
+const loginOrigin = persistent && process.env.CORKORO_LOCAL_SITE_ORIGIN;
+if (
+  loginOrigin &&
+  (!localOrigin.test(loginOrigin) ||
+    new URL(loginOrigin).origin !== loginOrigin)
+)
+  throw new Error("GitHub 登录须指定固定的本机预览来源");
 const token = process.env.CORKORO_ADMIN_TOKEN;
 const digest = persistent
   ? process.env.CORKORO_LOCAL_TOKEN_SHA256
@@ -77,7 +85,8 @@ function listen(server, defaultPort, handler, env) {
       const localPreview =
         persistent &&
         isPublic &&
-        /^http:\/\/127\.0\.0\.1:[1-9][0-9]{0,4}$/.test(origin ?? "");
+        !loginOrigin &&
+        localOrigin.test(origin ?? "");
       const reply = await handler.fetch(
         request,
         localPreview ? { ...env, COMMENT_SITE_ORIGIN: origin } : env,
@@ -107,7 +116,11 @@ listen(
   {
     DB,
     COMMENT_ARTICLES: articles,
-    COMMENT_SITE_ORIGIN: "http://127.0.0.1:4321",
+    COMMENT_SITE_ORIGIN: loginOrigin || "http://127.0.0.1:4321",
+    ...(loginOrigin && {
+      GITHUB_CLIENT_ID: process.env.GITHUB_CLIENT_ID,
+      GITHUB_CLIENT_SECRET: process.env.GITHUB_CLIENT_SECRET,
+    }),
     COMMENT_LIMITER: { limit: () => ({ success: true }) },
   },
 );

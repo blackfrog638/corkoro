@@ -56,6 +56,6 @@ Corkoro 提供 default 列表与 folio 文集两款内置主题，支持[自定�
 
 Astro + TypeScript；本地构建，显式推送到博客仓库并查询 GitHub Pages，工具仓库的 GitHub Actions 只验证人工样例；Pagefind 搜索；Cloudflare Workers + D1 承载动态业务；官方 MCP / Wrangler 支持管理。React 仅在交互组件需要时引入。
 
-评论免登录、免邮箱验证，审核后公开。桌面版会为配置了 `site.address` 的站点生成文章 RSS，读者可从页脚订阅。[配置示例](docs/runbook.md#站点地址准备)。邮件订阅仍在规划中。
+文章评论支持访客留言、[可选的 GitHub 登录](docs/runbook.md#启用-github-评论登录)、头像选择和回复。留言与回复均须审核后公开。桌面版会为配置了 `site.address` 的站点生成文章 RSS，读者可从页脚订阅。[配置示例](docs/runbook.md#站点地址准备)。邮件订阅仍在规划中。
 
 文章支持可选的[分类与标签](docs/article-taxonomy.md)，启用方式见[操作手册](docs/runbook.md#文章分类与标签)。

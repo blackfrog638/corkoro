@@ -1243,63 +1243,8 @@ html:has(.image-viewer[open]) {
   margin-block: 1.5em 0;
   text-decoration: none;
 }
-#comments {
-  font-family: system-ui, sans-serif;
-  padding-top: 2rem;
-  font-size: 0.93rem;
-}
-#comments h2 {
-  margin-top: 0;
-  font-size: 1.4rem;
-}
-#comments ol {
-  padding: 0;
-  list-style: none;
-}
-#comments li {
-  border-bottom: 1px solid var(--line);
-  padding-block: 1.35em;
-}
 #comments li p {
   font: 1.04rem/1.95 var(--body-font);
-  margin: 0.6em 0 0;
-}
-#comments form {
-  margin-top: 1.8rem;
-}
-#comments label {
-  font-size: 0.9rem;
-}
-#comments time,
-#comments small,
-#comments [data-list-status] {
-  color: var(--muted);
-  font-size: 0.88em;
-}
-#comments input,
-#comments textarea,
-#comments button {
-  border: 1px solid var(--line);
-  background: color-mix(in srgb, var(--paper) 65%, transparent);
-  color: var(--ink);
-  border-radius: 6px;
-  padding: 0.6em 0.85em;
-  font-size: 1rem;
-}
-#comments button {
-  background: transparent;
-  border-color: color-mix(in srgb, currentColor 50%, transparent);
-  font-size: 0.9rem;
-}
-#comments form button {
-  float: right;
-}
-#comments form p {
-  clear: both;
-}
-#comments button:hover {
-  border-color: var(--link);
-  color: var(--link);
 }
 @media (max-width: 760px) {
   .site-header {

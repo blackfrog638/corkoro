@@ -16,15 +16,23 @@ function inspect(path) {
     const comments = all("SELECT * FROM comments ORDER BY id");
     const reviews = all("SELECT * FROM comment_reviews ORDER BY comment_id");
     const visible = all("SELECT * FROM public_comments ORDER BY id");
-    const approved = comments
-      .filter((c) => c.status === "approved" && !c.hidden)
-      .map((c) => ({
-        id: c.id,
-        articleId: c.article_id,
-        displayName: c.display_name,
-        body: c.body,
-        createdAt: c.created_at,
-      }));
+    const published = comments.filter(
+      (c) => c.status === "approved" && !c.hidden,
+    );
+    const articlesById = new Map(published.map((c) => [c.id, c.article_id]));
+    const approved = published.map((c) => ({
+      id: c.id,
+      articleId: c.article_id,
+      displayName: c.display_name,
+      body: c.body,
+      createdAt: c.created_at,
+      ...("parent_id" in c && {
+        parentId:
+          articlesById.get(c.parent_id) === c.article_id ? c.parent_id : null,
+        githubId: c.github_id,
+        avatar: c.avatar,
+      }),
+    }));
     if (JSON.stringify(visible) !== JSON.stringify(approved))
       throw new Error("visibility");
     const mismatch = db
@@ -34,7 +42,7 @@ function inspect(path) {
       .get();
     if (mismatch) throw new Error("reviews");
     const schema = all(
-      "SELECT type,name,sql FROM sqlite_schema WHERE tbl_name IN ('comments','comment_reviews','public_comments','comment_article_access') ORDER BY name",
+      "SELECT type,name,sql FROM sqlite_schema WHERE tbl_name IN ('comments','comment_reviews','public_comments','comment_article_access','comment_sessions') ORDER BY name",
     );
     const migrations = all("SELECT * FROM d1_migrations ORDER BY id");
     const sequence =

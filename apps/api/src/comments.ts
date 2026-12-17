@@ -1,6 +1,8 @@
 import {
   commentPage,
   commentSubmission,
+  githubSubmission,
+  type GithubProfile,
   publicComment,
 } from "../../../packages/api-contract/src/comments.js";
 
@@ -17,19 +19,37 @@ export async function submitComment(
   db: CommentDatabase,
   input: unknown,
   defaultOpen = true,
+  profile?: GithubProfile,
 ) {
-  const comment = commentSubmission.parse(input);
+  const comment = profile
+    ? {
+        ...githubSubmission.parse(input),
+        displayName: profile.login,
+        email: undefined,
+      }
+    : commentSubmission.parse(input);
+  const parent = comment.parentId ?? null;
   const inserted = await db
     .prepare(
-      "INSERT INTO comments (article_id, display_name, body, email) SELECT ?, ?, ?, ? WHERE COALESCE((SELECT enabled FROM comment_article_access WHERE article_id=?),?)=1 RETURNING id",
+      `INSERT INTO comments (article_id, display_name, body, email, parent_id, github_id, avatar)
+       SELECT ?, ?, ?, ?, ?, ?, ?
+       WHERE COALESCE((SELECT enabled FROM comment_article_access WHERE article_id=?),?)=1
+         AND (? IS NULL OR EXISTS (SELECT 1 FROM public_comments WHERE id=? AND articleId=?))
+       RETURNING id`,
     )
     .bind(
       comment.articleId,
       comment.displayName,
       comment.body,
       comment.email ?? null,
+      parent,
+      profile?.id ?? null,
+      comment.avatar ?? null,
       comment.articleId,
       Number(defaultOpen),
+      parent,
+      parent,
+      comment.articleId,
     )
     .all();
   return inserted.results.length === 1;
@@ -39,11 +59,19 @@ export async function listPublicComments(db: CommentDatabase, input: unknown) {
   const page = commentPage.parse(input);
   const { results } = await db
     .prepare(
-      "SELECT id, articleId, displayName, body, createdAt FROM public_comments WHERE articleId = ? AND id > ? ORDER BY id LIMIT ?",
+      "SELECT id, articleId, displayName, body, createdAt, parentId, githubId, avatar FROM public_comments WHERE articleId = ? AND id > ? ORDER BY id LIMIT ?",
     )
     .bind(page.articleId, page.after, page.limit)
     .all();
-  return publicComment.array().parse(results);
+  return results.map((row) =>
+    publicComment.parse(
+      Object.fromEntries(
+        Object.entries(row as Record<string, unknown>).filter(
+          ([, value]) => value !== null,
+        ),
+      ),
+    ),
+  );
 }
 export async function commentsEnabled(
   db: CommentDatabase,
