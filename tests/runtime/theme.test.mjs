@@ -255,6 +255,9 @@ test("comments are opt-in and mount only on article routes", () => {
   );
   assert.doesNotMatch(article.html, /<input type="email"[^>]*required/);
   assert.match(article.html, /取消回复/);
+  assert.match(article.html, /<details class="portrait-picker">/);
+  assert.match(article.html, /data-preview aria-hidden="true"/);
+  assert.match(article.html, /<textarea name="body" aria-label="留言"/);
   assert.equal(article.html.match(/name="avatar"/g)?.length, 8);
   assert.doesNotMatch(
     article.html,
@@ -265,7 +268,7 @@ test("comments are opt-in and mount only on article routes", () => {
     renderPages(sample())[1],
     renderPages(sample({ commentsOrigin, article: false }))[1],
   ])
-    assert.doesNotMatch(page.html, /comment-client.js/);
+    assert.doesNotMatch(page.html, /comment-client.js|#comments /);
   assert.throws(() => sample({ commentsOrigin: "http://example.org" }));
 });
 

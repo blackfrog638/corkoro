@@ -370,7 +370,7 @@ pnpm dlx wrangler@4.165.0 deploy --config apps/api/wrangler.admin.preview.local.
 
 在 Vault 配置的 site 中填写 commentsOrigin，值为公开评论 Worker 的规范 HTTPS origin（无路径、无尾斜线）。Worker 的 COMMENT_SITE_ORIGIN 填博客的 origin。文章权限见[管理员审核评论](#管理员审核评论)。更改公开服务地址后重新构建并发布博客。只改文章权限时无需重新构建。省略 commentsOrigin 时站点不会加载评论客户端。
 
-文章页按提交顺序分页读取公开评论。访客填写显示名，可选首字或六款内置头像。访客和 GitHub 用户在留言或回复时均可选填联系邮箱。邮箱随留言私下保存，不公开、不自动订阅，也不会自动发送回复通知。点击「回复」后可在表单确认对象或取消回复，已有的留言文字保留。留言和回复均须审核后公开。点击回复中的引用可跳转至原留言。隐藏原留言后，刷新页面时已公开的回复仍在，原引用消失。Worker 对未开放文章返回 404，页面随后隐藏评论区。管理令牌仅用于管理客户端。
+文章页按提交顺序分页读取公开评论。访客填写显示名。点击「换头像」可选择显示名首字或六款内置图案，按 Esc 可收起。访客和 GitHub 用户在留言或回复时均可选填联系邮箱。邮箱随留言私下保存，不公开、不自动订阅，也不会自动发送回复通知。点击「回复」后可在表单确认对象或取消回复，已有的留言文字保留。留言和回复均须审核后公开。点击回复中的引用可跳转至原留言。隐藏原留言后，刷新页面时已公开的回复仍在，原引用消失。Worker 对未开放文章返回 404，页面随后隐藏评论区。管理令牌仅用于管理客户端。
 
 从旧版升级时，先备份数据库，应用全部迁移（包括 0005），更新公开和管理 Worker，再用新版工具重新构建并发布博客。只更新服务不会改变已经发布的表单。无需 GitHub 登录时，将公开 Worker 的 GITHUB_CLIENT_ID 留空即可。
 
@@ -378,7 +378,7 @@ pnpm dlx wrangler@4.165.0 deploy --config apps/api/wrangler.admin.preview.local.
 
 1. 确认已发布站点的 `assets/comment-login.html` 和 `comment-auth.js` 可以访问。在 GitHub 的 Developer settings → OAuth Apps 为这个环境[注册专用 OAuth App](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/creating-an-oauth-app)。Homepage URL 填博客首页，Authorization callback URL 填博客首页地址加 `assets/comment-login.html`。例如首页为 `https://example.org/blog/`，就填 `https://example.org/blog/assets/comment-login.html`。保留站点路径前缀，COMMENT_SITE_ORIGIN 仍只填 `https://example.org`。
 2. 在公开 Worker 的本地部署配置 vars 中填入 GITHUB_CLIENT_ID。使用 `pnpm dlx wrangler@4.165.0 secret put GITHUB_CLIENT_SECRET --config apps/api/wrangler.public.preview.local.json` 录入客户端密钥。核对预览目标，按上方步骤重新部署公开 Worker。密钥只交给公开 Worker，勿写入站点配置、博客产物或版本库。
-3. 在实际博客文章页点击「使用 GitHub 登录」，核对返回原文章、草稿和回复对象仍在。已登录时以 GitHub 用户名投稿，可使用自己的 GitHub 头像，也可改选内置图案或首字。核对未审核时公开列表不可见，批准后显示 GitHub 标记和所选头像。再试「退出登录」和访客留言。
+3. 在实际博客文章页点击「GitHub 登录」，核对返回原文章、草稿和回复对象仍在。已登录时以 GitHub 用户名投稿，可使用自己的 GitHub 头像，也可改选内置图案或首字。核对未审核时公开列表不可见，批准后显示 GitHub 标记和所选头像。再试「退出登录」和访客留言。
 4. 会话有效期为两小时。浏览器需要允许当前标签页使用 sessionStorage。关闭登录入口时清空 GITHUB_CLIENT_ID 并重新部署。若要立即撤销已有登录，在指定环境清空 comment_sessions 表，原评论身份保留。详细数据范围见[决策 0035](decisions/0035-comment-identities-and-replies.md)。
 
 ### 云端 D1 恢复演练

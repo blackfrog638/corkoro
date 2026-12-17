@@ -1243,9 +1243,6 @@ html:has(.image-viewer[open]) {
   margin-block: 1.5em 0;
   text-decoration: none;
 }
-#comments li p {
-  font: 1.04rem/1.95 var(--body-font);
-}
 @media (max-width: 760px) {
   .site-header {
     flex-direction: row;

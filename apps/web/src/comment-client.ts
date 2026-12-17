@@ -33,6 +33,10 @@ async function setup(root: HTMLElement) {
   }
   const articleId = root.dataset.id!;
   const list = root.querySelector("ol")!;
+  const count = root.querySelector<HTMLElement>("[data-count]")!;
+  const replyButton = root
+    .querySelector<HTMLTemplateElement>("[data-reply-button]")!
+    .content.querySelector("button")!;
   const listStatus = root.querySelector<HTMLElement>("[data-list-status]")!;
   const more = root.querySelector<HTMLButtonElement>("[data-more]")!;
   const form = root.querySelector("form")!;
@@ -47,6 +51,9 @@ async function setup(root: HTMLElement) {
   const banner = form.querySelector<HTMLElement>("[data-reply]")!;
   const auth = form.querySelector<HTMLButtonElement>("[data-auth]")!;
   const account = form.querySelector<HTMLElement>("[data-account]")!;
+  const picker = form.querySelector("details")!;
+  const summary = picker.querySelector("summary")!;
+  const preview = picker.querySelector<HTMLElement>("[data-preview]")!;
   const choices = Array.from(
     form.querySelectorAll<HTMLInputElement>('input[name="avatar"]'),
   );
@@ -65,13 +72,55 @@ async function setup(root: HTMLElement) {
     banner.querySelector("span")!.textContent = item
       ? "回复 " + item.displayName
       : "";
-    submit.textContent = item ? "提交回复" : "提交评论";
+    submit.querySelector("span")!.textContent = item ? "提交回复" : "提交评论";
   }
   banner.querySelector("button")!.addEventListener("click", () => {
     if (submit.disabled) return;
     setReply();
     status.textContent = "";
     body.focus();
+  });
+
+  function updatePreview() {
+    const selected = choices.find((choice) => choice.checked)!;
+    summary.setAttribute(
+      "aria-label",
+      "换头像，当前为" + selected.getAttribute("aria-label"),
+    );
+    const source = selected.nextElementSibling!;
+    const image = source.querySelector("img");
+    if (image) {
+      const copy = image.cloneNode() as HTMLImageElement;
+      copy.onerror = () =>
+        copy.replaceWith(letter.nextElementSibling!.textContent!);
+      preview.replaceChildren(copy);
+    } else preview.replaceChildren(source.firstChild!.cloneNode(true));
+  }
+  function closePicker() {
+    picker.open = false;
+    summary.focus({ preventScroll: true });
+  }
+  picker.addEventListener("change", updatePreview);
+  picker.addEventListener("click", (event) => {
+    if (event.detail && event.target instanceof HTMLInputElement) closePicker();
+  });
+  picker.addEventListener("keydown", (event) => {
+    if (
+      picker.open &&
+      (event.key === "Escape" ||
+        (event.key === "Enter" && event.target instanceof HTMLInputElement))
+    ) {
+      event.preventDefault();
+      closePicker();
+    }
+  });
+  document.addEventListener("click", (event) => {
+    if (picker.open && !picker.contains(event.target as Node))
+      picker.open = false;
+  });
+  picker.addEventListener("focusout", (event) => {
+    if (event.relatedTarget && !picker.contains(event.relatedTarget as Node))
+      picker.open = false;
   });
 
   function setIdentity(viewer?: GithubProfile) {
@@ -82,8 +131,12 @@ async function setup(root: HTMLElement) {
     guest.hidden = name.disabled = !!viewer;
     account.hidden = github.parentElement!.hidden = github.disabled = !viewer;
     auth.hidden = !clientId;
-    account.textContent = viewer ? "GitHub · @" + viewer.login : "";
-    auth.textContent = viewer ? "退出登录" : "使用 GitHub 登录";
+    account.querySelector("strong")!.textContent = viewer
+      ? "@" + viewer.login
+      : "";
+    auth.querySelector("span")!.textContent = viewer
+      ? "退出登录"
+      : "GitHub 登录";
     letter.nextElementSibling!.textContent = initial(
       viewer?.login ?? name.value,
     );
@@ -93,9 +146,11 @@ async function setup(root: HTMLElement) {
       );
       github.checked = true;
     } else if (github.checked) letter.checked = true;
+    updatePreview();
   }
   name.addEventListener("input", () => {
     letter.nextElementSibling!.textContent = initial(name.value);
+    if (letter.checked) updatePreview();
   });
   function headers(): Record<string, string> {
     return token ? { Authorization: "Bearer " + token } : {};
@@ -134,6 +189,7 @@ async function setup(root: HTMLElement) {
   function closeComments() {
     closed = true;
     list.replaceChildren();
+    count.textContent = "";
     more.hidden = true;
     listStatus.textContent = "";
     if (form.hidden) {
@@ -178,10 +234,7 @@ async function setup(root: HTMLElement) {
       dateStyle: "medium",
       timeStyle: "short",
     });
-    const reply = document.createElement("button");
-    reply.type = "button";
-    reply.className = "minor";
-    reply.textContent = "回复";
+    const reply = replyButton.cloneNode(true) as HTMLButtonElement;
     reply.setAttribute("aria-label", "回复 " + item.displayName);
     reply.addEventListener("click", () => {
       if (submit.disabled) return;
@@ -243,7 +296,10 @@ async function setup(root: HTMLElement) {
         const choice = choices.find(
           (c) => c.value === returned?.draft.avatar && !c.disabled,
         );
-        if (choice?.value) choice.checked = true;
+        if (choice?.value) {
+          choice.checked = true;
+          updatePreview();
+        }
       }
       for (const item of comments) {
         if (
@@ -261,6 +317,8 @@ async function setup(root: HTMLElement) {
       }
       listStatus.textContent = after ? "" : "还没有公开评论。";
       more.hidden = comments.length < 20;
+      count.textContent =
+        more.hidden && messages.size ? String(messages.size) : "";
       more.textContent = "加载更多";
       form.hidden = false;
     } catch {

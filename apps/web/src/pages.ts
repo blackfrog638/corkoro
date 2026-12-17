@@ -14,7 +14,7 @@ import {
 import { rssRoute } from "./rss.js";
 import { commentSection } from "./comments.js";
 import { themes, friendList, media } from "./theme.js";
-import { themeStyles } from "./theme-styles.js";
+import { commentStyles, themeStyles } from "./theme-styles.js";
 import type { ArticleView } from "./theme-api.js";
 
 function excerpt(body: ContentNode) {
@@ -62,14 +62,19 @@ export function renderPages(bundle: ContentBundle) {
     ? `<details class="site-search"><summary aria-label="搜索文章与页面" title="搜索文章与页面"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.7"><circle cx="10.5" cy="10.5" r="6.75"/><path d="m16 16 5 5"/></svg></summary><div class="search-panel"><link href="${e(local("/pagefind/pagefind-component-ui.css"))}" rel="stylesheet"><script src="${e(local("/pagefind/pagefind-component-ui.js"))}" type="module"></script><pagefind-config bundle-path="${e(local("/pagefind/"))}" base-url="/" lang="zh-CN"></pagefind-config><pagefind-input placeholder="搜索公开内容"></pagefind-input><pagefind-summary></pagefind-summary><pagefind-results></pagefind-results><noscript>搜索需要启用 JavaScript；也可以通过首页和导航浏览内容。</noscript></div></details>`
     : "";
   const rssUrl = site.address ? e(local(rssRoute)) : undefined;
-  const layout = (title: string, route: string, body: string) => {
+  const layout = (
+    title: string,
+    route: string,
+    body: string,
+    extraStyles = "",
+  ) => {
     const navigation = navItems
       .map(
         (item) =>
           `<a href="${e(item.url)}"${item.url === local(route) ? ' aria-current="page"' : ""}>${e(item.title)}</a>`,
       )
       .join("");
-    return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${e(route === "/" ? site.title : title + " · " + site.title)}</title>${site.address ? `<link rel="canonical" href="${e(site.address.origin + local(route))}">` : ""}${rssUrl ? `<link rel="alternate" type="application/rss+xml" title="RSS" href="${rssUrl}">` : ""}<style>${styles}</style></head><body data-theme="${theme.name}"><a class="skip-link" href="#main-content">跳到正文</a><header class="shell site-header"><a class="brand" href="${e(local("/"))}">${e(site.title)}</a><nav aria-label="主导航">${navigation}${search}</nav>${template.header?.(settings, route) ?? ""}</header><main id="main-content" class="shell" tabindex="-1">${body}</main><footer class="shell site-footer"><span>${e(site.title)}</span>${rssUrl ? `<a href="${rssUrl}">RSS 订阅</a>` : ""}<span>由 Corkoro 生成</span></footer></body></html>`;
+    return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${e(route === "/" ? site.title : title + " · " + site.title)}</title>${site.address ? `<link rel="canonical" href="${e(site.address.origin + local(route))}">` : ""}${rssUrl ? `<link rel="alternate" type="application/rss+xml" title="RSS" href="${rssUrl}">` : ""}<style>${styles}${extraStyles}</style></head><body data-theme="${theme.name}"><a class="skip-link" href="#main-content">跳到正文</a><header class="shell site-header"><a class="brand" href="${e(local("/"))}">${e(site.title)}</a><nav aria-label="主导航">${navigation}${search}</nav>${template.header?.(settings, route) ?? ""}</header><main id="main-content" class="shell" tabindex="-1">${body}</main><footer class="shell site-footer"><span>${e(site.title)}</span>${rssUrl ? `<a href="${rssUrl}">RSS 订阅</a>` : ""}<span>由 Corkoro 生成</span></footer></body></html>`;
   };
   const profile = site.profile
     ? `<aside class="profile" aria-label="作者资料">${site.profile.avatar ? `<img class="avatar" src="${e(local("/assets/" + site.profile.avatar))}" alt="${e(site.profile.name)}" width="68" height="68">` : ""}<h2>${e(site.profile.name)}</h2><p>${e(site.profile.bio)}</p>${site.profile.socials.length ? `<div class="socials">${site.profile.socials.map((s) => `<a href="${e(s.url)}">${e(s.label)}</a>`).join("")}</div>` : ""}</aside>`
@@ -141,7 +146,15 @@ export function renderPages(bundle: ContentBundle) {
       contentHtml,
       commentsHtml,
     });
-    pages.push({ slug, html: layout(doc.title, doc.route, html) });
+    pages.push({
+      slug,
+      html: layout(
+        doc.title,
+        doc.route,
+        html,
+        commentsHtml ? commentStyles : "",
+      ),
+    });
   }
   if (site.friends.length)
     pages.push({

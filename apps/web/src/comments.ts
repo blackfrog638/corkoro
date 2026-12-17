@@ -38,6 +38,12 @@ const pictures = {
   [string, string, string]
 >;
 
+function icon(path: string) {
+  return `<svg class="comment-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="${path}"/></svg>`;
+}
+const replyIcon = icon("M9 5 3 11l6 6M3 11h11a7 7 0 0 1 7 7v1");
+const githubIcon = `<svg class="comment-icon" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M12 .7a11.5 11.5 0 0 0-3.64 22.41c.57.11.78-.24.78-.55v-2.14c-3.2.7-3.87-1.36-3.87-1.36-.52-1.33-1.28-1.68-1.28-1.68-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.69 1.25 3.35.96.1-.75.4-1.25.73-1.54-2.56-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.18-3.09-.12-.29-.51-1.46.11-3.04 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.76 0c2.2-1.49 3.16-1.18 3.16-1.18.63 1.58.24 2.75.12 3.04.74.81 1.18 1.83 1.18 3.09 0 4.41-2.69 5.38-5.25 5.67.41.36.78 1.06.78 2.14v3.14c0 .31.21.67.79.55A11.5 11.5 0 0 0 12 .7Z"/></svg>`;
+
 export function commentSection(api: string, id: string, script: string) {
   const presets = avatarPreset.options
     .map((key) => {
@@ -46,24 +52,35 @@ export function commentSection(api: string, id: string, script: string) {
     })
     .join("");
   return `<section id="comments" data-api="${e(api)}" data-id="${e(id)}">
-    <h2>评论</h2>
+    <h2>评论<span data-count></span></h2>
+    <template data-reply-button><button type="button" class="minor">${replyIcon}回复</button></template>
     <p aria-live="polite" data-list-status>正在加载评论…</p>
     <ol></ol><button type="button" data-more hidden>加载更多</button>
     <form hidden>
-      <div class="comment-row" data-reply hidden><span></span><button type="button" class="minor">取消回复</button></div>
-      <div class="comment-row comment-identity">
-        <label class="guest">显示名<input name="displayName" maxlength="80" required autocomplete="nickname" placeholder="你的昵称"></label>
-        <strong data-account hidden></strong>
-        <label class="contact"><span>邮箱 <small>选填，仅供联系，不公开</small></span><input type="email" name="email" maxlength="254" autocomplete="email" placeholder="name@example.com"></label>
-        <button type="button" data-auth hidden>使用 GitHub 登录</button>
+      <div class="comment-row">
+        <details class="portrait-picker">
+          <summary><span class="portrait" data-preview aria-hidden="true"></span>换头像${icon("m6 9 6 6 6-6")}</summary>
+          <fieldset><legend>选择头像</legend><div class="portraits">
+            <label hidden title="GitHub 头像"><input type="radio" name="avatar" value="github" aria-label="GitHub 头像" disabled><span class="portrait"></span></label>
+            <label title="显示名首字"><input type="radio" name="avatar" value="" aria-label="显示名首字" checked><span class="portrait">访</span></label>
+            ${presets}
+          </div></fieldset>
+        </details>
+        <button type="button" data-auth hidden>${githubIcon}<span>GitHub 登录</span></button>
       </div>
-      <fieldset><legend>选择头像</legend><div class="portraits">
-        <label hidden title="GitHub 头像"><input type="radio" name="avatar" value="github" aria-label="GitHub 头像" disabled><span class="portrait"></span></label>
-        <label title="显示名首字"><input type="radio" name="avatar" value="" aria-label="显示名首字" checked><span class="portrait">访</span></label>
-        ${presets}
-      </div></fieldset>
-      <label>留言<textarea name="body" maxlength="4000" required rows="4" placeholder="写下你的想法…"></textarea></label>
-      <div class="comment-row"><small>审核通过后公开</small><button type="submit">提交评论</button></div>
+      <div class="comment-identity">
+        <label class="guest">显示名<input name="displayName" maxlength="80" required autocomplete="nickname" placeholder="你的昵称"></label>
+        <div data-account hidden>GitHub 账号<strong></strong></div>
+        <label><span>邮箱 <small>选填，仅供联系，不公开</small></span><input type="email" name="email" maxlength="254" autocomplete="email" placeholder="name@example.com"></label>
+      </div>
+      <div class="comment-editor">
+        <div data-reply hidden>${replyIcon}<span></span><button type="button" class="minor">取消回复</button></div>
+        <textarea name="body" aria-label="留言" maxlength="4000" required rows="4" placeholder="写下你的想法…"></textarea>
+      </div>
+      <div class="comment-row comment-actions">
+        <small>${icon("M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l3 2")}审核通过后公开</small>
+        <button type="submit">${icon("M21 3 3 10l8 3 3 8 7-18ZM11 13 21 3")}<span>提交评论</span></button>
+      </div>
       <p role="status"></p>
     </form>
     <noscript>请启用 JavaScript 查看评论。</noscript>
