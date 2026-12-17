@@ -5,33 +5,33 @@ import { escapeHtml as e } from "./render.js";
 const pictures = {
   leaf: [
     "嫩芽",
-    "#d9efda",
-    '<path fill="#368354" d="M21 31C5 30 7 15 7 15c11 0 16 6 14 16"/><path fill="#72ae4e" d="M19 24C17 9 33 8 33 8s1 16-14 16"/><path stroke="#285e40" stroke-width="2" fill="none" d="M21 34Q16 22 27 14"/>',
+    "#448960",
+    "M20 33v-8Q20 17 29 12M20 28q-2-6-9-9M18 25C8 25 6 20 6 14c9 0 14 4 14 10M20 21C17 12 24 7 34 7c0 9-4 15-14 14",
   ],
   cat: [
     "小猫",
-    "#fae2ae",
-    '<path fill="#fffaf0" d="M7 23 8 8l9 6h6l9-6 1 15q0 10-13 10T7 23"/><path fill="#dc9148" d="m8 8 9 6-10 6zm24 0-9 6 10 6z"/><g fill="#524239"><circle cx="14" cy="23" r="1.7"/><circle cx="26" cy="23" r="1.7"/><path d="M18 26h4l-2 2z"/></g>',
+    "#b27635",
+    "M8 20 9 9l8 5a18 18 0 0 1 6 0l8-5 1 11c3 15-27 15-24 0ZM15 21v1m10-1v1m-6 2h2l-1 1zM5 23l5 1m-4 3 5-1m24-3-5 1m4 3-5-1",
   ],
   whale: [
     "鲸鱼",
-    "#d6ecff",
-    '<path fill="#4482b3" d="M5 21a11 11 0 0 1 21-2q4 6 6 1-5-1-4-7 5 0 5 4 2-4 6-3 0 5-5 7C33 34 8 35 5 21"/><path fill="#fff" d="M6 24q9 4 21 4-15 7-21-4"/><circle cx="12" cy="20" r="1.5" fill="#16314e"/>',
+    "#467fa9",
+    "M6 21a10 10 0 0 1 19-3q3 6 6 2-5-2-4-7 4 1 5 4 1-3 4-3 0 4-4 6C30 33 8 34 6 21Zm1 1q3 3 8 2m-2-5v1m3-12q0-2-3-3m6 3q1-3 4-3",
   ],
   fox: [
     "狐狸",
-    "#ffdecf",
-    '<path fill="#db6536" d="M6 7l10 6h8l10-6-2 17-12 10L8 24z"/><path fill="#fff6e8" d="M7 20q9 1 13 10 4-9 13-10v5L20 35 7 25z"/><g fill="#532f28"><circle cx="14" cy="21" r="1.6"/><circle cx="26" cy="21" r="1.6"/><path d="M17 29h6l-3 4z"/></g>',
+    "#c45e38",
+    "m9 18-1-9 9 5q3-1 6 0l9-5-1 9 3 6q-8 2-14 8-5-5-14-8Zm-2 5q7-1 12 6m14-6q-7-1-12 6m-7-9 2 1m10-1-2 1m-6 7h4l-2 2z",
   ],
   flower: [
     "小花",
-    "#f8dfe7",
-    '<g fill="#fff9ee"><circle cx="20" cy="12" r="7"/><circle cx="28" cy="18" r="7"/><circle cx="25" cy="27" r="7"/><circle cx="15" cy="27" r="7"/><circle cx="12" cy="18" r="7"/></g><circle cx="20" cy="20" r="6" fill="#f3b23c"/>',
+    "#ba5e81",
+    "M20 17a3 3 0 1 0 .01 0ZM15 13c-1-9 11-9 10 0 9-4 13 8 4 10 6 7-5 14-9 6-4 8-15 1-9-6-9-2-5-14 4-10Z",
   ],
   planet: [
     "星球",
-    "#e5e0ff",
-    '<circle cx="20" cy="20" r="11" fill="#8373c8"/><path fill="none" stroke="#fffbef" stroke-width="2.4" d="M10 20C-9 37 47 15 30 13"/><path fill="#fff" d="m29 5 1.5 3L34 9l-3.5 1L29 14l-1-4-4-1 4-1z"/>',
+    "#8870b5",
+    "M30 20a10 10 0 1 1-20 0 10 10 0 0 1 20 0ZM10 20C-3 31 18 26 29 19q11-7 0-5M29 6v5m-2.5-2.5h5M9 29v3m-1.5-1.5h3",
   ],
 } satisfies Record<
   (typeof avatarPreset.options)[number],
@@ -47,8 +47,8 @@ const githubIcon = `<svg class="comment-icon" aria-hidden="true" viewBox="0 0 24
 export function commentSection(api: string, id: string, script: string) {
   const presets = avatarPreset.options
     .map((key) => {
-      const [title, fill, shape] = pictures[key];
-      return `<label title="${title}"><input type="radio" name="avatar" value="${key}" aria-label="${title}"><span class="portrait"><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="20" fill="${fill}"/>${shape}</svg></span></label>`;
+      const [title, tone, path] = pictures[key];
+      return `<label title="${title}"><input type="radio" name="avatar" value="${key}" aria-label="${title}"><span class="portrait"><svg viewBox="0 0 40 40" aria-hidden="true" fill="none" stroke="color-mix(in srgb, ${tone} 70%, currentColor)" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7"><path d="${path}"/></svg></span></label>`;
     })
     .join("");
   return `<section id="comments" data-api="${e(api)}" data-id="${e(id)}">
@@ -75,7 +75,7 @@ export function commentSection(api: string, id: string, script: string) {
       </div>
       <div class="comment-editor">
         <div data-reply hidden>${replyIcon}<span></span><button type="button" class="minor">取消回复</button></div>
-        <textarea name="body" aria-label="留言" maxlength="4000" required rows="4" placeholder="写下你的想法…"></textarea>
+        <textarea name="body" aria-label="留言" maxlength="4000" required rows="3" placeholder="写下你的想法…"></textarea>
       </div>
       <div class="comment-row comment-actions">
         <small>${icon("M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l3 2")}审核通过后公开</small>
