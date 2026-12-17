@@ -121,6 +121,14 @@ test("Markdown references ignore code and metadata and resolve percent-encoded p
   await s.note("[[私人笔记]]");
   assert.equal((await s.plan()).exitCode, 3);
 });
+test("tables and struck text cannot grant publication to private notes", async (t) => {
+  const s = await fixture(t);
+  const table = "| 文字 | 示例 |\n| --- | --- |\n";
+  await s.note(table + "| ~~[[私人笔记]]~~ | 普通文字 |");
+  assert.equal((await s.plan()).exitCode, 3);
+  await s.note(table + "| [[相关阅读]] | $[[私人笔记]]$ |");
+  assert.equal((await s.plan()).data.buildable, true);
+});
 test("ambiguous wiki names, unsupported embeds, fragments and HTML are explicit blockers", async (t) => {
   const s = await fixture(t);
   await fs.mkdir(path.join(s.vault, "重复"));

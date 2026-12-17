@@ -207,7 +207,8 @@ export function renderPlan(root: HTMLElement, plan?: PlanData) {
         article.details?.date,
         article.details?.summary,
         article.details?.cover && "封面 " + article.details.cover,
-        article.taxonomy?.category && "分类 " + article.taxonomy.category,
+        article.taxonomy?.category &&
+          "分类 " + [article.taxonomy.category].flat().join(" › "),
         article.taxonomy?.tags &&
           "标签 " + JSON.stringify(article.taxonomy.tags),
       ]

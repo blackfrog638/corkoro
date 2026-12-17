@@ -8,6 +8,37 @@ import { sealBundle } from "../../dist/packages/content-contract/src/bundle.js";
 import { compareArticles } from "../../dist/tools/cli/src/article-review.js";
 import { pathToFileURL } from "node:url";
 import { readTaxonomy } from "../../dist/packages/publisher/src/taxonomy.js";
+import { topics } from "../../dist/apps/web/src/topics.js";
+
+test("category lists retain path order, repeated levels and literal slashes", () => {
+  const read = (value) =>
+    readTaxonomy("categories: " + value, { category: "categories" });
+  assert.equal(read("[]"), undefined);
+  assert.deepEqual(read("[A/B]"), read("A/B"));
+  assert.deepEqual(read("[A, ' e\u0301 ', A]"), { category: ["A", "é", "A"] });
+  for (const bad of ["[A, [B]]", "[A, true]", "[A, 2]", "{A: B}"])
+    assert.throws(() => read(bad));
+  const docs = [["A", "B"], ["A", "<C>", "B"], ["D", "B"], "A", "A/B"].map(
+    (category, i) => ({
+      taxonomy: { category },
+      title: "Doc" + i,
+      route: "/" + i + "/",
+    }),
+  );
+  const { indexes, badges } = topics(docs, (r) => "/blog" + r);
+  const tree = indexes[0].body;
+  assert.match(tree, /A（3 篇）/);
+  assert.match(tree, /A › &lt;C&gt; › B（1 篇）/);
+  const ids = new Set([...tree.matchAll(/id="(term-\w+)"/g)].map((m) => m[1]));
+  assert.equal(ids.size, 7);
+  for (const d of docs)
+    for (const m of badges(d).matchAll(/#(term-\w+)/g))
+      assert.ok(ids.has(m[1]));
+  assert.equal(
+    badges(docs[0]).split("</a>")[0],
+    badges(docs[3]).split("</a>")[0],
+  );
+});
 
 test("only configured text properties are public", () => {
   const fields = { tags: "labels" };
@@ -141,7 +172,20 @@ test("CLI previews and builds public topics and removes empty indexes", (t) => {
     fs.writeFileSync(first, invalid);
     run("plan", false);
   }
-  fs.writeFileSync(first, input.replace("技术/工具", "[invalid]"));
+  fs.writeFileSync(first, input.replace("技术/工具", "[技术, 工具, 编译器]"));
+  assert.deepEqual(run("plan").articles[0].taxonomy.category, [
+    "技术",
+    "工具",
+    "编译器",
+  ]);
+  site = run("build").siteDirectory;
+  assert.match(html("topics/categories"), /技术 › 工具 › 编译器（1 篇）/);
+  assert.equal(
+    (html("first-post").match(/\/blog\/topics\/categories\/#term-/g) ?? [])
+      .length,
+    3,
+  );
+  fs.writeFileSync(first, input.replace("技术/工具", "[[invalid]]"));
   run("build", false);
   assert.equal(html("topics/tags"), tags);
   c.publication.entries[0].publish = false;

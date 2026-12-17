@@ -3,6 +3,11 @@ import { frontmatter } from "micromark-extension-frontmatter";
 import { frontmatterFromMarkdown } from "mdast-util-frontmatter";
 import { math } from "micromark-extension-math";
 import { mathFromMarkdown } from "mdast-util-math";
+import { gfmTable } from "micromark-extension-gfm-table";
+import { gfmTableFromMarkdown } from "mdast-util-gfm-table";
+import { cjkFriendlyExtension } from "micromark-extension-cjk-friendly";
+import { gfmStrikethroughCjkFriendly } from "micromark-extension-cjk-friendly-gfm-strikethrough";
+import { gfmStrikethroughFromMarkdown } from "mdast-util-gfm-strikethrough";
 import type { Root } from "mdast";
 
 declare module "mdast" {
@@ -45,10 +50,18 @@ export function parseMarkdown(
   format: "markdown" | "obsidian-markdown",
 ): { tree: Root; references: Reference[] } {
   const tree = fromMarkdown(input, {
-    extensions: [math(), frontmatter(["yaml", "toml"])],
+    extensions: [
+      math(),
+      frontmatter(["yaml", "toml"]),
+      gfmTable(),
+      cjkFriendlyExtension(),
+      gfmStrikethroughCjkFriendly({ singleTilde: false }),
+    ],
     mdastExtensions: [
       mathFromMarkdown(),
       frontmatterFromMarkdown(["yaml", "toml"]),
+      gfmTableFromMarkdown(),
+      gfmStrikethroughFromMarkdown(),
     ],
   });
   const references: Reference[] = [];
@@ -59,15 +72,11 @@ export function parseMarkdown(
     for (const child of n.children ?? []) walk(child, visit);
   };
   walk(tree, (n) => {
-    // Preserve source positions and literal syntax for conversion and wiki scanning.
-    if (n.type === "inlineMath" || n.type === "math" || n.type === "link") {
+    // Qualified C++ names look like autolinks to CommonMark.
+    if (n.type === "link") {
       const raw = input.slice(n.position!.start.offset, n.position!.end.offset);
-      if (
-        n.type !== "link" ||
-        /^<[A-Za-z_]\w*(?:::[A-Za-z_]\w*)+>$/.test(raw)
-      ) {
-        const block = n.type === "math";
-        n.type = block ? "code" : "inlineCode";
+      if (/^<[A-Za-z_]\w*(?:::[A-Za-z_]\w*)+>$/.test(raw)) {
+        n.type = "inlineCode";
         n.value = raw;
         delete n.children;
         delete n.url;
@@ -99,6 +108,8 @@ export function parseMarkdown(
       [
         "code",
         "inlineCode",
+        "math",
+        "inlineMath",
         "yaml",
         "toml",
         "html",

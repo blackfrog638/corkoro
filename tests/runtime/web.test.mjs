@@ -7,9 +7,11 @@ import { spawn } from "node:child_process";
 import { once } from "node:events";
 import {
   buildContentBundle,
+  captureContent,
   openTransaction,
 } from "../../dist/packages/publisher/src/index.js";
 import { contentRenderer } from "../../dist/apps/web/src/render.js";
+import { renderPages } from "../../dist/apps/web/src/pages.js";
 import {
   sealBundle,
   digestJson,
@@ -75,6 +77,96 @@ test("public content rendering escapes data and applies base to local targets on
       children: [],
     }),
     /href="https:\/\/example.net\/\?q=&quot;"/,
+  );
+});
+
+test("the article renderer keeps section order, literal code and linked table cells", async (t) => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "article-render-"));
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  const vault = path.join(root, "vault");
+  await fs.cp("tests/fixtures/vault", vault, { recursive: true });
+  const config = path.join(vault, "网站/selected.config.json");
+  const c = JSON.parse(await fs.readFile(config, "utf8"));
+  c.output.directory = path.join(root, "build");
+  c.theme.name = "dawn";
+  c.site.taxonomy = { cover: "cover", date: "date" };
+  await fs.writeFile(config, JSON.stringify(c));
+  const note = path.join(vault, "文章/起步.md");
+  const source = [
+    "---",
+    "cover: attachments/diagram.svg",
+    "date: 2026-05-31",
+    "---",
+    "# 【摘记】春天",
+    "",
+    "# 春天",
+    "",
+    "开篇**括号（注）**结束。",
+    "",
+    "# 三月",
+    "",
+    "正文里有~~旧句。~~新句和 $x^2$ 以及 `$x^2$`。",
+    "",
+    "## 花期",
+    "",
+    "| 名字 | 插图 |",
+    "| :--- | ---: |",
+    "| [[相关阅读|花开]] | [标准](https://example.org/) |",
+    "",
+    "# 春天",
+    "",
+    "$$",
+    "\\frac{1}{2}",
+    "$$",
+    "",
+    "```js",
+    'const s = "</code><script>unsafe</script>";',
+    "```",
+    "",
+    "![图](../attachments/diagram.svg)",
+    "",
+  ].join("\n");
+  await fs.writeFile(note, source);
+  const { bundle } = await captureContent(config);
+  const before = structuredClone(bundle);
+  const page = renderPages(bundle).find((p) => p.slug === "first-post").html;
+  const article = page.match(/<article [^>]*>([\s\S]*?)<\/article>/)[1];
+  assert.equal(article.match(/<h1>/g).length, 1);
+  assert.equal(article.match(/<img /g).length, 1);
+  assert.match(
+    article,
+    /<h1>【摘记】春天<\/h1>[\s\S]*?<time [^>]+>2026-05-31<\/time><img /,
+  );
+  assert.match(
+    article,
+    /开篇<strong>括号（注）<\/strong>结束。<\/p><h2>三月<\/h2>/,
+  );
+  assert.match(article, /<del>旧句。<\/del>/);
+  assert.equal(article.match(/<h2>春天<\/h2>/g).length, 1);
+  assert.match(article, /<h3>花期<\/h3>/);
+  assert.match(article, /<th scope="col" class="align-right">插图<\/th>/);
+  assert.match(
+    article,
+    /<td class="align-left"><a href="\/related\/">花开<\/a><\/td>/,
+  );
+  assert.match(article, /<a href="https:\/\/example.org\/">标准<\/a>/);
+  assert.equal(article.match(/<math /g).length, 2);
+  assert.match(article, /<mfrac>/);
+  assert.match(article, /<code>\$x\^2\$<\/code>/);
+  assert.match(article, /<span class="token keyword">const<\/span>/);
+  assert.doesNotMatch(article, /<script>|\[\[|math-source/);
+  assert.equal(await fs.readFile(note, "utf8"), source);
+  assert.deepEqual(bundle, before);
+  const { render } = contentRenderer(bundle);
+  const bad = "\\unknown{<img>}";
+  assert.equal(
+    render({ type: "inlineMath", tex: bad, value: "$" + bad + "$" }),
+    '<code class="math-source">$\\unknown{&lt;img&gt;}$</code>',
+  );
+  const untrusted = "\\href{https://example.org}{x}";
+  assert.doesNotMatch(
+    render({ type: "math", tex: untrusted, value: untrusted }),
+    /<a\b|href="/,
   );
 });
 

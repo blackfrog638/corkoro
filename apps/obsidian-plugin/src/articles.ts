@@ -116,11 +116,15 @@ export class ArticleList {
       menu.showAtMouseEvent(ev);
     };
     const list = root.createDiv({ cls: "corkoro-table" });
-    const mapped = (source: string, key?: string) => {
+    const property = (source: string, key?: string) => {
       if (!key) return;
       const file = plugin.app.vault.getFileByPath(notePath(ctx, source));
-      const value =
-        file && plugin.app.metadataCache.getFileCache(file)?.frontmatter?.[key];
+      return (
+        file && plugin.app.metadataCache.getFileCache(file)?.frontmatter?.[key]
+      );
+    };
+    const mapped = (source: string, key?: string) => {
+      const value = property(source, key);
       return Array.isArray(value)
         ? value.filter((v) => typeof v === "string").join(" ")
         : typeof value === "string"
@@ -155,8 +159,14 @@ export class ArticleList {
         .map((source) => {
           const e = entries.get(source);
           const item = info.get(source);
-          const category =
-            mapped(source, ctx.config.site.taxonomy?.category) ?? "未分类";
+          const category = property(source, ctx.config.site.taxonomy?.category);
+          const levels = (Array.isArray(category) ? category : [category])
+            .filter((s): s is string => typeof s === "string" && !!s.trim())
+            .map((s) => s.trim().normalize("NFC"));
+          const paths = levels.map((_, i) =>
+            levels.slice(0, i + 1).join(" › "),
+          );
+          if (!paths.length) paths.push("未分类");
           const changed = e && (comparison ? changes.has(e.id) : item?.changed);
           const date =
             (e && metadata.get(e.id)?.date) ||
@@ -164,7 +174,7 @@ export class ArticleList {
             "";
           return {
             source,
-            category,
+            paths,
             changed,
             date,
             mtime:
@@ -184,7 +194,7 @@ export class ArticleList {
           };
         })
         .filter((r) => r.match);
-      const categories = [...new Set(data.map((r) => r.category))].sort();
+      const categories = [...new Set(data.flatMap((r) => r.paths))].sort();
       category.empty();
       category.createEl("option", { text: "全部分类", value: "" });
       for (const value of categories)
@@ -194,7 +204,7 @@ export class ArticleList {
       const rows = data
         .filter(
           (r) =>
-            (!this.category || r.category === this.category) &&
+            (!this.category || r.paths.includes(this.category)) &&
             (!query ||
               (r.source + " " + title(r.source, entries.get(r.source)?.id))
                 .toLowerCase()
@@ -242,14 +252,11 @@ export class ArticleList {
         });
         return;
       }
-      for (const { source, category: cat, date, mtime } of rows.slice(
-        0,
-        this.limit,
-      )) {
+      for (const { source, paths, date, mtime } of rows.slice(0, this.limit)) {
         const entry = entries.get(source);
         const diff = entry && changes.get(entry.id);
         const details = [
-          fields.has("分类") && cat,
+          fields.has("分类") && paths.at(-1),
           fields.has("日期") && date,
           fields.has("修改时间") && mtime && new Date(mtime).toLocaleString(),
           fields.has("路径") && source,

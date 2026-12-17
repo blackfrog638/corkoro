@@ -89,7 +89,7 @@ Vault 内单个配置文件的 publication.entries 是当前站点唯一的文�
 }
 ```
 
-顶层 schemaVersion、source、publication、site、theme、output 均必填。source.format 为 markdown 或 obsidian-markdown。publication 只包含 entries，不再支持 file。site 的 address、commentsOrigin 和 taxonomy 可选，title、profile、pages、friends 必填；允许 profile 为 null、pages/friends 为空。theme.name 必须是当前工具构建中已注册的主题目录名，标准包包括 default 和 folio。所有对象拒绝未知字段及不支持的版本。
+顶层 schemaVersion、source、publication、site、theme、output 均必填。source.format 为 markdown 或 obsidian-markdown。publication 只包含 entries，不再支持 file。site 的 address、commentsOrigin 和 taxonomy 可选，title、profile、pages、friends 必填；允许 profile 为 null、pages/friends 为空。theme.name 必须是当前工具构建中已注册的主题目录名，当前源码包包括 default、folio 和 dawn。所有对象拒绝未知字段及不支持的版本。
 
 配置文件路径相对调用者工作目录；配置中的文件路径相对配置文件目录。文章 entry.source 相对 source.root。site.pages[].source、profile.avatar 等路径相对配置目录，并必须解析到 source.root 内的文件。输出目录不得与源目录或资源根目录相同或互为祖先，也不能包含配置文件。配置允许位于源目录内，但不能被文章/页面/附件选择公开。
 
@@ -177,7 +177,7 @@ Vault 内单个配置文件的 publication.entries 是当前站点唯一的文�
 9. 无文章但有关于页/资料/友链时可以构建；页面不进入文章 RSS，路由冲突明确失败。
 10. 输出目录完全丢弃后可重建；配置和输入内保存全部身份及个人数据，内置模板来自固定工具版本。
 
-`site.taxonomy` 控制已选文章的属性映射。它不决定文章是否入选。详见[决策 0019](decisions/0019-article-taxonomy.md)。
+`site.taxonomy` 控制已选文章的属性映射。它不决定文章是否入选。映射到 `categories` 时，`categories: [技术, 系统, Linux]` 表示一条三级路径。单项列表与同名文本等价。每一级名称都会公开。详见[决策 0019](decisions/0019-article-taxonomy.md)。
 
 ## 显式属性选文
 
@@ -186,3 +186,5 @@ Vault 内单个配置文件的 publication.entries 是当前站点唯一的文�
 除 category 和 tags 外，`content taxonomy` 可映射 date、summary、cover、title、slug。网址由显式选文同步更新，其他字段随已选文章构建。见[决策 0021](decisions/0021-article-details.md)。
 
 0.9.1 构建时重新编码 JPEG，支持 SVG 内部渐变，保留公式及 C++ 限定名。遇到报错先查看发布计划中的源路径和行列，无需为文字误判扩大附件目录。见[决策 0023](decisions/0023-import-compatibility.md)。
+
+0.16.0 支持带对齐的 Markdown 表格、`~~删除线~~` 和中文标点旁的强调。表格、删除线内的真实链接和图片同样参与授权检查。公式与代码保持字面引用边界，构建时分别排版和着色。需要使用新版重新构建，旧内容包中的普通代码按原类型展示。见[决策 0034](decisions/0034-article-rendering.md)。

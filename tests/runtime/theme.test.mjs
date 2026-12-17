@@ -84,6 +84,103 @@ test("RSS follows the public article identity, site address and article selectio
   );
 });
 
+test("Dawn keeps the sky, navigation and public content across routes", () => {
+  const { buildId, ...payload } = sample({
+    commentsOrigin: "https://comments.example.org",
+    friends: [
+      { name: "朋友", url: "https://example.net", description: "介绍" },
+    ],
+  });
+  payload.manifest.theme = {
+    name: "dawn",
+    settings: {
+      ...initialTheme("dawn").settings,
+      homeLabel: "<test>",
+      colorMode: "dark",
+    },
+  };
+  const pages = renderPages(sealBundle(payload));
+  assert.equal(pages.length, 3);
+  for (const { html } of pages) {
+    assert.match(html, /data-theme="dawn"/);
+    assert.match(html, /class="sky"/);
+    assert.match(html, /id="clock"/);
+    const home = html.indexOf(">首页</a>");
+    const search = html.indexOf('<details class="site-search">');
+    assert.ok(home > 0 && home < search && search < html.indexOf('id="clock"'));
+    assert.match(html, /--reading-width:808px/);
+    assert.match(html, /href="\/blog\/friends\/"/);
+  }
+  assert.match(pages[0].html, /&lt;test&gt;/);
+  assert.match(pages[0].html, /href="\/blog\/entry\/"/);
+  assert.match(pages[1].html, /data-content-id="entry"/);
+  assert.match(pages[1].html, /data-id="entry"/);
+  assert.match(pages[1].html, /&lt;script&gt;不是代码&lt;\/script&gt;/);
+});
+
+test("Dawn attaches one inline viewer only to documents with images", () => {
+  const doc = {
+    id: "illustrated",
+    homeUrl: "/",
+    topicsHtml: "",
+    commentsHtml: "",
+    contentHtml: "<p>Text</p>",
+  };
+  assert.doesNotMatch(themes.dawn.document(doc), /<dialog/);
+  doc.contentHtml =
+    '<img class="cover" alt="cover" src="/a.png"><p><img src="/b.png" alt="figure"></p>';
+  const html = themes.dawn.document(doc);
+  assert.equal(html.match(/<dialog /g)?.length, 1);
+  assert.ok(html.includes(doc.contentHtml));
+  assert.doesNotMatch(html, /_blank/);
+});
+
+test("Dawn enhances only the tag index and retains static count and fragment links", () => {
+  const { buildId, ...payload } = sample();
+  payload.manifest.theme = initialTheme("dawn");
+  payload.manifest.documents[0].taxonomy = {
+    category: ["笔记", "读书"],
+    tags: ["天空", "A & B"],
+  };
+  const pages = renderPages(sealBundle(payload));
+  const tags = pages.find((page) => page.slug === "topics/tags").html;
+  assert.match(tags, /function startTagCloud/);
+  assert.match(tags, /aria-label="A &amp; B（1 篇）">A &amp; B<span>1<\/span>/);
+  const href = tags.match(/href="#(term-\w+)" aria-label="天空/)[1];
+  assert.ok(tags.includes(`id="${href}"`));
+  assert.ok(pages[1].html.includes(`/blog/topics/tags/#${href}`));
+  for (const page of pages.filter((p) => p.slug !== "topics/tags"))
+    assert.doesNotMatch(page.html, /function startTagCloud/);
+});
+
+test("Dawn illustrates only top-level chapters and keeps nested categories addressable", () => {
+  const { buildId, ...payload } = sample();
+  payload.manifest.theme = initialTheme("dawn");
+  payload.manifest.documents[0].taxonomy = {
+    category: ["山与海", "随笔", "冬日 & 夏日"],
+    tags: ["旅行"],
+  };
+  const pages = renderPages(sealBundle(payload));
+  const categories = pages.find((p) => p.slug === "topics/categories").html;
+  assert.equal(categories.match(/class="chapter-sky"/g)?.length, 1);
+  assert.match(categories, /<svg aria-hidden="true" class="chapter-sky"/);
+  assert.match(categories, /山与海 › 随笔 › 冬日 &amp; 夏日（1 篇）/);
+  const links = [...categories.matchAll(/href="#(term-\w+)"/g)];
+  assert.equal(links.length, 3);
+  for (const [, id] of links) {
+    assert.ok(categories.includes(`id="${id}"`));
+    assert.ok(pages[1].html.includes(`/blog/topics/categories/#${id}`));
+  }
+  for (const p of pages.filter((p) => p.slug !== "topics/categories"))
+    assert.doesNotMatch(p.html, /class="chapter-sky"/);
+  payload.manifest.theme = initialTheme("default");
+  const basic = renderPages(sealBundle(payload));
+  assert.doesNotMatch(
+    basic.find((p) => p.slug === "topics/categories").html,
+    /chapter-sky/,
+  );
+});
+
 test("default theme supplies accessible navigation and a title for a headingless document", () => {
   const pages = renderPages(sample());
   const home = pages[0].html,

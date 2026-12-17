@@ -25,7 +25,10 @@ export const taxonomySettings = z
 
 export const articleTaxonomy = z
   .strictObject({
-    category: taxonomyLabel.optional(),
+    // Keep the original scalar representation for a one-level path.
+    category: z
+      .union([taxonomyLabel, z.array(taxonomyLabel).min(2)])
+      .optional(),
     tags: z
       .array(taxonomyLabel)
       .min(1)

@@ -1,0 +1,15 @@
+{
+  "apiVersion": 1,
+  "label": "晨曦 · Dawn",
+  "defaults": {
+    "colorMode": "system",
+    "accentColor": "#a65d46",
+    "articleLayout": "list",
+    "profilePosition": "top",
+    "fontFamily": "serif",
+    "palette": "natural",
+    "contentWidth": 808,
+    "fontSize": 18,
+    "homeLabel": "在日升月落之间，记下寻常。"
+  }
+}

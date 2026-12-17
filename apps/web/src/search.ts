@@ -2,7 +2,7 @@ import path from "node:path";
 import { createIndex } from "pagefind";
 import type { ContentBundle } from "../../../packages/content-contract/src/bundle.js";
 import { cancelled, Failure } from "../../../packages/publisher/src/errors.js";
-import { contentRenderer, escapeHtml } from "./render.js";
+import { contentRenderer, documentParts, escapeHtml } from "./render.js";
 
 // Only call with a validated bundle and a newly allocated site generation.
 export async function buildSearch(
@@ -21,17 +21,15 @@ export async function buildSearch(
   try {
     check(created.errors);
     if (!index) throw new Failure("SEARCH_BUILD_FAILED", 4);
-    const { render, local } = contentRenderer(bundle);
+    const { render, local } = contentRenderer(bundle, true);
     const bodies = new Map(bundle.documents.map((d) => [d.id, d.body]));
     for (const document of bundle.manifest.documents) {
       cancelled(signal);
       const body = bodies.get(document.id)!;
-      const hasTitle =
-        "children" in body &&
-        body.children.some((n) => n.type === "heading" && n.depth === 1);
+      const { title, content } = documentParts(document, body);
       const response = await index.addHTMLFile({
         url: local(document.route),
-        content: `<html lang="zh-CN"><head><title>${escapeHtml(document.title)}</title></head><body><main data-pagefind-body>${hasTitle ? "" : `<h1>${escapeHtml(document.title)}</h1>`}${render(body)}</main></body></html>`,
+        content: `<html lang="zh-CN"><head><title>${escapeHtml(document.title)}</title></head><body><main data-pagefind-body>${render(title)}${render(content)}</main></body></html>`,
       });
       check(response.errors);
     }

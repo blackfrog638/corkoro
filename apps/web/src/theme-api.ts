@@ -34,6 +34,9 @@ export interface DocumentView {
 export interface ThemeV1 {
   apiVersion: typeof themeApiVersion;
   styles: string;
+  listOnlySummary?: boolean;
+  header?(settings: Readonly<ThemeSettings>, route: string): string;
+  categoryMark?(index: number): string;
   home(view: HomeView): string;
   document(view: DocumentView): string;
   friends?(

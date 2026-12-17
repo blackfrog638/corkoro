@@ -37,7 +37,7 @@ corkoro content <action> [arguments] [options]
 
 `content taxonomy <mapping-json|null> --config <file> --version <configVersion> [--json]` 仅替换 `site.taxonomy`。从同一配置的 `content list --json` 获取版本。将 `{"category":"blog_category","tags":"blog_tags"}` 作为单个参数传入，可省略一项。传入字面量 `null` 删除映射。详见[操作手册](runbook.md#文章分类与标签)。
 
-除 category 和 tags 外，`content taxonomy` 还可映射 date、summary、cover、title、slug。网址由显式选文同步更新，其他字段随已选文章构建。见[决策 0021](decisions/0021-article-details.md)。
+分类字段接受单个文本或按父子顺序排列的一维文本列表。嵌套列表不受支持。除 category 和 tags 外，`content taxonomy` 还可映射 date、summary、cover、title、slug。网址由显式选文同步更新，其他字段随已选文章构建。见[决策 0021](decisions/0021-article-details.md)。
 
 ## 批量同步选文
 

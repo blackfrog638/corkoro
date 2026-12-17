@@ -65,9 +65,37 @@ test("math and qualified C++ names stay literal without hiding adjacent links or
   assert.ok(references.at(-1).unsupported);
   assert.deepEqual(
     tree.children[0].children
-      .filter((n) => n.type === "inlineCode")
-      .map((n) => n.value),
-    [cpp, formula],
+      .filter((n) => n.type === "inlineCode" || n.type === "inlineMath")
+      .map((n) => [n.type, n.value]),
+    [
+      ["inlineCode", cpp],
+      ["inlineMath", formula.slice(1, -1)],
+    ],
   );
-  assert.equal(tree.children[1].value, "$$\n[[literal]]\n$$");
+  assert.equal(tree.children[1].type, "math");
+  assert.equal(tree.children[1].value, "[[literal]]");
+});
+
+test("CJK punctuation closes emphasis and double tildes without changing literal examples", () => {
+  const { tree, references } = parseMarkdown(
+    "试试**括号（注）**后接汉字，~~过去。~~今天。时间 8~9 与 ~路径~。\n\n" +
+      "| 列 | 示例 |\n|:---|---:|\n| ~~[[已选]]~~ | `[[忽略]]` |\n" +
+      "| ![示例](pic.png) | $[[忽略]]$ |",
+    "obsidian-markdown",
+  );
+  const [intro, table] = tree.children;
+  assert.deepEqual(
+    intro.children.filter((n) => n.type !== "text").map((n) => n.type),
+    ["strong", "delete"],
+  );
+  assert.ok(intro.children.at(-1).value.includes("8~9 与 ~路径~"));
+  assert.equal(table.type, "table");
+  assert.deepEqual(table.align, ["left", "right"]);
+  assert.deepEqual(
+    references.map((r) => [r.target, r.embed, r.line]),
+    [
+      ["已选", false, 5],
+      ["pic.png", true, 6],
+    ],
+  );
 });

@@ -19,7 +19,9 @@
 
 已选文章优先使用显式映射的标题，未填写时取首个有文字的顶层一级标题。缺少此标题时，文章使用去掉末尾 `.md` 的文件名（只取文件名，去除首尾空白）；文件名也没有可显示文字时使用稳定 ID。普通站点页仍以页面 ID 兜底。只读取[映射的公开属性](decisions/0021-article-details.md)，构建时不根据 frontmatter 增加选文。route 由配置 slug/页面路由编码，站点部署 base 在后续渲染阶段添加。去重规则解码后按 NFC、忽略大小写判断，与输入清单一致。输出顺序确定：文档沿已验证入口顺序，资源按 ID 排序，友链保留配置顺序。
 
-内容树支持 root、paragraph、heading、blockquote、list、listItem、emphasis、strong、text、inlineCode、code、break、thematicBreak、link、image。链接目标为 document/id、asset/id 或 external/url。引用式链接展开；定义、YAML/TOML frontmatter 和语法位置丢弃；代码块保留 language 与正文，不保留附加 meta。双链别名作为文字保留，不二次解释成 Markdown。原始 HTML、笔记嵌入和锚点等仍按决策 0008 拒绝，Callout/公式尚无专用渲染。
+内容树支持 root、paragraph、heading、blockquote、list、listItem、emphasis、strong、delete、text、inlineCode、code、break、thematicBreak、link、image、table、tableRow、tableCell、math 和 inlineMath。链接目标为 document/id、asset/id 或 external/url。引用式链接展开，定义、YAML/TOML frontmatter 和语法位置丢弃。代码块保留 language 与正文，不保留附加 meta。双链别名作为文字保留，不二次解释成 Markdown。原始 HTML、笔记嵌入和锚点等仍按决策 0008 拒绝。Callout 尚无专用渲染。
+
+从 0.16.0 起，table 的 align 数组用 left、right、center 或 null 表示列对齐。首个 tableRow 是表头，各行由 tableCell 组成。delete 含行内子节点。math 和 inlineMath 的 value 保留带定界符的源码，tex 保存解析后的公式内容。旧包里的代码不会被重新解释为公式。含新节点的 v1 包需要配套版本的读取器。见[决策 0034](decisions/0034-article-rendering.md)。
 
 AST 是数据，渲染器必须按白名单节点渲染、转义文字与属性，不能把 text/code 当 HTML 或脚本执行。外链仅允许 HTTP、HTTPS 和 mailto；图片不允许 mailto。不抓取外部资源。资源允许的类型及 SVG 限制沿用引用检查；JPEG 解码、重新编码和 SVG 渐变约束见[决策 0023](decisions/0023-import-compatibility.md)。其他位图不承诺完整解码验证。
 
@@ -56,4 +58,4 @@ BundleResult 包含 ok、exitCode、effect、bundlePath、buildId、diagnostics�
 
 零文章但有页面、profile 或 friends 可构建；完全空内容拒绝，旧包不变。部分撤回需重新构建才进入新包；已经发布的远端内容不会自动删除。恢复时不自动回放 .tmp，先读取 content.bundle.json，再以当前配置重新构建。详情见 [runbook](runbook.md)。
 
-文章的 `manifest.documents[]` 可附带 `taxonomy`，含可选的 `category` 文本和 `tags` 非空去重文本列表。无公开值时省略整个对象，页面不接受该字段。映射配置不进入公开包。
+文章的 `manifest.documents[]` 可附带 `taxonomy`，含可选的 `category`（单级为文本，多级为至少两个文本组成的有序数组，从父到子）和 `tags` 非空去重文本列表。无公开值时省略整个对象，页面不接受该字段。映射配置不进入公开包。

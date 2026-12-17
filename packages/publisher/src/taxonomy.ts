@@ -16,27 +16,28 @@ export function readTaxonomy(
   )
     throw new Error("请检查文章开头的 YAML 属性格式。");
 
-  function values(key: string | undefined, multiple: boolean) {
+  function values(key: string | undefined) {
     if (!key) return [];
     const node = document.get(key, true);
     if (node === undefined) return [];
-    const result = new Set<string>();
-    for (const item of multiple && isSeq(node) ? node.items : [node]) {
+    const result: string[] = [];
+    if (isSeq(node) && node.tag)
+      throw new Error(`请检查属性 ${key} 的列表格式。`);
+    for (const item of isSeq(node) ? node.items : [node]) {
       if (isScalar(item) && item.value === null) continue;
       if (!isScalar(item) || typeof item.value !== "string" || item.tag)
-        throw new Error(
-          `属性 ${key} 应为${multiple ? "文本或文本列表" : "单个文本"}。`,
-        );
+        throw new Error(`属性 ${key} 应为文本或一维文本列表。`);
       const label = item.value.trim().normalize("NFC");
       if (!label) continue;
       if (!taxonomyLabel.safeParse(label).success)
         throw new Error(`请检查属性 ${key} 中的换行或控制字符。`);
-      result.add(label);
+      result.push(label);
     }
-    return [...result];
+    return result;
   }
-  const [category] = values(fields.category, false);
-  const tags = values(fields.tags, true);
+  const path = values(fields.category);
+  const category = path.length > 1 ? path : path[0];
+  const tags = [...new Set(values(fields.tags))];
   if (!category && !tags.length) return;
   return {
     ...(category ? { category } : {}),

@@ -37,9 +37,23 @@ export const contentTargetSchema = z.discriminatedUnion("kind", [
 export type ContentTarget = z.infer<typeof contentTargetSchema>;
 export type ContentNode =
   | {
-      type: "root" | "paragraph" | "blockquote" | "emphasis" | "strong";
+      type:
+        | "root"
+        | "paragraph"
+        | "blockquote"
+        | "emphasis"
+        | "strong"
+        | "delete"
+        | "tableRow"
+        | "tableCell";
       children: ContentNode[];
     }
+  | {
+      type: "table";
+      align: ("left" | "center" | "right" | null)[];
+      children: ContentNode[];
+    }
+  | { type: "math" | "inlineMath"; value: string; tex: string }
   | { type: "heading"; depth: number; children: ContentNode[] }
   | {
       type: "list";
@@ -62,8 +76,27 @@ export type ContentNode =
 export const contentNodeSchema: z.ZodType<ContentNode> = z.lazy(() =>
   z.discriminatedUnion("type", [
     z.strictObject({
-      type: z.enum(["root", "paragraph", "blockquote", "emphasis", "strong"]),
+      type: z.enum([
+        "root",
+        "paragraph",
+        "blockquote",
+        "emphasis",
+        "strong",
+        "delete",
+        "tableRow",
+        "tableCell",
+      ]),
       children: z.array(contentNodeSchema),
+    }),
+    z.strictObject({
+      type: z.literal("table"),
+      align: z.array(z.enum(["left", "center", "right"]).nullable()),
+      children: z.array(contentNodeSchema).min(1),
+    }),
+    z.strictObject({
+      type: z.enum(["math", "inlineMath"]),
+      value: z.string(),
+      tex: z.string(),
     }),
     z.strictObject({
       type: z.literal("heading"),
@@ -236,6 +269,16 @@ export const bundleSchema = bundlePayloadSchema
     }
     const usedAssets = new Set<string>();
     const walk = (n: ContentNode) => {
+      if (
+        n.type === "table" &&
+        n.children.some((row) => row.type !== "tableRow")
+      )
+        invalid("Invalid table row");
+      if (
+        n.type === "tableRow" &&
+        n.children.some((cell) => cell.type !== "tableCell")
+      )
+        invalid("Invalid table cell");
       if ("target" in n) {
         if (
           n.target.kind === "document" &&

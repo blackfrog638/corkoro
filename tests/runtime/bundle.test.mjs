@@ -44,6 +44,22 @@ test("bundle contract rejects forged references, executable nodes and equivalent
   };
   assert.equal(sealBundle(payload).schemaVersion, 1);
   for (const node of [
+    { type: "table", align: ["left"], children: [] },
+    {
+      type: "table",
+      align: ["right"],
+      children: [{ type: "text", value: "not a row" }],
+    },
+    {
+      type: "tableRow",
+      children: [{ type: "inlineCode", value: "not a cell" }],
+    },
+    {
+      type: "table",
+      align: ["invalid"],
+      children: [{ type: "tableRow", children: [] }],
+    },
+    { type: "math", value: "$$x$$", tex: "x", html: "<b>x</b>" },
     { type: "html", value: "<script>alert(1)</script>" },
     {
       type: "image",

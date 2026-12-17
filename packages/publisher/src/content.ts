@@ -73,7 +73,24 @@ function convertDocument(doc: CapturedDocument, assetIds: Map<string, string>) {
       case "blockquote":
       case "emphasis":
       case "strong":
+      case "delete":
+      case "tableRow":
+      case "tableCell":
         return [{ type: n.type, children: children() }];
+      case "table":
+        return [{ type: "table", align: n.align ?? [], children: children() }];
+      case "math":
+      case "inlineMath":
+        return [
+          {
+            type: n.type,
+            value: normalized.slice(
+              n.position!.start.offset,
+              n.position!.end.offset,
+            ),
+            tex: n.value,
+          },
+        ];
       case "heading":
         return [{ type: "heading", depth: n.depth, children: children() }];
       case "list":

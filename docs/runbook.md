@@ -67,7 +67,7 @@ POSIX 写入依赖 /usr/bin/python3 及上述系统工具。POSIX 后端以 0600
 开发者按[主题目录规范](themes.md#贡献内置模板)添加或移除源码目录后运行 `pnpm run package:desktop`。清单与模板会在编译前自动生成。更新配套插件和 CLI 后再打开网站资料。桌面端不会扫描 Vault 中的代码。
 
 1. 在 Obsidian 打开「建站与连接 → 编辑网站资料」。切换前可先在「分享与导入主题」生成 JSON，复制留存。只分享主题对象，网站设置和首页题签会随站点公开。
-2. 选择 default 列表或 folio 文集，展开「自定义布局与排版」调整。切换模板保留已填写的值，包括强调色。想采用新模板的整套默认值，点「恢复本主题默认值」。也可以粘贴[示例预设](../examples/site/folio.theme.json)的内容并点「应用到表单」。导入失败时表单保持原样。
+2. 选择 default 列表、folio 文集或 dawn 晨曦，展开「自定义布局与排版」调整。切换模板保留已填写的值，包括强调色。想采用新模板的整套默认值，点「恢复本主题默认值」。也可以粘贴[示例预设](../examples/site/folio.theme.json)的内容并点「应用到表单」。导入失败时表单保持原样。
 3. 核对题签、配色、字号等选项后点「保存网站资料」。CLI 使用打开表单时的配置版本，发生冲突或结果不明时重新打开核对。保存后点「本地预览」重新构建，旧预览不会自动刷新。上线需另行核对和发布。
 4. 如要回退，重新导入上次留存的主题并保存，或选择 default 后恢复本主题默认值。切换之前的构建仍保留在输出目录，不能直接编辑或发布整个目录。
 
@@ -98,7 +98,9 @@ pnpm --silent corkoro plan --config "tests/fixtures/vault/网站/blocked.config.
 
 selected 样例 check/plan 返回 complete=true、buildable=true；plan 列出两篇文章、一页、diagram.svg 与 avatar.svg 的引用理由。blocked 样例退出 3，分别列出未选笔记的链接/嵌入错误，complete=true、buildable=false。完全空的配置退出 0、buildable=false；缺失入口或 IO 中止会留下未完成的检查范围。plan 不写文件、不生成网站、不上传内容；changes=null、BASELINE_NOT_SUPPORTED 表示未比较旧构建。
 
-当前支持 CommonMark 链接/图片/引用式链接，以及 Obsidian 双链/别名和图片引用。只读取已选正文；代码和 frontmatter 内的引用不参与依赖。允许被引用的 PNG/JPEG/GIF/WebP 与受限静态 SVG，不包含未引用附件。标题/块锚点、笔记嵌入、原始 HTML、Dataview 明确拒绝；详细语法、SVG 与格式校验边界见 [决策 0008](decisions/0008-readonly-reference-planning.md)。JPEG、SVG 和公式支持见[决策 0023](decisions/0023-import-compatibility.md)。
+当前支持 CommonMark 链接/图片/引用式链接，以及 Obsidian 双链/别名和图片引用。只读取已选正文，代码、公式和 frontmatter 内的引用不参与依赖。允许被引用的 PNG/JPEG/GIF/WebP 与受限静态 SVG，不包含未引用附件。标题/块锚点、笔记嵌入、原始 HTML、Dataview 明确拒绝。详细语法、SVG 与格式校验边界见[决策 0008](decisions/0008-readonly-reference-planning.md)和[决策 0023](decisions/0023-import-compatibility.md)。
+
+升级至 0.16.0 后重新构建预览。检查表头下有分隔行，表格前后留空行。补充说明单独成段，避免挤在表格的首列。删除线用双波浪线包围，起止标记紧贴文字。行内公式用 `$x^2$`，独立公式把 `$$` 放在公式前后各一行。公式无法解析时显示原文。代码围栏可标明语言，如 `cpp`、`python` 或 `js`。不识别的语言保留普通代码。详见[文章排版决策](decisions/0034-article-rendering.md)。
 
 在用户选择的外部 Vault 创建配置（替换示例路径和文章 ID）：
 
@@ -137,7 +139,7 @@ blog_tags:
 ---
 ```
 
-分类用文本，标签用列表。数字或布尔值作为名称时加引号。可以只配置一项，删除整个 `taxonomy` 即关闭。若将标签映射到 `tags`，已选文章该属性内的所有标签都会公开。启用后首行独立的 `---` 视为属性开头，必须闭合。正文开头的水平线可改用 `***`。
+分类用文本或从父到子的文本列表，例如 `blog_category: [技术, 系统, Linux]`。父分类汇总所有下级文章。标签用列表。数字或布尔值作为名称时加引号。可以只配置一项，删除整个 `taxonomy` 即关闭。若将标签映射到 `tags`，已选文章该属性内的所有标签都会公开。启用后首行独立的 `---` 视为属性开头，必须闭合。正文开头的水平线可改用 `***`。
 
 先查看插件发布计划或运行 `pnpm corkoro plan --config <配置路径> --json`，核对每篇文章的公开值，再构建并预览分类与标签导航。编辑属性后需重新构建，线上更新还需单独部署。
 

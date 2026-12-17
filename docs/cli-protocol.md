@@ -82,6 +82,7 @@ type PlanData = {
 };
 ```
 
+- plan 的 `articles[].taxonomy.category` 单级时为文本，多级时为从父到子的文本数组，与[内容包](content-bundle.md)一致。
 - inspect：只列成功读取的项目；未授权任何文章。系统目录/链接/事务目录是约定跳过范围，不计为失败。范围内不可读或无法分析的文件进入 unexamined，complete=false，返回非零。syntax 首版词表为 markdown-link、markdown-image、wikilink、embed、other；无法可靠分类的内容只标 other，不声称识别所有语法。
 - init：路径输出为本机绝对路径，创建配置及必要父目录，不创建输出目录。失败不回滚删除可能被其他进程使用的父目录，空目录残留不算配置提交。
 - list：返回完整配置内文章条目，包括停用项；不扫描正文。读到结构错误返回 data=null。
