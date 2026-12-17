@@ -42,6 +42,7 @@ async function setup(root: HTMLElement) {
   const status = form.querySelector<HTMLElement>('[role="status"]')!;
   const guest = form.querySelector<HTMLElement>(".guest")!;
   const name = guest.querySelector("input")!;
+  const email = form.querySelector<HTMLInputElement>('input[name="email"]')!;
   const body = form.querySelector("textarea")!;
   const banner = form.querySelector<HTMLElement>("[data-reply]")!;
   const auth = form.querySelector<HTMLButtonElement>("[data-auth]")!;
@@ -115,6 +116,7 @@ async function setup(root: HTMLElement) {
       } else {
         await startLogin(api, clientId, {
           displayName: name.value,
+          email: email.value,
           body: body.value,
           parent,
           avatar: choices.find((c) => c.checked)?.value ?? "",
@@ -231,6 +233,7 @@ async function setup(root: HTMLElement) {
         if (returned) {
           const { draft, error } = returned;
           name.value = draft.displayName;
+          email.value = draft.email ?? "";
           body.value = draft.body;
           setReply(draft.parent);
           status.textContent = error ?? "";
@@ -273,7 +276,7 @@ async function setup(root: HTMLElement) {
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     if (submit.disabled) return;
-    auth.disabled = submit.disabled = body.readOnly = true;
+    auth.disabled = submit.disabled = body.readOnly = email.readOnly = true;
     const data = new FormData(form);
     status.textContent = "正在提交…";
     try {
@@ -284,6 +287,7 @@ async function setup(root: HTMLElement) {
         body: JSON.stringify({
           articleId,
           displayName: token ? undefined : data.get("displayName"),
+          email: email.value.trim() || undefined,
           body: data.get("body"),
           avatar: data.get("avatar") || undefined,
           parentId: parent?.id,
@@ -291,6 +295,7 @@ async function setup(root: HTMLElement) {
       });
       if (res.status === 202) {
         body.value = "";
+        email.value = "";
         setReply();
         status.textContent = "已提交，审核通过后会显示在这里。";
       } else if (res.status === 404) {
@@ -306,12 +311,12 @@ async function setup(root: HTMLElement) {
       else if (res.status === 429)
         status.textContent = "提交过于频繁，请稍后再试。";
       else if (res.status === 400)
-        status.textContent = "请检查显示名和留言内容。";
+        status.textContent = "请检查邮箱格式和留言内容，访客还需填写显示名。";
       else throw new Error();
     } catch {
       status.textContent = "无法确认提交结果，你的留言已保留。";
     } finally {
-      body.readOnly = false;
+      body.readOnly = email.readOnly = false;
       auth.disabled = submit.disabled = closed;
     }
   });

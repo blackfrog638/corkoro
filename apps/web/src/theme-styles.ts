@@ -64,10 +64,13 @@ code{font-family:ui-monospace,Consolas,monospace;font-size:.85em;background:var(
 #comments .comment-reference{display:block;border-left:2px solid var(--line);padding-left:.65rem;margin-top:.3rem;text-decoration:none;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 #comments form{display:grid;gap:1.15rem;border:1px solid var(--line);border-radius:14px;padding:clamp(1rem,3vw,1.6rem);background:color-mix(in srgb,var(--surface) 40%,transparent);margin-top:1.8rem}
 #comments label,#comments legend{font-size:.88rem;font-weight:550}
-#comments input[name=displayName],#comments textarea,#comments button{font:inherit;font-size:1rem;background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:.55rem .85rem;max-width:100%}
-#comments label.guest{flex:1 1 14rem;display:flex;align-items:center;gap:.8rem;min-width:0;white-space:nowrap}
-#comments input[name=displayName],#comments textarea{font-weight:400}
-#comments input[name=displayName]{width:100%;min-width:0;max-width:18rem}
+#comments .comment-identity input,#comments textarea,#comments button{font:inherit;font-size:1rem;background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:.55rem .85rem;max-width:100%}
+#comments .comment-identity{align-items:end}
+#comments .comment-identity label{flex:1 1 12rem;min-width:0;display:grid;gap:.4rem}
+#comments .comment-identity .contact{flex-grow:1.5}
+#comments .comment-identity small{font-weight:400}
+#comments .comment-identity strong{padding-block:.55rem}
+#comments .comment-identity input,#comments textarea{font-weight:400;width:100%;min-width:0}
 #comments textarea{display:block;width:100%;resize:vertical;margin-top:.45rem}
 #comments button{font-size:.88rem;cursor:pointer;font-weight:500}
 #comments button[type=submit]{background:var(--ink);color:var(--paper);border-color:var(--ink);padding-inline:1.35rem}

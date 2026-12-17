@@ -24,16 +24,16 @@ const message = z.strictObject({
   body: z.string().trim().min(1).max(4000),
   parentId: id.optional(),
   avatar: avatarPreset.optional(),
+  email: z.email().max(254).optional(),
 });
 export const commentSubmission = message.extend({
   displayName: z.string().trim().min(1).max(80),
-  email: z.email().max(254).optional(),
 });
 export const githubSubmission = message.extend({
   avatar: z.union([avatarPreset, z.literal("github")]).optional(),
 });
 
-export const publicComment = githubSubmission.extend({
+export const publicComment = githubSubmission.omit({ email: true }).extend({
   id,
   displayName: commentSubmission.shape.displayName,
   githubId: id.optional(),

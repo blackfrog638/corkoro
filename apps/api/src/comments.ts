@@ -25,7 +25,6 @@ export async function submitComment(
     ? {
         ...githubSubmission.parse(input),
         displayName: profile.login,
-        email: undefined,
       }
     : commentSubmission.parse(input);
   const parent = comment.parentId ?? null;

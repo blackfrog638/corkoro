@@ -116,6 +116,10 @@ test("Worker routes guard writes and return only moderated public fields", async
   assert.equal((await post(input, "192.0.2.2")).status, 429);
   assert.equal((await post({ ...input, body: "a".repeat(33000) })).status, 413);
   assert.equal((await post(input)).status, 202);
+  assert.equal(
+    sqlite.prepare("SELECT email FROM comments WHERE id=1").get().email,
+    input.email,
+  );
   assert.deepEqual(await (await get("articleId=a")).json(), { comments: [] });
   sqlite.exec("UPDATE comments SET status='approved'");
   const { comments } = await (await get("articleId=a")).json();
@@ -590,13 +594,23 @@ test("GitHub exchange validates origin and PKCE, keeps tokens private and revoke
   );
   assert.equal((await post({ avatar: "github" }, "a".repeat(43))).status, 401);
   assert.equal((await post({ avatar: "github" }, session.token)).status, 202);
+  assert.equal(
+    sqlite.prepare("SELECT email FROM comments WHERE id=1").get().email,
+    null,
+  );
   assert.deepEqual((await get()).comments, []);
   sqlite.exec(
     "INSERT INTO comment_reviews(comment_id,decision) VALUES(1,'approved')",
   );
+  const reply = { avatar: "leaf", parentId: 1, email: "contact@example.org" };
   assert.equal(
-    (await post({ avatar: "leaf", parentId: 1 }, session.token)).status,
-    202,
+    (await post({ ...reply, email: "bad" }, session.token)).status,
+    400,
+  );
+  assert.equal((await post(reply, session.token)).status, 202);
+  assert.equal(
+    sqlite.prepare("SELECT email FROM comments WHERE id=2").get().email,
+    reply.email,
   );
   sqlite.exec(
     "INSERT INTO comment_reviews(comment_id,decision) VALUES(2,'approved')",
@@ -616,7 +630,7 @@ test("GitHub exchange validates origin and PKCE, keeps tokens private and revoke
   );
   assert.doesNotMatch(
     JSON.stringify(published),
-    /test-only|private-token|email|viewer|hidden|status|token|fake/,
+    /test-only|private-token|email|viewer|hidden|status|token|fake|contact@example/,
   );
   assert.equal(
     (await call(path, "DELETE", undefined, session.token)).status,

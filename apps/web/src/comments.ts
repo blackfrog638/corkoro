@@ -51,9 +51,10 @@ export function commentSection(api: string, id: string, script: string) {
     <ol></ol><button type="button" data-more hidden>加载更多</button>
     <form hidden>
       <div class="comment-row" data-reply hidden><span></span><button type="button" class="minor">取消回复</button></div>
-      <div class="comment-row">
+      <div class="comment-row comment-identity">
         <label class="guest">显示名<input name="displayName" maxlength="80" required autocomplete="nickname" placeholder="你的昵称"></label>
         <strong data-account hidden></strong>
+        <label class="contact"><span>邮箱 <small>选填，仅供联系，不公开</small></span><input type="email" name="email" maxlength="254" autocomplete="email" placeholder="name@example.com"></label>
         <button type="button" data-auth hidden>使用 GitHub 登录</button>
       </div>
       <fieldset><legend>选择头像</legend><div class="portraits">

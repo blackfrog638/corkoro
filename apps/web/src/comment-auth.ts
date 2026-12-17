@@ -7,6 +7,7 @@ export const fetchOptions = { credentials: "omit", redirect: "error" } as const;
 interface Draft {
   body: string;
   displayName: string;
+  email: string;
   avatar: string;
   parent?: { id: number; displayName: string };
 }
