@@ -263,6 +263,14 @@ test("comments are opt-in and mount only on article routes", () => {
   assert.match(article.html, /data-id="entry"/);
   assert.match(article.html, /src="\/blog\/comment-client.js"/);
   assert.match(article.html, /data-auth hidden/);
+  assert.match(
+    article.html,
+    /type="checkbox" data-anonymous autocomplete="off">匿名评论/,
+  );
+  assert.match(
+    article.html,
+    /<fieldset class="comment-author">[\s\S]*name="displayName"[\s\S]*name="email"[\s\S]*<\/fieldset>\s*<div class="comment-editor">/,
+  );
   assert.match(article.html, /邮箱 .*选填，仅供联系，不公开/);
   assert.match(
     article.html,

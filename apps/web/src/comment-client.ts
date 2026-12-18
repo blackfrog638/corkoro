@@ -44,6 +44,15 @@ async function setup(root: HTMLElement) {
     'button[type="submit"]',
   )!;
   const status = form.querySelector<HTMLElement>('[role="status"]')!;
+  const anonymous = form.querySelector<HTMLInputElement>("[data-anonymous]")!;
+  const author = form.querySelector<HTMLFieldSetElement>(".comment-author")!;
+  const note = form.querySelector<HTMLElement>("[data-anonymous-note]")!;
+  function updateAuthor() {
+    author.hidden = author.disabled = anonymous.checked;
+    note.hidden = !anonymous.checked;
+  }
+  anonymous.addEventListener("change", updateAuthor);
+  updateAuthor();
   const guest = form.querySelector<HTMLElement>(".guest")!;
   const name = guest.querySelector("input")!;
   const email = form.querySelector<HTMLInputElement>('input[name="email"]')!;
@@ -157,7 +166,7 @@ async function setup(root: HTMLElement) {
   }
   auth.addEventListener("click", async () => {
     if (closed || !clientId || submit.disabled) return;
-    auth.disabled = submit.disabled = true;
+    anonymous.disabled = auth.disabled = submit.disabled = true;
     try {
       if (token) {
         const res = await fetch(new URL("/auth/github", api), {
@@ -182,7 +191,7 @@ async function setup(root: HTMLElement) {
         ? "退出失败，请重试。"
         : "无法登录，请允许当前标签页保存登录信息后重试。";
     } finally {
-      auth.disabled = submit.disabled = closed;
+      anonymous.disabled = auth.disabled = submit.disabled = closed;
     }
   });
 
@@ -196,7 +205,7 @@ async function setup(root: HTMLElement) {
       root.hidden = true;
       return;
     }
-    submit.disabled = auth.disabled = true;
+    anonymous.disabled = submit.disabled = auth.disabled = true;
     setReply();
     status.textContent =
       "这篇文章的评论区已关闭。你可以复制留在输入框里的文字。";
@@ -334,26 +343,35 @@ async function setup(root: HTMLElement) {
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     if (submit.disabled) return;
-    auth.disabled = submit.disabled = body.readOnly = email.readOnly = true;
+    anonymous.disabled = auth.disabled = submit.disabled = true;
+    body.readOnly = email.readOnly = true;
     const data = new FormData(form);
+    const identity = anonymous.checked
+      ? { displayName: "匿名" }
+      : {
+          displayName: token ? undefined : data.get("displayName"),
+          email: email.value.trim() || undefined,
+          avatar: data.get("avatar") || undefined,
+        };
     status.textContent = "正在提交…";
     try {
       const res = await fetch(endpoint, {
         ...fetchOptions,
         method: "POST",
-        headers: { "Content-Type": "application/json", ...headers() },
+        headers: {
+          "Content-Type": "application/json",
+          ...(anonymous.checked ? {} : headers()),
+        },
         body: JSON.stringify({
           articleId,
-          displayName: token ? undefined : data.get("displayName"),
-          email: email.value.trim() || undefined,
+          ...identity,
           body: data.get("body"),
-          avatar: data.get("avatar") || undefined,
           parentId: parent?.id,
         }),
       });
       if (res.status === 202) {
         body.value = "";
-        email.value = "";
+        if (!anonymous.checked) email.value = "";
         setReply();
         status.textContent = "已提交，审核通过后会显示在这里。";
       } else if (res.status === 404) {
@@ -369,13 +387,13 @@ async function setup(root: HTMLElement) {
       else if (res.status === 429)
         status.textContent = "提交过于频繁，请稍后再试。";
       else if (res.status === 400)
-        status.textContent = "请检查邮箱格式和留言内容，访客还需填写显示名。";
+        status.textContent = "请检查留言内容和已填写的身份信息。";
       else throw new Error();
     } catch {
       status.textContent = "无法确认提交结果，你的留言已保留。";
     } finally {
       body.readOnly = email.readOnly = false;
-      auth.disabled = submit.disabled = closed;
+      anonymous.disabled = auth.disabled = submit.disabled = closed;
     }
   });
   await load();

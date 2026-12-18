@@ -57,22 +57,27 @@ export function commentSection(api: string, id: string, script: string) {
     <p aria-live="polite" data-list-status>正在加载评论…</p>
     <ol></ol><button type="button" data-more hidden>加载更多</button>
     <form hidden>
-      <div class="comment-row">
-        <details class="portrait-picker">
-          <summary><span class="portrait" data-preview aria-hidden="true"></span>换头像${icon("m6 9 6 6 6-6")}</summary>
-          <fieldset><legend>选择头像</legend><div class="portraits">
-            <label hidden title="GitHub 头像"><input type="radio" name="avatar" value="github" aria-label="GitHub 头像" disabled><span class="portrait"></span></label>
-            <label title="显示名首字"><input type="radio" name="avatar" value="" aria-label="显示名首字" checked><span class="portrait">访</span></label>
-            ${presets}
-          </div></fieldset>
-        </details>
-        <button type="button" data-auth hidden>${githubIcon}<span>GitHub 登录</span></button>
-      </div>
-      <div class="comment-identity">
-        <label class="guest">显示名<input name="displayName" maxlength="80" required autocomplete="nickname" placeholder="你的昵称"></label>
-        <div data-account hidden>GitHub 账号<strong></strong></div>
-        <label><span>邮箱 <small>选填，仅供联系，不公开</small></span><input type="email" name="email" maxlength="254" autocomplete="email" placeholder="name@example.com"></label>
-      </div>
+      <label class="anonymous-option"><input type="checkbox" data-anonymous autocomplete="off">匿名评论</label>
+      <small data-anonymous-note hidden>将显示为「匿名」，本次提交不附带昵称、邮箱、头像或 GitHub 账号。</small>
+      <fieldset class="comment-author">
+        <legend>评论身份</legend>
+        <div class="comment-row">
+          <details class="portrait-picker">
+            <summary><span class="portrait" data-preview aria-hidden="true"></span>换头像${icon("m6 9 6 6 6-6")}</summary>
+            <fieldset><legend>选择头像</legend><div class="portraits">
+              <label hidden title="GitHub 头像"><input type="radio" name="avatar" value="github" aria-label="GitHub 头像" disabled><span class="portrait"></span></label>
+              <label title="显示名首字"><input type="radio" name="avatar" value="" aria-label="显示名首字" checked><span class="portrait">访</span></label>
+              ${presets}
+            </div></fieldset>
+          </details>
+          <button type="button" data-auth hidden>${githubIcon}<span>GitHub 登录</span></button>
+        </div>
+        <div class="comment-identity">
+          <label class="guest">显示名<input name="displayName" maxlength="80" required autocomplete="nickname" placeholder="你的昵称"></label>
+          <div data-account hidden>GitHub 账号<strong></strong></div>
+          <label><span>邮箱 <small>选填，仅供联系，不公开</small></span><input type="email" name="email" maxlength="254" autocomplete="email" placeholder="name@example.com"></label>
+        </div>
+      </fieldset>
       <div class="comment-editor">
         <div data-reply hidden>${replyIcon}<span></span><button type="button" class="minor">取消回复</button></div>
         <textarea name="body" aria-label="留言" maxlength="4000" required rows="3" placeholder="写下你的想法…"></textarea>

@@ -98,6 +98,9 @@ export const commentStyles = `
 #comments li p{white-space:pre-wrap;line-height:1.8;margin:.35rem 0 0}
 #comments .comment-row,#comments .comment-meta,#comments [data-reply]{display:flex;align-items:center;gap:.65rem;flex-wrap:wrap}
 #comments .comment-row{justify-content:space-between}
+#comments .anonymous-option{display:inline-flex;align-items:center;gap:.5rem;width:fit-content;cursor:pointer;font-size:.9rem;min-height:2rem}
+#comments .anonymous-option input{width:1rem;height:1rem;margin:0;accent-color:var(--comment-focus);cursor:pointer}
+#comments .comment-author{display:grid;gap:inherit;border:0;margin:0;padding:0;min-width:0;grid-template-columns:minmax(0,1fr)}
 #comments .comment-meta{row-gap:.1rem;font-size:.9375rem;line-height:1.45}
 #comments strong{font-weight:600}
 #comments .github-badge{padding:0 .42em;border:1px solid var(--comment-rule);border-radius:.22rem;font-size:.75rem;color:var(--muted);font-weight:500}
@@ -137,7 +140,7 @@ export const commentStyles = `
 #comments summary::-webkit-details-marker{display:none}
 #comments summary .portrait{margin-inline-end:.25rem;width:2.375rem;height:2.375rem}
 #comments details[open] summary .comment-icon{transform:rotate(180deg)}
-#comments fieldset{position:absolute;z-index:3;inset:calc(100% + .65rem) auto auto 0;background:var(--paper);color:var(--ink);padding:1rem;margin:0;border:1px solid var(--comment-line);border-radius:.4rem;box-shadow:0 3px 12px #1515150d}
+#comments .portrait-picker fieldset{position:absolute;z-index:3;inset:calc(100% + .65rem) auto auto 0;background:var(--paper);color:var(--ink);padding:1rem;margin:0;border:1px solid var(--comment-line);border-radius:.4rem;box-shadow:0 3px 12px #1515150d}
 #comments legend{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 #comments .portraits{display:grid;grid-template-columns:repeat(4,1fr);gap:.9rem}
 #comments .portraits label{position:relative;cursor:pointer}
@@ -157,6 +160,6 @@ export const commentStyles = `
 #comments .comment-row{gap:.35rem}
 #comments .portrait-picker summary{font-size:.8125rem;gap:.25rem}
 #comments .comment-actions small .comment-icon{display:none}
-#comments fieldset{padding:.75rem}
+#comments .portrait-picker fieldset{padding:.75rem}
 }
 `;

@@ -469,6 +469,22 @@ function publicService(t) {
   return { sqlite, env, site, call, get, post };
 }
 
+test("anonymous guest comments and replies need no email and remain pending until approved", async (t) => {
+  const { sqlite, get, post } = publicService(t);
+  const guest = { displayName: "匿名" };
+  assert.equal((await post(guest)).status, 202);
+  assert.deepEqual((await get()).comments, []);
+  sqlite.exec(
+    "INSERT INTO comment_reviews(comment_id,decision) VALUES (1,'approved')",
+  );
+  assert.equal((await post({ ...guest, parentId: 1 })).status, 202);
+  const visible = (await get()).comments;
+  assert.equal(visible.length, 1);
+  assert.equal(visible[0].displayName, "匿名");
+  assert.equal("githubId" in visible[0], false);
+  assert.equal("avatar" in visible[0], false);
+});
+
 test("replies require a visible parent in the same article at insertion and redact hidden references", async (t) => {
   const { sqlite, env, get, post } = publicService(t);
   const guest = {
