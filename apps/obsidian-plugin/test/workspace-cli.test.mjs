@@ -83,6 +83,20 @@ test(
     assert.match(await response.text(), /workspace-public-fixture/);
     const home = await fetch(plugin.preview.url);
     assert.doesNotMatch(await home.text(), /private-fixture|未选/);
+    const previewUrl = plugin.preview.url;
+    plugin.settings.previewPort = "65536";
+    await assert.rejects(
+      plugin.startPreview(plugin.settings, path.join(root, "output")),
+      /本地预览端口/,
+    );
+    assert.equal(plugin.preview.url, previewUrl);
+    plugin.settings.previewPort = new URL(previewUrl).port;
+    const restarted = await plugin.startPreview(
+      plugin.settings,
+      path.join(root, "output"),
+    );
+    assert.equal(restarted.url, previewUrl);
+    assert.equal((await fetch(restarted.url)).status, 200);
     await plugin.stopPreview();
     assert.equal(plugin.previewRunning, false);
 

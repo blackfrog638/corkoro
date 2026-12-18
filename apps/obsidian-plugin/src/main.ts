@@ -44,6 +44,7 @@ interface CorkoroSettings extends CliLocation {
   commentProfile: string;
   productionAdminOrigin: string;
   previewAdminOrigin: string;
+  previewPort: string;
   configPath: string;
   outputDirectory: string;
   blogRepository: string;
@@ -70,6 +71,7 @@ const defaults: CorkoroSettings = {
   commentProfile: "environment",
   productionAdminOrigin: "",
   previewAdminOrigin: "",
+  previewPort: "",
   nodePath: "",
   cliPath: "",
   configPath: "网站/corkoro.config.json",
@@ -469,6 +471,9 @@ export default class CorkoroPlugin extends Plugin {
     buildId?: string,
     beforeStart?: () => void,
   ) {
+    const port = this.settings.previewPort;
+    if (port && (!/^[1-9]\d{0,4}$/.test(port) || Number(port) > 65535))
+      throw new Error("本地预览端口应为 1 至 65535 的整数，留空自动分配。");
     const generation = ++this.previewGeneration;
     const verified = await checkDesktopProtocol(location);
     if (this.unloaded || generation !== this.previewGeneration) return;
@@ -476,7 +481,7 @@ export default class CorkoroPlugin extends Plugin {
     await this.previewProcess?.stop();
     if (this.unloaded || generation !== this.previewGeneration) return;
     beforeStart?.();
-    const process = launchPreview(verified, outputDirectory);
+    const process = launchPreview(verified, outputDirectory, Number(port));
     this.previewProcess = process;
     this.views.forEach((view) => view.render());
     void process.closed.then(() => {
@@ -572,6 +577,11 @@ class CorkoroSettingsTab extends PluginSettingTab {
     );
     this.githubSettings();
     heading("评论");
+    this.addText(
+      "previewPort",
+      "本地预览端口",
+      "留空自动分配。若评论服务限定了本机来源，填写对应端口后重新启动预览。",
+    );
     new Setting(this.containerEl)
       .setName("评论服务")
       .addButton((b) =>

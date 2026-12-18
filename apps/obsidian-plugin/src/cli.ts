@@ -123,7 +123,11 @@ export async function runCli(
   });
 }
 
-export function launchPreview(location: CliLocation, outputDirectory: string) {
+export function launchPreview(
+  location: CliLocation,
+  outputDirectory: string,
+  port: number,
+) {
   validateLocation(location);
   const child = spawn(
     location.nodePath,
@@ -133,7 +137,7 @@ export function launchPreview(location: CliLocation, outputDirectory: string) {
       "--out-dir",
       outputDirectory,
       "--port",
-      "0",
+      String(port),
       "--json",
     ],
     { ...cliOptions, stdio: ["ignore", "pipe", "ignore", "ipc"] },
@@ -175,6 +179,7 @@ export function launchPreview(location: CliLocation, outputDirectory: string) {
         if (
           url.protocol !== "http:" ||
           url.hostname !== "127.0.0.1" ||
+          (port !== 0 && Number(url.port || 80) !== port) ||
           url.username ||
           url.password
         ) {
