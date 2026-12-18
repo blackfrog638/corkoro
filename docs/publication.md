@@ -99,7 +99,9 @@ Vault 内单个配置文件的 publication.entries 是当前站点唯一的文�
 
 - site.title 是非空站点标题，不单独代表存在可发布内容。
 - site.profile 为 null 或包含非空 name、bio 字符串、socials 数组的对象；可选 avatar 为 Vault 内资源路径。socials 每项包含 label 和 http/https URL。不把其它任意配置字段透传到页面。
-- site.friends 是显式公开的列表，每项包含非空 name 和 http/https URL，可选 description。两款主题都在列表非空时生成 /friends/；首版不抓取友链站点信息。
+- site.friends 可为原有数组（非空 name、HTTP(S) url、可选 description），或 `{ "source": "./友链.md" }`。路径相对配置目录，文件必须在源根内，不能同时用作文章或页面。所有主题在列表非空时生成 /friends/。
+- 独立文件使用 UTF-8，可有 YAML 属性和标题，正文只放一张表。表头固定为「名称、网址、简介、头像」，每行四列，后两列可留空。名称和简介写纯文本。网址可以是裸地址或 Markdown 链接。头像可填相对友链文件的图片路径、Markdown 图片或 `![[头像/示例.png]]`。表格中的竖线要转义，如 `![[头像/示例.png\|48]]`。不查找同名附件，不抓取外部图片。
+- 表内各行按顺序公开。没有头像时显示名称首字。只保留表头及分隔行即可清空友链。格式错误、指定的图片缺失、超出资源范围或未通过校验会阻止构建。详见[友链决策](decisions/0036-markdown-friends.md)。
 - site.pages 每项包含 id、source、route、publish。id 与文章 ID 同样稳定且全局唯一；source 指向 Vault 内 Markdown，但相对配置目录；publish 为布尔值。启用页面参与依赖分析，不进入文章列表和 RSS。
 - route 使用 /segment/ 形式的单段路由，segment 遵循文章 slug 规则。文章路由为 /<slug>/；首页 /、/friends/、/search/ 为公共渲染层保留路径。页面和所有文章 slug 的路由按 NFC 和忽略大小写检查冲突，包括停用条目，避免恢复时发生隐式覆盖。
 - 同一个 Markdown 不能同时声明为文章和站点页。停用页面仍保留身份与路由，不要求源文件存在；启用页面必须存在。

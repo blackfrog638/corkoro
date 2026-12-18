@@ -1,3 +1,4 @@
+import path from "node:path";
 import { Modal, Notice, Setting } from "obsidian";
 import type CorkoroPlugin from "./main.js";
 import { siteEditorSchema } from "../../../packages/content-contract/src/index.js";
@@ -84,11 +85,40 @@ export async function editSite(plugin: CorkoroPlugin) {
     return () => Array.from(items, (f) => f());
   };
   const socials = group(profile, false, site.profile?.socials ?? []);
-  const friends = group(
-    root,
-    true,
-    site.friends.map((f) => ({ ...f, label: f.name })),
-  );
+  const initialFriends = site.friends;
+  const friends = Array.isArray(initialFriends)
+    ? group(
+        root,
+        true,
+        initialFriends.map((f) => ({ ...f, label: f.name })),
+      )
+    : undefined;
+  if (!Array.isArray(initialFriends)) {
+    new Setting(root)
+      .setName("友链")
+      .setDesc(
+        `${initialFriends.source} · 打开笔记会关闭此窗口，请先保存其他修改。`,
+      )
+      .addButton((b) =>
+        b.setButtonText("打开友链笔记").onClick(async () => {
+          const target = path.resolve(
+            path.dirname(ctx.filename),
+            initialFriends.source,
+          );
+          const relative = path
+            .relative(ctx.vault, target)
+            .split(path.sep)
+            .join("/");
+          const file = plugin.app.vault.getFileByPath(relative);
+          if (!file || file.extension !== "md") {
+            new Notice("未找到库内的友链笔记，请检查配置路径。");
+            return;
+          }
+          await plugin.app.workspace.getLeaf("tab").openFile(file);
+          modal.close();
+        }),
+      );
+  }
   const status = root.createEl("p", { attr: { role: "status" } });
   new Setting(root).addButton((b) =>
     b
@@ -112,10 +142,11 @@ export async function editSite(plugin: CorkoroPlugin) {
                   socials: socials(),
                 }
               : null,
-          friends: friends().map(({ label, ...rest }) => ({
-            name: label,
-            ...rest,
-          })),
+          friends:
+            friends?.().map(({ label, ...rest }) => ({
+              name: label,
+              ...rest,
+            })) ?? initialFriends,
         });
         if (!data.success) {
           status.setText(

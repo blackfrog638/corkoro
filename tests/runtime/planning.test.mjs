@@ -284,3 +284,84 @@ test("pages resolve against canonical source roots even when configuration uses 
   assert.equal(r.data.buildable, true);
   assert.equal(r.data.pages[0].source, "网站/关于.md");
 });
+
+test("Markdown friends capture local avatars without selecting or publishing the source", async (t) => {
+  const s = await fixture(t);
+  s.value.publication.entries = [];
+  Object.assign(s.value.site, {
+    pages: [],
+    profile: null,
+    friends: { source: "./友链.md" },
+    address: { origin: "https://example.org", base: "/blog/" },
+  });
+  await s.save();
+  const file = path.join(s.vault, "网站", "友链.md");
+  const header =
+    "---\npublic: true\n---\n# 私人表头\n\n| 名称 | 网址 | 简介 | 头像 |\n|---|---|---|---|\n";
+  const row =
+    "| 示例 | https://example.org | 说明 | ![[assets/avatar.svg\\|48]] |\n";
+  await fs.writeFile(
+    file,
+    header + row + "| 朋友 | https://example.com | | |\n",
+  );
+  const before = await digest(s.vault);
+  const r = await s.plan();
+  assert.equal(r.exitCode, 0, JSON.stringify(r.diagnostics));
+  assert.equal(r.data.friends.length, 2);
+  assert.equal(r.data.friends[0].reason.field, "/site/friends/source");
+  assert.equal(r.data.assets[0].reasons[0].field, "/site/friends/source");
+  assert.equal(r.data.articles.length, 0);
+  const { captureContent } = await import(
+    "../../dist/packages/publisher/src/index.js"
+  );
+  const { bundle } = await captureContent(s.config);
+  const { renderPages } = await import("../../dist/apps/web/src/pages.js");
+  const page = renderPages(bundle).find((p) => p.slug === "friends");
+  assert.ok(page.html.includes("/blog/assets/" + bundle.assets[0].id));
+  assert.ok(page.html.includes('aria-hidden="true">朋</span>'));
+  assert.doesNotMatch(
+    JSON.stringify(bundle),
+    /友链\.md|私人表头|assets\/avatar\.svg/,
+  );
+  assert.deepEqual(await digest(s.vault), before);
+  assert.equal(
+    (
+      await execute({
+        command: "content add",
+        config: s.config,
+        target: "网站/友链.md",
+        slug: "links",
+      })
+    ).exitCode,
+    3,
+  );
+  const sync = await execute({
+    command: "content sync",
+    config: s.config,
+    source: await fs.realpath(s.vault),
+    target: "public",
+    version: r.configVersion,
+  });
+  assert.equal(sync.exitCode, 0, JSON.stringify(sync.diagnostics));
+  assert.ok(
+    !JSON.parse(await fs.readFile(s.config, "utf8")).publication.entries.some(
+      (x) => x.source === "网站/友链.md",
+    ),
+  );
+  await fs.writeFile(file, header);
+  const empty = await s.plan();
+  assert.equal(empty.data.friends.length, 0);
+  assert.equal(empty.data.buildable, false);
+  for (const bad of [
+    row.replace("https://example.org", "javascript:alert(1)"),
+    row.replace("assets/avatar.svg", "https://example.org/avatar.png"),
+    row.replace("assets/avatar.svg", "../文章/起步.md"),
+    row.replace("assets/avatar.svg", "assets/missing.svg"),
+    "bad table",
+  ]) {
+    await fs.writeFile(file, header + bad);
+    const rejected = await s.plan();
+    assert.equal(rejected.exitCode, 3, bad);
+    assert.equal(rejected.data.buildable, false);
+  }
+});

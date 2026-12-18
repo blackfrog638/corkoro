@@ -157,7 +157,7 @@ export const manifestSchema = z.strictObject({
       .omit({ avatar: true })
       .extend({ avatar: assetIdSchema.optional() })
       .nullable(),
-    friends: z.array(friendSchema),
+    friends: z.array(friendSchema.extend({ avatar: assetIdSchema.optional() })),
   }),
   theme: configSchema.shape.theme,
   documents: z.array(
@@ -306,8 +306,11 @@ export const bundleSchema = bundlePayloadSchema
         if (!assetIds.has(cover)) invalid("Missing cover");
       }
     }
-    const avatar = bundle.manifest.site.profile?.avatar;
-    if (avatar) {
+    for (const avatar of [
+      bundle.manifest.site.profile?.avatar,
+      ...bundle.manifest.site.friends.map((f) => f.avatar),
+    ]) {
+      if (!avatar) continue;
       usedAssets.add(avatar);
       if (!assetIds.has(avatar)) invalid("Missing avatar");
     }

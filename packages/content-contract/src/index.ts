@@ -92,6 +92,11 @@ export const friendSchema = z.strictObject({
   url,
   description: z.string().optional(),
 });
+export const friendEntry = friendSchema.extend({ avatar: filePath.optional() });
+const friendsInput = z.union([
+  friendSchema.array(),
+  z.strictObject({ source: filePath.refine((s) => s.endsWith(".md")) }),
+]);
 const pageSchema = z.strictObject({
   id: idSchema,
   source: filePath.refine((s) => s.endsWith(".md")),
@@ -122,7 +127,7 @@ export const configSchema = z
       commentsOrigin: commentsOriginSchema.optional(),
       profile: profileSchema.nullable(),
       pages: z.array(pageSchema),
-      friends: z.array(friendSchema),
+      friends: friendsInput,
     }),
     theme: themeSchema,
     output: z.strictObject({ directory: filePath }),
@@ -160,6 +165,12 @@ export const configSchema = z
     });
   });
 export type Config = z.infer<typeof configSchema>;
+// Site inputs must not become articles through manual or automatic selection.
+export function siteSources(site: Config["site"]) {
+  return Array.isArray(site.friends)
+    ? site.pages
+    : [...site.pages, { source: site.friends.source, publish: true }];
+}
 export type Entry = z.infer<typeof entrySchema>;
 export const commandSchema = z.enum([
   "compare-online",
@@ -270,7 +281,7 @@ export const planSchema = z
       .strictObject({ value: profileSchema, reason: reasonSchema })
       .nullable(),
     friends: z.array(
-      z.strictObject({ value: friendSchema, reason: reasonSchema }),
+      z.strictObject({ value: friendEntry, reason: reasonSchema }),
     ),
     assets: z.array(
       z.strictObject({
@@ -485,7 +496,7 @@ export const siteEditorSchema = z.strictObject({
   title: configSchema.shape.site.shape.title,
   address: siteAddressSchema.nullable(),
   profile: profileSchema.nullable(),
-  friends: friendSchema.array(),
+  friends: friendsInput,
   theme: siteThemeInput,
 });
 export function parseSite(value: string) {

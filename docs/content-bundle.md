@@ -9,7 +9,7 @@
 | 字段 | 内容 |
 | --- | --- |
 | format / schemaVersion | 固定 corkoro-content / 1；未知版本或字段拒绝 |
-| manifest.site | title、可空 profile、friends、可选 address 与 commentsOrigin；头像替换为资源 ID |
+| manifest.site | title、可空 profile、friends、可选 address 与 commentsOrigin；作者及友链可选的 avatar 均替换为资源 ID。友链始终为解析后的数组，不包含表格路径或原文 |
 | manifest.theme | [内置模板名称、可选 API 版本和主题设置](themes.md#可分享的配置)，与配置共用严格校验。题签随包公开，不含外部主题源码 |
 | manifest.documents | id、article/page 类型、已编码单段 route、title、contentHash，文章可含 taxonomy、details，封面以资源 ID 表示 |
 | manifest.assets | id、mediaType、byteLength |

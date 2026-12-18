@@ -10,11 +10,18 @@ import {
   envelopeSchema,
   entrySchema,
   routeKey,
+  siteSources,
   type Config,
   type Command,
   type Envelope,
 } from "../../content-contract/src/index.js";
-import { loadConfig, validatePaths, regularSource, hash } from "./files.js";
+import {
+  checkSourcePaths,
+  loadConfig,
+  validatePaths,
+  regularSource,
+  hash,
+} from "./files.js";
 import { syncSelection } from "./selection.js";
 import { inspect } from "./inspect.js";
 import { analyze } from "./planning.js";
@@ -176,6 +183,7 @@ export async function execute(
           c.site.title = input.title;
           c.site.profile = input.profile;
           c.site.friends = input.friends;
+          checkSourcePaths(c, filename);
           if (input.address) c.site.address = input.address;
           else delete c.site.address;
           if ("name" in input.theme) c.theme = input.theme;
@@ -242,7 +250,7 @@ export async function execute(
             ...c.publication.entries
               .filter((e) => e !== old)
               .map((e) => path.resolve(root, e.source)),
-            ...c.site.pages.map((e) =>
+            ...siteSources(c.site).map((e) =>
               path.resolve(path.dirname(filename), e.source),
             ),
           ]) {

@@ -9,7 +9,7 @@
 | content sync | publication.entries | 核对版本、源根与选文属性，完整扫描后一起提交 |
 | content taxonomy | site.taxonomy | 核对版本及映射，null 删除 |
 | content comments | site.commentsOrigin | 核对版本及公开服务地址，null 删除 |
-| content site | site.title、address、profile、friends 和 theme | 核对版本与全部五项。完整主题替换 theme，旧版配色只更新 theme.settings 中的 colorMode 和 accentColor。保留页面、选文、属性和评论配置 |
+| content site | site.title、address、profile、friends 和 theme | 核对版本与全部五项。完整主题替换 theme，旧版配色只更新 theme.settings 中的 colorMode 和 accentColor。friends 可以是内联数组或文件引用，事务不改写友链笔记及图片。保留页面、选文、属性和评论配置 |
 
 后四项需要用同一配置的 content list 返回的 configVersion 作为 --version。持锁读取后若版本不匹配，返回 CONFIG_CHANGED（4），先重读再决定是否重试。它只标识配置字节，不能证明正文或资源未变化。完整参数见[CLI 契约](cli.md)。
 

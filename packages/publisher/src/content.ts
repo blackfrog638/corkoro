@@ -193,7 +193,7 @@ export function createContentBundle(config: Config, analysis: Analysis) {
           ? { commentsOrigin: config.site.commentsOrigin }
           : {}),
         profile: null,
-        friends: structuredClone(config.site.friends),
+        friends: [],
       },
       theme: structuredClone(config.theme),
       documents: [],
@@ -227,6 +227,15 @@ export function createContentBundle(config: Config, analysis: Analysis) {
   payload.assets.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   payload.manifest.assets.sort((a, b) =>
     a.id < b.id ? -1 : a.id > b.id ? 1 : 0,
+  );
+  payload.manifest.site.friends = analysis.plan.friends.map(
+    ({ value }, index) => {
+      const { avatar, ...friend } = value;
+      if (!avatar) return friend;
+      const id = assetIds.get(analysis.friendAssets.get(index)!);
+      if (!id) throw new Failure("CONTENT_BLOCKED", 3);
+      return { ...friend, avatar: id };
+    },
   );
   if (config.site.profile) {
     const { avatar, ...profile } = config.site.profile;

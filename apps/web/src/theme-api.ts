@@ -41,7 +41,12 @@ export interface ThemeV1 {
   home(view: HomeView): string;
   document(view: DocumentView): string;
   friends?(
-    items: readonly { name: string; url: string; description?: string }[],
+    items: readonly {
+      name: string;
+      url: string;
+      avatarUrl?: string;
+      description?: string;
+    }[],
   ): string;
 }
 

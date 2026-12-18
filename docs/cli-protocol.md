@@ -88,7 +88,7 @@ type PlanData = {
 - list：返回完整配置内文章条目，包括停用项；不扫描正文。读到结构错误返回 data=null。
 - add/remove：返回最终目标条目；changed=false 时不得重写或格式化配置，configVersion 保持相同。changed=true 只允许目标条目变化，站点设置保持语义值；JSON 排版无需字节保持。重复 add 必须匹配原 source/slug/显式 ID，冲突不静默更新。
 - check：W 有效后才返回 CheckData，否则 data=null。六个检查类别恰好分别出现在三个检查数组中的一个；passed/failed 表示该类别已做完且通过/失败，未做完归 unperformed。complete 当且仅当 unperformedChecks 为空。已知内容错误或完全空使 buildable=false；有内容且无已知错误但未检查完为 null；完整通过才为 true。当前 check 已检查 references；路径前置失败或引用分析中止时仍保留明确的 unperformed 分区。
-- plan：只有完整规划能力已实现才接受请求。W 有效后可以返回部分报告；complete 表示约定的分析范围已走完，不表示通过。完整发现坏链时 complete=true、buildable=false、非零退出；IO/输入变动/取消中止时 complete=false、buildable=false。文章/页面数组表示显式入口，含被坏链阻断的入口，不是可直接部署的内容包。资产只列成功验证的资源。首版 changes 固定 null 并附 BASELINE_NOT_SUPPORTED info，文章差异使用 compare-site 或 compare-online 单独查询。page.source 转为源根相对路径；资产根下标对应 source.assetRoots。profile/friends 只包含明确可公开字段，不透传整个配置；reason.field 为配置 JSON Pointer，文章/页面资源的 fromId 指向入口 ID。所有数组不含未公开正文。
+- plan：只有完整规划能力已实现才接受请求。W 有效后可以返回部分报告；complete 表示约定的分析范围已走完，不表示通过。完整发现坏链时 complete=true、buildable=false、非零退出；IO/输入变动/取消中止时 complete=false、buildable=false。文章/页面数组表示显式入口，含被坏链阻断的入口，不是可直接部署的内容包。资产只列成功验证的资源。首版 changes 固定 null 并附 BASELINE_NOT_SUPPORTED info，文章差异使用 compare-site 或 compare-online 单独查询。page.source 转为源根相对路径；资产根下标对应 source.assetRoots。独立友链表及头像的 reason.field 为 /site/friends/source，plan 的友链项可含相对表格的 avatar 路径。表格格式错误报 INVALID_FRIENDS（退出 3）。profile/friends 只包含明确可公开字段，不透传整个配置；reason.field 为配置 JSON Pointer，文章/页面资源的 fromId 指向入口 ID。所有数组不含未公开正文。
 
 取消发生在未形成上述部分报告之前时 data=null；有结构有效的部分 CheckData 时 complete=false，buildable=false，剩余检查归 unperformed。无法读取完整配置时不伪造计数为零。
 

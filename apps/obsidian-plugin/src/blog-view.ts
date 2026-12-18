@@ -1,3 +1,4 @@
+import { siteSources } from "../../../packages/content-contract/src/index.js";
 import path from "node:path";
 import { ItemView, Setting, WorkspaceLeaf, setIcon } from "obsidian";
 import type CorkoroPlugin from "./main.js";
@@ -107,7 +108,7 @@ export class BlogView extends ItemView {
       !this.session.selection?.entries.some(
         (e) => e.publish && e.source === source,
       ) &&
-      !ctx.config.site.pages.some(
+      !siteSources(ctx.config.site).some(
         (p) =>
           p.publish &&
           path.resolve(path.dirname(ctx.filename), p.source) === full,

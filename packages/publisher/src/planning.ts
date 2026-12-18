@@ -17,6 +17,7 @@ import {
 } from "./files.js";
 import { cancelled, diag, failure, Failure } from "./errors.js";
 import { parseMarkdown, type Reference } from "./markdown.js";
+import { parseFriends } from "./friends.js";
 import { captureImage } from "./assets.js";
 import { readDetails, readTaxonomy } from "./taxonomy.js";
 
@@ -83,10 +84,12 @@ export async function analyze(
           reason: reason("EXPLICIT_PROFILE", "/site/profile"),
         }
       : null,
-    friends: c.site.friends.map((value, i) => ({
-      value: structuredClone(value),
-      reason: reason("EXPLICIT_FRIEND", `/site/friends/${i}`),
-    })),
+    friends: (Array.isArray(c.site.friends) ? c.site.friends : []).map(
+      (value, i) => ({
+        value: structuredClone(value),
+        reason: reason("EXPLICIT_FRIEND", `/site/friends/${i}`),
+      }),
+    ),
     assets: [],
     blockedReferences: [],
     changes: null,
@@ -107,13 +110,7 @@ export async function analyze(
   const diagnostics: Diagnostic[] = [];
   const documents = new Map<string, CapturedDocument>();
   const assets = new Map<string, Buffer>();
-  const nonempty = !!(
-    plan.articles.length ||
-    plan.pages.length ||
-    plan.profile ||
-    plan.friends.length
-  );
-  if (!nonempty) diagnostics.push(diag("EMPTY_SELECTION", "warning"));
+  const friendAssets = new Map<number, string>();
   let stage: "paths" | "references" = "paths";
   try {
     await validatePaths(c, configPath);
@@ -133,6 +130,44 @@ export async function analyze(
       c.source.assetRoots.map((p) => fs.realpath(path.resolve(base, p))),
     );
     const configIdentity = await identity(configPath);
+    if (!Array.isArray(c.site.friends)) {
+      const file = await regularSource(
+        path.resolve(base, c.site.friends.source),
+        root,
+      );
+      const entries = parseFriends(
+        await readStable(file),
+        relative(root, file),
+      );
+      const field = "/site/friends/source";
+      for (const [index, { value, line }] of entries.entries()) {
+        cancelled(signal);
+        plan.friends.push({ value, reason: reason("EXPLICIT_FRIEND", field) });
+        if (!value.avatar) continue;
+        try {
+          const asset = await captureAsset(
+            path.resolve(path.dirname(file), value.avatar),
+            reason("REFERENCED_ASSET", field),
+          );
+          friendAssets.set(index, `${asset.assetRoot}:${asset.path}`);
+        } catch (e) {
+          const err = failure(e, "MISSING_TARGET");
+          if (err.exitCode !== 3) throw err;
+          diagnostics.push({
+            ...diag(err.code, "error", `友链头像无法使用：${err.message}`),
+            location: {
+              kind: "source",
+              path: relative(root, file),
+              line,
+              column: 1,
+              assetRoot: null,
+              pointer: null,
+            },
+          });
+        }
+      }
+      check.friendCount = plan.friends.length;
+    }
     const selected = new Map<string, string>();
     const notePaths = new Map<string, string>();
     for (const e of [
@@ -453,6 +488,13 @@ export async function analyze(
       : check.passedChecks
     ).push("references");
     check.complete = plan.complete = true;
+    const nonempty = !!(
+      plan.articles.length ||
+      plan.pages.length ||
+      plan.profile ||
+      plan.friends.length
+    );
+    if (!nonempty) diagnostics.push(diag("EMPTY_SELECTION", "warning"));
     check.buildable = plan.buildable = nonempty && !check.failedChecks.length;
   } catch (e) {
     const err = failure(e);
@@ -467,5 +509,5 @@ export async function analyze(
       a.assetRoot - b.assetRoot ||
       (a.path < b.path ? -1 : a.path > b.path ? 1 : 0),
   );
-  return { plan, check, diagnostics, documents, assets };
+  return { plan, check, diagnostics, documents, assets, friendAssets };
 }

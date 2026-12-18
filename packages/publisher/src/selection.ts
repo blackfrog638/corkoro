@@ -7,6 +7,7 @@ import {
   sourceSchema,
   slugSchema,
   routeKey,
+  siteSources,
   type Config,
 } from "../../content-contract/src/index.js";
 import { cancelled, Failure } from "./errors.js";
@@ -80,7 +81,9 @@ export async function syncSelection(
   const excluded = new Set([
     filename,
     ...(await Promise.all(
-      config.site.pages.map((p) => canonical(path.resolve(base, p.source))),
+      siteSources(config.site).map((p) =>
+        canonical(path.resolve(base, p.source)),
+      ),
     )),
   ]);
   const sources: string[] = [];

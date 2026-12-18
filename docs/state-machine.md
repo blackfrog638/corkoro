@@ -164,4 +164,4 @@ node tools/verification/cli-state-machine.mjs
 
 2026-11-14 更新：完整 build CLI 已实现，具体参数、快照交接和单指针恢复见决策 0012 与 cli-protocol.md 的 build 扩展。以上有限模型不含该实现，不扩大形式化证明范围。
 
-`content sync` 是显式写配置的扩展操作。事务锁内检查版本和源目录，完成全部扫描后一次提交。缺少属性按未选处理，停用保留身份。格式错误中止整批，未知结果先重读。见[决策 0020](decisions/0020-property-selection.md)。
+`content sync` 是显式写配置的扩展操作。事务锁内检查版本和源目录，跳过独立友链表和站点页，完成全部扫描后一次提交。独立友链表的配置引用授权表格数据及其本地头像，不授权发布整份源文件。缺少属性按未选处理，停用保留身份。格式错误中止整批，未知结果先重读。见[决策 0020](decisions/0020-property-selection.md)。

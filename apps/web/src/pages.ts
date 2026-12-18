@@ -154,7 +154,12 @@ export function renderPages(bundle: ContentBundle) {
       html: layout(
         "友链",
         "/friends/",
-        (template.friends ?? friendList)(site.friends),
+        (template.friends ?? friendList)(
+          site.friends.map(({ avatar, ...item }) => ({
+            ...item,
+            avatarUrl: avatar ? local("/assets/" + avatar) : undefined,
+          })),
+        ),
       ),
     });
   for (const i of indexes)

@@ -118,7 +118,13 @@ test("private edits don't schedule scans, selected body edits invalidate reviews
     vault: root,
     key: "selected",
     filename: path.join(root, "config.json"),
-    config: { site: { pages: [], taxonomy: { slug: "slug" } } },
+    config: {
+      site: {
+        pages: [],
+        friends: { source: "./友链.md" },
+        taxonomy: { slug: "slug" },
+      },
+    },
   };
   view.session.selection = {
     sources: ["private.md", "public.md"],
@@ -138,6 +144,9 @@ test("private edits don't schedule scans, selected body edits invalidate reviews
     view.metadataChanged("private.md", {});
   }
   assert.ok(view.session.comparison);
+  view.fileEdited("友链.md");
+  assert.equal(view.session.comparison, undefined);
+  view.session.comparison = {};
   view.message = "检查完成，可以构建。";
   view.fileEdited("public.md");
   assert.equal(view.message, "");

@@ -5,6 +5,7 @@ import {
   configSchema,
   isExcludedName,
   parseJson,
+  siteSources,
   type Config,
 } from "../../content-contract/src/index.js";
 import { Failure, failure } from "./errors.js";
@@ -104,20 +105,27 @@ export async function loadConfig(
         .map((i) => `${i.path.join(".")}: ${i.message}`)
         .join("; "),
     );
-  const config = checked.data,
-    base = path.dirname(p),
+  const config = checked.data;
+  checkSourcePaths(config, p);
+  return { config, bytes, version: hash(bytes) };
+}
+export function checkSourcePaths(config: Config, p: string) {
+  const base = path.dirname(p),
     seen = new Set<string>();
   for (const name of [
     ...config.publication.entries.map((e) =>
       path.resolve(base, config.source.root, e.source),
     ),
-    ...config.site.pages.map((e) => path.resolve(base, e.source)),
+    ...siteSources(config.site).map((e) => path.resolve(base, e.source)),
   ]) {
     if (seen.has(name))
-      throw new Failure("INVALID_CONFIG", 2, "Duplicate article/page source");
+      throw new Failure(
+        "INVALID_CONFIG",
+        2,
+        "Duplicate article or site source",
+      );
     seen.add(name);
   }
-  return { config, bytes, version: hash(bytes) };
 }
 export async function regularSource(p: string, root: string): Promise<string> {
   if (forbidden(p)) throw new Failure("PATH_OUT_OF_SCOPE", 3);
@@ -169,7 +177,7 @@ export async function validatePaths(
       source: path.resolve(root, e.source),
       publish: e.publish,
     })),
-    ...c.site.pages.map((e) => ({
+    ...siteSources(c.site).map((e) => ({
       source: path.resolve(base, e.source),
       publish: e.publish,
     })),

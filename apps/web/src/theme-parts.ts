@@ -39,4 +39,4 @@ export function reading(doc: DocumentView) {
 }
 
 export const friendList: NonNullable<ThemeV1["friends"]> = (items) =>
-  `<div class="reading"><p class="eyebrow">友链</p><h1>在别处相遇</h1><ul class="friend-list">${items.map((f) => `<li><h2><a href="${e(f.url)}">${e(f.name)}</a></h2>${f.description ? `<p>${e(f.description)}</p>` : ""}</li>`).join("")}</ul></div>`;
+  `<div class="reading"><p class="eyebrow">友链</p><h1>在别处相遇</h1><ul class="friend-list">${items.map((f) => `<li>${f.avatarUrl ? `<img class="friend-avatar" width="52" height="52" loading="lazy" alt="" src="${e(f.avatarUrl)}">` : `<span class="friend-avatar" aria-hidden="true">${e(Array.from(f.name.trim())[0]!)}</span>`}<div><h2><a href="${e(f.url)}">${e(f.name)}</a></h2>${f.description ? `<p>${e(f.description)}</p>` : ""}</div></li>`).join("")}</ul></div>`;
