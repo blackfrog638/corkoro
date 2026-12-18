@@ -73,6 +73,21 @@ test("RSS follows the public article identity, site address and article selectio
   );
   const guid = '<guid isPermaLink="false">entry</guid>';
   assert.ok(feed.includes(guid));
+  assert.doesNotMatch(feed, /<pubDate>/);
+  assert.ok(
+    feed.includes(
+      "<description>正文 &amp;lt;script&amp;gt;不是代码&amp;lt;/script&amp;gt;</description>",
+    ),
+  );
+  article.details = { date: "2026-12-18", summary: "摘要 & <标签>" };
+  const dated = renderRss(bundle);
+  assert.ok(dated.includes("<pubDate>Fri, 18 Dec 2026 00:00:00 GMT</pubDate>"));
+  assert.ok(
+    dated.includes(
+      "<description>摘要 &amp;amp; &amp;lt;标签&amp;gt;</description>",
+    ),
+  );
+  assert.doesNotMatch(dated, /正文/);
   article.route = "/renamed/";
   assert.ok(renderRss(bundle).includes(guid));
   assert.doesNotMatch(renderRss(sample({ article: false })), /<item>/);
@@ -412,4 +427,26 @@ test("both themes support pages, friends or profiles without articles", () => {
     assert.doesNotMatch(empty[0].html, /pagefind-input placeholder/);
     assert.match(empty[0].html, /简介/);
   }
+});
+
+test("Dawn offers public subscription links and a local XML fallback", () => {
+  const bundle = sample();
+  assert.doesNotMatch(renderPages(bundle)[0].html, /id="rss-dialog"/);
+  bundle.manifest.theme = { name: "dawn", settings: {} };
+  const url = "https://example.org/blog/feed/rss.xml";
+  for (const { html } of renderPages(bundle)) {
+    assert.ok(html.includes('id="rss-open" href="/blog/feed/rss.xml"'));
+    assert.ok(html.includes(`readonly value="${url}"`));
+    assert.ok(html.includes('href="/blog/feed/rss.xml">查看原始 XML'));
+    for (const prefix of [
+      "https://feedly.com/i/subscription/feed/",
+      "https://www.inoreader.com/feed/",
+    ])
+      assert.ok(html.includes(prefix + encodeURIComponent(url)));
+  }
+  delete bundle.manifest.site.address;
+  assert.doesNotMatch(
+    renderPages(bundle)[0].html,
+    /id="rss-dialog"|feedly.com|inoreader.com/,
+  );
 });

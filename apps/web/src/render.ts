@@ -23,6 +23,19 @@ export function plainText(node: ContentNode): string {
   return node.type === "image" ? node.alt : " ";
 }
 
+export function excerpt(body: ContentNode) {
+  const paragraph =
+    "children" in body &&
+    body.children.find(
+      (n) =>
+        n.type === "paragraph" &&
+        n.children.some((x) => x.type !== "image" && plainText(x).trim()),
+    );
+  if (!paragraph) return "";
+  const chars = Array.from(plainText(paragraph).replace(/\s+/g, " ").trim());
+  return chars.slice(0, 140).join("") + (chars.length > 140 ? "…" : "");
+}
+
 // The title and cover belong to the article header. Only collapse a repeated
 // plain title immediately following it or a standalone cover at either edge.
 export function documentParts(

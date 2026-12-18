@@ -1405,3 +1405,73 @@ html:has(.image-viewer[open]) {
     text-wrap: pretty;
   }
 }
+#rss-dialog {
+  width: min(26rem, 92vw);
+  padding: 0;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: 16px;
+  box-shadow: 0 18px 60px #19162630;
+  font-size: 0.95rem;
+  overscroll-behavior: contain;
+}
+#rss-dialog::backdrop {
+  background: rgb(24 21 34 / 36%);
+  backdrop-filter: blur(5px);
+}
+#rss-dialog form {
+  padding: clamp(18px, 5vw, 30px);
+}
+#rss-title {
+  font: 1.6rem/1.5 var(--serif);
+  margin: 0;
+}
+#rss-dialog p,
+#rss-dialog output,
+#rss-dialog a:last-child {
+  color: var(--muted);
+}
+#rss-dialog button {
+  cursor: pointer;
+  border: 0;
+  min-height: 44px;
+}
+#rss-dialog .rss-close {
+  float: right;
+  margin: -5px -10px 0 0;
+  width: 44px;
+  font-size: 1.5rem;
+  background: transparent;
+}
+#rss-dialog input,
+.rss-copy {
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 8px;
+}
+#rss-dialog input {
+  background: transparent;
+  border: 1px solid var(--rule);
+  font-size: 1rem;
+}
+#rss-dialog .rss-copy {
+  margin-top: 10px;
+  background: var(--ink);
+  color: var(--paper);
+}
+#rss-dialog output {
+  display: block;
+  text-align: center;
+  font-size: 0.85rem;
+  min-height: 1.65em;
+}
+#rss-dialog a {
+  display: block;
+  padding-block: 10px;
+  border-top: 1px solid var(--rule);
+  text-decoration: none;
+}
+#rss-dialog a:hover {
+  text-decoration: underline;
+}

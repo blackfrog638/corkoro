@@ -8,6 +8,7 @@ import { categoryMark } from "./category-mark.js";
 import { imageViewer } from "./image-viewer.js";
 
 export default {
+  subscriptionDialog: true,
   listOnlySummary: true,
   categoryMark,
   header: ({ colorMode, palette }, route) => {

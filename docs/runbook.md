@@ -82,7 +82,9 @@ pnpm --silent corkoro build --config "tests/fixtures/vault/网站/pages-only.con
 
 可在配置 site 内添加 `"address": { "origin": "https://example.org", "base": "/blog/" }`。origin 不带尾斜线，base 必须带首尾斜线；根站点使用 `/`。check 会校验格式，构建会使用配置的地址生成链接。没有指定时按根路径生成，构建本身不会部署。详见 [ADR 0010](decisions/0010-site-address-and-theme-boundaries.md)和[任务拆解](site-implementation-plan.md)。
 
-配置 `site.address` 后重新构建，可在站点页脚点击「RSS 订阅」，复制链接到订阅阅读器。以上述地址为例，订阅网址为 `https://example.org/blog/feed/rss.xml`。每篇已选文章提供标题、完整网址和稳定 ID。撤回文章并重新构建、发布后，线上订阅源会移除对应条目；阅读器可能保留已下载的文章。只有页面或资料的站点会生成空频道。省略地址时，本地站点隐藏订阅入口。
+配置 `site.address` 后重新构建，可在站点页脚点击「RSS 订阅」，复制链接到订阅阅读器。以上述地址为例，订阅网址为 `https://example.org/blog/feed/rss.xml`。Dawn 主题弹窗可复制配置的公开订阅地址、跳转到 Feedly 或 Inoreader，或查看当前站点的原始 XML。禁用脚本时直接打开 XML。
+
+各主题的 RSS 都提供已选文章的标题、完整网址和稳定 ID。摘要沿用首页规则，优先使用文章简介，否则摘取首个含文字的正文段落，最多 140 字。已映射且填写的文章日期按当天 UTC 零点写入 pubDate，缺省时省略。撤回文章并重新构建、发布后，线上订阅源会移除对应条目；阅读器可能保留已下载的文章。只有页面或资料的站点会生成空频道。省略地址时，本地站点隐藏订阅入口。
 
 ## 本地 CLI
 
