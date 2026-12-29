@@ -5,6 +5,7 @@ import type {
 } from "../../../packages/api-contract/src/comments.js";
 import { articleAnnotations } from "./comment-annotations.js";
 import {
+  type InlineDraft,
   startLogin,
   fetchOptions,
   readSession,
@@ -42,6 +43,11 @@ async function setup(root: HTMLElement) {
   const listStatus = root.querySelector<HTMLElement>("[data-list-status]")!;
   const more = root.querySelector<HTMLButtonElement>("[data-more]")!;
   const form = root.querySelector("form")!;
+  const slot = form.parentElement!;
+  const heading = form.querySelector("h3")!;
+  const dialog = root.querySelector("dialog")!;
+  const dismiss = form.querySelector<HTMLButtonElement>("[data-dismiss]")!;
+  const result = root.querySelector<HTMLElement>(".annotation-result")!;
   const submit = form.querySelector<HTMLButtonElement>(
     'button[type="submit"]',
   )!;
@@ -75,6 +81,9 @@ async function setup(root: HTMLElement) {
   let parent: Parent | undefined;
   let annotation: Annotation | undefined;
   let annotations: ReturnType<typeof articleAnnotations>;
+  let editor: { inline: InlineDraft; close: () => void } | undefined;
+  const drafts = new Map<string, { body: string; anonymous: boolean }>();
+  let feedbackTimer: number;
   let token = readSession(api);
   let clientId: string | undefined;
   let after = 0;
@@ -83,6 +92,8 @@ async function setup(root: HTMLElement) {
   function setTarget(item?: Parent, selected?: Annotation) {
     parent = item && { id: item.id, displayName: item.displayName };
     annotation = item ? undefined : selected;
+    heading.textContent = item ? "写回复" : annotation ? "写批注" : "写评论";
+    dismiss.hidden = !annotation;
     excerpt.hidden = !annotation;
     excerpt.querySelector("span")!.textContent = annotation?.quote ?? "";
     banner.hidden = !item;
@@ -95,21 +106,71 @@ async function setup(root: HTMLElement) {
         ? "提交批注"
         : "提交评论";
   }
-  function edit(item?: Parent, selected?: Annotation) {
+  function edit(item?: Parent) {
     if (submit.disabled) return;
-    setTarget(item, selected);
+    setTarget(item);
     status.textContent = "";
-    if (item || selected) body.scrollIntoView({ block: "center" });
+    if (item) body.scrollIntoView({ block: "center" });
     body.focus({ preventScroll: true });
   }
-  for (const panel of [banner, excerpt])
-    panel.querySelector("button")!.addEventListener("click", () => edit());
+  banner.querySelector("button")!.addEventListener("click", () => edit());
+
+  function openAnnotation(selected: Annotation, returning = false) {
+    if (!annotations || editor || submit.disabled) return;
+    const inline = { body: body.value, parent, anonymous: anonymous.checked };
+    result.textContent = status.textContent = "";
+    picker.open = false;
+    // Preserve the page height, even when the article fits in one screen.
+    slot.style.minHeight = slot.offsetHeight + "px";
+    dialog.append(form);
+    setTarget(undefined, selected);
+    const saved = drafts.get(JSON.stringify(selected));
+    body.value = saved?.body ?? "";
+    anonymous.checked = saved?.anonymous ?? inline.anonymous;
+    updateAuthor();
+    body.autofocus = true;
+    editor = { inline, close: annotations.openEditor(selected, returning) };
+    body.autofocus = false;
+    body.focus({ preventScroll: true });
+  }
+  function closeAnnotation(sent = false) {
+    if (!editor || (!sent && submit.disabled && !closed)) return;
+    const key = JSON.stringify(annotation);
+    if (!sent && body.value)
+      drafts.set(key, { body: body.value, anonymous: anonymous.checked });
+    else drafts.delete(key);
+    const { inline, close } = editor;
+    close();
+    editor = undefined;
+    picker.open = false;
+    slot.append(form);
+    slot.style.minHeight = "";
+    body.value = inline.body;
+    anonymous.checked = inline.anonymous;
+    updateAuthor();
+    setTarget(closed ? undefined : inline.parent);
+    status.textContent = closed ? "这篇文章的评论区已关闭。" : "";
+    if (sent) {
+      result.textContent = "批注已提交，审核通过后公开。";
+      clearTimeout(feedbackTimer);
+      feedbackTimer = window.setTimeout(() => (result.textContent = ""), 4000);
+    }
+  }
+  dismiss.addEventListener("click", () => closeAnnotation());
+  dialog.addEventListener("cancel", (event) => {
+    event.preventDefault();
+    if (picker.open) closePicker();
+    else closeAnnotation();
+  });
+  dialog.addEventListener("click", (event) => {
+    if (event.target === dialog) closeAnnotation();
+  });
 
   function updatePreview() {
     const selected = choices.find((choice) => choice.checked)!;
     summary.setAttribute(
       "aria-label",
-      "换头像，当前为" + selected.getAttribute("aria-label"),
+      "选择头像，当前为" + selected.getAttribute("aria-label"),
     );
     const source = selected.nextElementSibling!;
     const image = source.querySelector("img");
@@ -187,6 +248,7 @@ async function setup(root: HTMLElement) {
         const res = await fetch(new URL("/auth/github", api), {
           ...fetchOptions,
           method: "DELETE",
+          signal: AbortSignal.timeout(15000),
           headers: headers(),
         });
         if (!res.ok) throw new Error();
@@ -199,6 +261,7 @@ async function setup(root: HTMLElement) {
           body: body.value,
           parent,
           annotation,
+          inline: editor?.inline,
           avatar: choices.find((c) => c.checked)?.value ?? "",
         });
       }
@@ -223,7 +286,7 @@ async function setup(root: HTMLElement) {
       return;
     }
     anonymous.disabled = submit.disabled = auth.disabled = true;
-    setTarget();
+    if (!editor) setTarget();
     status.textContent =
       "这篇文章的评论区已关闭。你可以复制留在输入框里的文字。";
   }
@@ -303,20 +366,11 @@ async function setup(root: HTMLElement) {
       if (closed) return;
       if (!Array.isArray(comments)) throw new Error();
       if (form.hidden) {
-        annotations ??= articleAnnotations(root, (selected) =>
-          edit(undefined, selected),
-        );
+        annotations ??= articleAnnotations(root, openAnnotation);
         clientId = githubClientId;
         const returned = returnedDraft(api);
-        if (returned) {
-          const { draft, error } = returned;
-          name.value = draft.displayName;
-          email.value = draft.email ?? "";
-          body.value = draft.body;
-          setTarget(draft.parent, draft.annotation);
-          status.textContent = error ?? "";
-        }
-        if (token && !viewer) status.textContent = "登录已过期，请重新登录。";
+        const expired = token && !viewer;
+        if (returned) name.value = returned.draft.displayName;
         setIdentity(viewer);
         const choice = choices.find(
           (c) => c.value === returned?.draft.avatar && !c.disabled,
@@ -325,6 +379,22 @@ async function setup(root: HTMLElement) {
           choice.checked = true;
           updatePreview();
         }
+        if (returned) {
+          const { draft, error } = returned;
+          email.value = draft.email ?? "";
+          if (draft.annotation && annotations) {
+            form.hidden = false;
+            body.value = draft.inline?.body ?? "";
+            setTarget(draft.inline?.parent);
+            anonymous.checked = !!draft.inline?.anonymous;
+            openAnnotation(draft.annotation, true);
+            anonymous.checked = false;
+            updateAuthor();
+          } else setTarget(draft.parent);
+          body.value = draft.body;
+          status.textContent = error ?? "";
+        }
+        if (expired) status.textContent = "登录已过期，请重新登录。";
       }
       for (const item of comments) {
         if (
@@ -385,6 +455,7 @@ async function setup(root: HTMLElement) {
       const res = await fetch(endpoint, {
         ...fetchOptions,
         method: "POST",
+        signal: AbortSignal.timeout(15000),
         headers: {
           "Content-Type": "application/json",
           ...(anonymous.checked ? {} : headers()),
@@ -399,9 +470,12 @@ async function setup(root: HTMLElement) {
       });
       if (res.status === 202) {
         body.value = "";
-        if (!anonymous.checked) email.value = "";
-        setTarget();
-        status.textContent = "已提交，审核通过后会显示在这里。";
+        if (editor) closeAnnotation(true);
+        else {
+          if (!anonymous.checked) email.value = "";
+          setTarget();
+          status.textContent = "已提交，审核通过后会显示在这里。";
+        }
       } else if (res.status === 404) {
         closeComments();
         status.textContent =

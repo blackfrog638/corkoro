@@ -5,6 +5,7 @@ import {
   digestJson,
 } from "../../dist/packages/content-contract/src/bundle.js";
 import { renderPages } from "../../dist/apps/web/src/pages.js";
+import { editorPosition } from "../../dist/apps/web/src/comment-annotations.js";
 import { renderRss } from "../../dist/apps/web/src/rss.js";
 import {
   themeSchema,
@@ -269,9 +270,18 @@ test("comments are opt-in and mount only on article routes", () => {
   );
   assert.match(
     article.html,
-    /<fieldset class="comment-author">[\s\S]*name="displayName"[\s\S]*name="email"[\s\S]*<\/fieldset>\s*<div class="comment-editor">/,
+    /<ol><\/ol>[\s\S]*<h3 id="comment-heading">写评论<\/h3>[\s\S]*<fieldset class="comment-author">[\s\S]*name="displayName"[\s\S]*name="email"[\s\S]*<\/fieldset>[\s\S]*<textarea [\s\S]*comment-actions[\s\S]*data-anonymous/,
   );
-  assert.match(article.html, /邮箱 .*选填，仅供联系，不公开/);
+  assert.match(article.html, /邮箱（选填，仅供联系，不公开）/);
+  assert.doesNotMatch(
+    article.html,
+    /换头像|选中正文可写批注|data-annotation-hint/,
+  );
+  assert.match(article.html, /<summary title="选择头像">/);
+  assert.match(
+    article.html,
+    /<dialog class="annotation-dialog" aria-labelledby="comment-heading"/,
+  );
   assert.match(
     article.html,
     /<input type="email" name="email" maxlength="254" autocomplete="email"/,
@@ -299,6 +309,29 @@ test("comments are opt-in and mount only on article routes", () => {
       /comment-client.js|#comments |写批注|data-annotation-limit/,
     );
   assert.throws(() => sample({ commentsOrigin: "http://example.org" }));
+});
+
+test("the annotation editor follows the selection and the visible viewport", () => {
+  const screen = { width: 1600, height: 800, top: 0, compact: false };
+  const size = { width: 384, height: 320 };
+  const rect = { top: 240, bottom: 265, left: 420, right: 600 };
+  const right = editorPosition(screen, size, 1150, rect);
+  assert.ok(right.x > 1150 && right.x + size.width < screen.width);
+  assert.ok(right.y <= rect.top && right.y + size.height > rect.bottom);
+
+  const narrow = { ...screen, width: 900 };
+  const left = editorPosition(narrow, size, 830, rect);
+  assert.ok(left.x > 0 && left.x + size.width < rect.left);
+  const wide = { ...rect, left: 120, right: 800 };
+  assert.ok(editorPosition(narrow, size, 830, wide).y > wide.bottom);
+  const low = { ...wide, top: 690, bottom: 750 };
+  const above = editorPosition(narrow, size, 830, low);
+  assert.ok(above.y > 0 && above.y + size.height < low.top);
+
+  const phone = { width: 384, height: 370, top: 42, compact: true };
+  const sheet = editorPosition(phone, size, 364, rect);
+  assert.equal(sheet.x, 0);
+  assert.equal(sheet.y + size.height, phone.top + phone.height);
 });
 
 test("all registered templates implement the current API and strict theme settings", () => {

@@ -6,13 +6,19 @@ const redirectUri = new URL("assets/comment-login.html", import.meta.url).href;
 const namespace = (api: string) => "corkoro:comments:" + api;
 export const fetchOptions = { credentials: "omit", redirect: "error" } as const;
 
+export interface InlineDraft {
+  body: string;
+  parent?: { id: number; displayName: string };
+  anonymous: boolean;
+}
 interface Draft {
   body: string;
   displayName: string;
   email: string;
   avatar: string;
-  parent?: { id: number; displayName: string };
+  parent?: InlineDraft["parent"];
   annotation?: Annotation;
+  inline?: InlineDraft;
 }
 interface Attempt {
   state: string;
@@ -102,7 +108,7 @@ async function finishLogin(api: string) {
   sessionStorage.removeItem(key + ":login");
   const target = new URL(attempt.path, location.origin);
   if (target.origin !== location.origin) throw new Error();
-  target.hash = "comments";
+  if (!attempt.draft.annotation) target.hash = "comments";
   let error: string | undefined;
   const code = query.get("code");
   if (!code || query.getAll("code").length !== 1 || query.has("error"))

@@ -44,6 +44,36 @@ function position(panel: HTMLElement, rect: DOMRect, preferBelow = false) {
   panel.style.top = Math.max(8, Math.min(top, bottom)) + "px";
 }
 
+export function editorPosition(
+  viewport: { width: number; height: number; top: number; compact: boolean },
+  size: { width: number; height: number },
+  articleRight: number,
+  rect?: Pick<DOMRect, "left" | "right" | "top" | "bottom">,
+) {
+  const { width, height, top } = viewport;
+  const bottom = top + height;
+  const center = (width - size.width) / 2;
+  if (viewport.compact) return { x: center, y: bottom - size.height };
+  if (!rect) return { x: center, y: top + (height - size.height) / 2 };
+
+  const right = width - size.width - 12;
+  let x: number;
+  let y = rect.top - 12;
+  if (rect.right + 16 <= right) {
+    x = Math.min(right, articleRight + 20);
+  } else if (rect.left >= size.width + 28) {
+    x = rect.left - size.width - 16;
+  } else {
+    x = Math.max(12, Math.min(rect.left, right));
+    const below = bottom - rect.bottom;
+    y =
+      below >= size.height + 24 || below >= rect.top - top
+        ? rect.bottom + 12
+        : rect.top - size.height - 12;
+  }
+  return { x, y: Math.max(top + 12, Math.min(y, bottom - size.height - 12)) };
+}
+
 export function articleAnnotations(
   root: HTMLElement,
   pick: (annotation: Annotation) => void,
@@ -65,8 +95,7 @@ export function articleAnnotations(
   const marker = root
     .querySelector<HTMLTemplateElement>("[data-annotation-marker]")!
     .content.querySelector("button")!;
-  const hint = root.querySelector<HTMLElement>("[data-annotation-hint]")!;
-  hint.hidden = false;
+  const editor = root.querySelector("dialog")!;
   // A fixed control inside a theme's comment container can be clipped.
   root.before(tools);
   const events = new AbortController();
@@ -87,6 +116,7 @@ export function articleAnnotations(
   }
   function update() {
     hide();
+    if (editor.open) return;
     const current = window.getSelection();
     if (!current || current.rangeCount !== 1 || current.isCollapsed) return;
     const range = current.getRangeAt(0);
@@ -143,6 +173,48 @@ export function articleAnnotations(
   });
   update();
 
+  // Keep the original DOM intact while the dialog takes focus from the selection.
+  function openEditor({ block, start, quote }: Annotation, returning: boolean) {
+    const el = blocks[block];
+    const range = el && textRange(el, start, quote);
+    if (el && range && returning) el.scrollIntoView({ block: "center" });
+    if (range && marks)
+      CSS.highlights.set("annotation-draft", new Highlight(range));
+
+    const viewport = window.visualViewport;
+    function place() {
+      const top = viewport?.offsetTop ?? 0;
+      const height = viewport?.height ?? innerHeight;
+      const compact = matchMedia("(max-width: 40rem)").matches;
+      editor.style.maxHeight = Math.max(0, height - 24) + "px";
+      const { x, y } = editorPosition(
+        { width: document.documentElement.clientWidth, height, top, compact },
+        editor.getBoundingClientRect(),
+        article!.getBoundingClientRect().right,
+        range?.getBoundingClientRect(),
+      );
+      editor.style.left = x + "px";
+      editor.style.top = y + "px";
+    }
+    editor.showModal();
+    place();
+    const observer = new ResizeObserver(place);
+    observer.observe(editor);
+    window.addEventListener("resize", place);
+    document.addEventListener("scroll", place, true);
+    viewport?.addEventListener("resize", place);
+    viewport?.addEventListener("scroll", place);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", place);
+      document.removeEventListener("scroll", place, true);
+      viewport?.removeEventListener("resize", place);
+      viewport?.removeEventListener("scroll", place);
+      if (marks) CSS.highlights.delete("annotation-draft");
+      editor.close();
+    };
+  }
+
   const groups = new Map<
     HTMLElement,
     { button: HTMLButtonElement; items: PublicComment[] }
@@ -192,6 +264,7 @@ export function articleAnnotations(
   }
 
   return {
+    openEditor,
     reference(item: PublicComment) {
       const { block, start, quote } = item.annotation!;
       const el = blocks[block];
@@ -228,7 +301,6 @@ export function articleAnnotations(
       events.abort();
       tools.remove();
       panel.remove();
-      hint.hidden = true;
       for (const { button } of groups.values()) button.remove();
       if (marks) {
         CSS.highlights.delete("annotations");

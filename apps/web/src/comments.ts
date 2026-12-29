@@ -65,40 +65,43 @@ export function commentSection(api: string, id: string, script: string) {
     <template data-reply-button><button type="button" class="minor">${replyIcon}回复</button></template>
     <p aria-live="polite" data-list-status>正在加载评论…</p>
     <ol></ol><button type="button" data-more hidden>加载更多</button>
-    <form hidden>
-      <small data-annotation-hint hidden>选中正文可写批注，限同段 ${annotationLimit} 字内。</small>
-      <label class="anonymous-option"><input type="checkbox" data-anonymous autocomplete="off">匿名评论</label>
-      <small data-anonymous-note hidden>将显示为「匿名」，本次提交不附带昵称、邮箱、头像或 GitHub 账号。</small>
-      <fieldset class="comment-author">
-        <legend>评论身份</legend>
+    <div class="comment-compose">
+      <form hidden aria-labelledby="comment-heading">
         <div class="comment-row">
+          <h3 id="comment-heading">写评论</h3>
+          <small>审核通过后公开</small>
+          <button type="button" class="minor" data-dismiss aria-label="取消批注" hidden>${icon("M6 6 18 18M6 18 18 6")}</button>
+        </div>
+        <div id="annotation-excerpt" data-annotation hidden><span></span></div>
+        <div data-reply hidden>${replyIcon}<span></span><button type="button" class="minor">取消回复</button></div>
+        <fieldset class="comment-author">
+          <legend>评论身份</legend>
           <details class="portrait-picker">
-            <summary><span class="portrait" data-preview aria-hidden="true"></span>换头像${icon("m6 9 6 6 6-6")}</summary>
+            <summary title="选择头像"><span class="portrait" data-preview aria-hidden="true"></span>${icon("m6 9 6 6 6-6")}</summary>
             <fieldset><legend>选择头像</legend><div class="portraits">
               <label hidden title="GitHub 头像"><input type="radio" name="avatar" value="github" aria-label="GitHub 头像" disabled><span class="portrait"></span></label>
               <label title="显示名首字"><input type="radio" name="avatar" value="" aria-label="显示名首字" checked><span class="portrait">访</span></label>
               ${presets}
             </div></fieldset>
           </details>
+          <div class="comment-identity">
+            <label class="guest"><span>昵称</span><input name="displayName" maxlength="80" required autocomplete="nickname" placeholder="你的昵称"></label>
+            <div data-account hidden><strong></strong></div>
+            <label><span>邮箱（选填，仅供联系，不公开）</span><input type="email" name="email" maxlength="254" autocomplete="email" placeholder="邮箱 · 选填，不公开" title="仅供联系，不公开"></label>
+          </div>
           <button type="button" data-auth hidden>${githubIcon}<span>GitHub 登录</span></button>
-        </div>
-        <div class="comment-identity">
-          <label class="guest">显示名<input name="displayName" maxlength="80" required autocomplete="nickname" placeholder="你的昵称"></label>
-          <div data-account hidden>GitHub 账号<strong></strong></div>
-          <label><span>邮箱 <small>选填，仅供联系，不公开</small></span><input type="email" name="email" maxlength="254" autocomplete="email" placeholder="name@example.com"></label>
-        </div>
-      </fieldset>
-      <div class="comment-editor">
-        <div data-reply hidden>${replyIcon}<span></span><button type="button" class="minor">取消回复</button></div>
-        <div data-annotation hidden><div class="comment-row"><small>批注</small><button type="button" class="minor">取消批注</button></div><span></span></div>
+        </fieldset>
+        <small data-anonymous-note hidden>本次留言不附带昵称、邮箱、头像或 GitHub 账号。</small>
         <textarea name="body" aria-label="留言" maxlength="4000" required rows="3" placeholder="写下你的想法…"></textarea>
-      </div>
-      <div class="comment-row comment-actions">
-        <small>${icon("M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l3 2")}审核通过后公开</small>
-        <button type="submit">${icon("M21 3 3 10l8 3 3 8 7-18ZM11 13 21 3")}<span>提交评论</span></button>
-      </div>
-      <p role="status"></p>
-    </form>
+        <div class="comment-row comment-actions">
+          <label class="anonymous-option"><input type="checkbox" data-anonymous autocomplete="off">匿名评论</label>
+          <button type="submit">${icon("M21 3 3 10l8 3 3 8 7-18ZM11 13 21 3")}<span>提交评论</span></button>
+        </div>
+        <p role="status"></p>
+      </form>
+    </div>
+    <dialog class="annotation-dialog" aria-labelledby="comment-heading" aria-describedby="annotation-excerpt"></dialog>
+    <p role="status" class="annotation-result"></p>
     <noscript>请启用 JavaScript 查看评论。</noscript>
   </section><script type="module" src="${e(script)}"></script>`;
 }
