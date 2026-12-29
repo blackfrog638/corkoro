@@ -1,4 +1,8 @@
-import { avatarPreset } from "../../../packages/api-contract/src/comments.js";
+import {
+  annotationLimit,
+  annotationText,
+  avatarPreset,
+} from "../../../packages/api-contract/src/comments.js";
 import { escapeHtml as e } from "./render.js";
 
 // Presets are part of the page. Visitor input can only select one by name.
@@ -51,12 +55,18 @@ export function commentSection(api: string, id: string, script: string) {
       return `<label title="${title}"><input type="radio" name="avatar" value="${key}" aria-label="${title}"><span class="portrait"><svg viewBox="0 0 40 40" aria-hidden="true" fill="none" stroke="color-mix(in srgb, ${tone} 70%, currentColor)" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7"><path d="${path}"/></svg></span></label>`;
     })
     .join("");
-  return `<section id="comments" data-api="${e(api)}" data-id="${e(id)}">
+  return `<section id="comments" data-api="${e(api)}" data-id="${e(id)}" data-annotation-limit="${annotationLimit}">
     <h2>评论<span data-count></span></h2>
+    <div class="annotation-tools" data-text-pattern="${e(annotationText.source)}" hidden>
+      <button type="button">${icon("m4 16 12-12a2.8 2.8 0 0 1 4 4L8 20l-5 1 1-5ZM14 6l4 4")}写批注</button>
+      <span role="status"></span>
+    </div>
+    <template data-annotation-marker><button class="annotation-marker" type="button">${icon("M21 13a4 4 0 0 1-4 4H9l-5 4v-4a4 4 0 0 1-2-4V7a4 4 0 0 1 4-4h11a4 4 0 0 1 4 4Z")}</button></template>
     <template data-reply-button><button type="button" class="minor">${replyIcon}回复</button></template>
     <p aria-live="polite" data-list-status>正在加载评论…</p>
     <ol></ol><button type="button" data-more hidden>加载更多</button>
     <form hidden>
+      <small data-annotation-hint hidden>选中正文可写批注，限同段 ${annotationLimit} 字内。</small>
       <label class="anonymous-option"><input type="checkbox" data-anonymous autocomplete="off">匿名评论</label>
       <small data-anonymous-note hidden>将显示为「匿名」，本次提交不附带昵称、邮箱、头像或 GitHub 账号。</small>
       <fieldset class="comment-author">
@@ -80,6 +90,7 @@ export function commentSection(api: string, id: string, script: string) {
       </fieldset>
       <div class="comment-editor">
         <div data-reply hidden>${replyIcon}<span></span><button type="button" class="minor">取消回复</button></div>
+        <div data-annotation hidden><div class="comment-row"><small>批注</small><button type="button" class="minor">取消批注</button></div><span></span></div>
         <textarea name="body" aria-label="留言" maxlength="4000" required rows="3" placeholder="写下你的想法…"></textarea>
       </div>
       <div class="comment-row comment-actions">

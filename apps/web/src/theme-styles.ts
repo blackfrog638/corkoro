@@ -133,6 +133,28 @@ export const commentStyles = `
 #comments [data-reply]{margin:0 0 .35rem;color:var(--muted);font-size:.875rem;gap:.5rem;flex-wrap:nowrap}
 #comments [data-reply] span{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #comments [data-reply] button{flex:none}
+.annotation-tools,.annotation-panel,.annotation-marker{font:500 .875rem/1.55 system-ui,sans-serif;letter-spacing:normal;color:var(--ink)}
+.annotation-tools,.annotation-panel{position:fixed;z-index:6;inset:auto;margin:0;padding:0;max-width:calc(100vw - 16px);background:var(--paper);border:1px solid var(--line);border-radius:.6rem;box-shadow:0 4px 20px #16151c20;overflow-wrap:anywhere}
+.annotation-tools[hidden],.annotation-tools [hidden],.annotation-tools span:empty{display:none}
+.annotation-tools button,.annotation-tools span{display:flex;align-items:center;gap:.45rem;padding:.6rem .95rem;border:none;background:none;color:inherit;font:inherit}
+.annotation-tools button,.annotation-marker{cursor:pointer}
+.annotation-tools button:hover,.annotation-panel a:hover{background:var(--surface)}
+.annotation-tools .comment-icon,.annotation-marker .comment-icon{width:1.1em;height:1.1em;flex:none}
+.prose::highlight(annotations){text-decoration:underline dotted color-mix(in srgb,var(--link,var(--accent)) 65%,var(--ink))}
+.prose::highlight(annotation-focus){background-color:color-mix(in srgb,var(--link,var(--accent)) 27%,transparent)}
+.annotation-marker{display:inline-flex;align-items:center;gap:.22rem;vertical-align:middle;margin-inline-start:.35rem;padding:.32rem .45rem;line-height:1;background:none;color:var(--muted);border:0;border-radius:.5rem;font-size:.8rem;user-select:none}
+.annotation-marker:after{content:attr(data-count)}
+.annotation-marker:hover,.annotation-marker:focus-visible{background:var(--surface);color:var(--ink)}
+.annotation-panel{width:21rem;max-height:min(45vh,22rem);overscroll-behavior:contain}
+.annotation-panel a{display:grid;gap:.3rem;padding:.8rem 1rem;text-decoration:none;outline-offset:-3px}
+.annotation-panel a+a{border-top:1px solid var(--line)}
+.annotation-panel small{white-space:nowrap;text-overflow:ellipsis;overflow:hidden;color:var(--muted)}
+.annotation-panel span{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+#comments [data-annotation],#comments button.annotation-quote{display:block;border:0;border-inline-start:2px solid var(--comment-focus);border-radius:0;padding:.4rem .8rem;margin:.65rem 0;text-align:start;max-width:100%;color:var(--ink);background:color-mix(in srgb,var(--ink) 4%,transparent);font-size:.9rem;line-height:1.65;font-weight:400;overflow-wrap:anywhere}
+#comments [data-annotation] .comment-row{gap:.25rem}
+#comments form:has(:is([data-annotation],[data-reply]):not([hidden])) [data-annotation-hint]{display:none}
+#comments button.annotation-quote:before{content:"批注 ↗";font-size:.8rem;color:var(--comment-focus);margin-inline-end:.65rem;white-space:nowrap}
+#comments button.annotation-quote:hover{background:color-mix(in srgb,var(--ink) 8%,transparent)}
 #comments [role=status],#comments [data-list-status]{margin:0;color:var(--muted);font-size:.875rem}
 #comments .portrait{display:grid;place-items:center;width:2.75rem;height:2.75rem;overflow:hidden;border-radius:50%;border:1px solid var(--comment-rule);font-size:1rem;font-weight:500;color:var(--ink)}
 #comments .portrait :is(img,svg){display:block;width:100%;height:100%;object-fit:cover}

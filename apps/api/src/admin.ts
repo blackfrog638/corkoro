@@ -5,9 +5,12 @@ import {
   accessSummary,
   moderationCursor,
   moderationDecision,
-  publicComment,
 } from "../../../packages/api-contract/src/comments.js";
-import { commentsEnabled, type CommentDatabase } from "./comments.js";
+import {
+  commentsEnabled,
+  parseCommentRow,
+  type CommentDatabase,
+} from "./comments.js";
 
 interface AdminEnvironment {
   DB: CommentDatabase;
@@ -132,7 +135,7 @@ export default {
         )
           return reply(400, { error: "INVALID_PAGE" });
         const { results } = await env.DB.prepare(
-          "SELECT id, article_id AS articleId, display_name AS displayName, body, created_at AS createdAt FROM comments WHERE " +
+          "SELECT id, article_id AS articleId, display_name AS displayName, body, annotation, created_at AS createdAt FROM comments WHERE " +
             (queue.data === "pending"
               ? "status='pending'"
               : queue.data === "visible"
@@ -142,7 +145,7 @@ export default {
         )
           .bind(cursor.data)
           .all();
-        return reply(200, { comments: publicComment.array().parse(results) });
+        return reply(200, { comments: results.map(parseCommentRow) });
       }
       const match =
         /^\/admin\/comments\/([1-9]\d*)\/(approve|reject|hide|unhide)$/.exec(

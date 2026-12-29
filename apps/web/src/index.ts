@@ -243,7 +243,11 @@ export async function buildSite(
       await fs.writeFile(destination, rss);
     }
     if (bundle.manifest.site.commentsOrigin) {
-      for (const file of ["comment-client.js", "comment-auth.js"])
+      for (const file of [
+        "comment-client.js",
+        "comment-auth.js",
+        "comment-annotations.js",
+      ])
         await fs.copyFile(
           new URL(file, import.meta.url),
           path.join(project, "public", file),

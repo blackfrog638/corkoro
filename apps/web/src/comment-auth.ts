@@ -1,3 +1,5 @@
+import type { Annotation } from "../../../packages/api-contract/src/comments.js";
+
 // This module is also loaded by the static callback page. Its URL follows
 // the blog base path, including on project Pages sites.
 const redirectUri = new URL("assets/comment-login.html", import.meta.url).href;
@@ -10,6 +12,7 @@ interface Draft {
   email: string;
   avatar: string;
   parent?: { id: number; displayName: string };
+  annotation?: Annotation;
 }
 interface Attempt {
   state: string;

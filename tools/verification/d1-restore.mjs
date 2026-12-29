@@ -32,6 +32,7 @@ function inspect(path) {
         githubId: c.github_id,
         avatar: c.avatar,
       }),
+      ...("annotation" in c && { annotation: c.annotation }),
     }));
     if (JSON.stringify(visible) !== JSON.stringify(approved))
       throw new Error("visibility");

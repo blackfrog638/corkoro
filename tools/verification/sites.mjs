@@ -477,6 +477,11 @@ async function verifyThemeSwitch() {
     assert.ok(post.includes('data-id="fixture-first"'));
     assert.ok(post.includes('src="/notes/comment-client.js"'));
     assert.match(await read("comment-client.js"), /\.\/comment-auth\.js/);
+    assert.match(
+      await read("comment-client.js"),
+      /\.\/comment-annotations\.js/,
+    );
+    assert.match(await read("comment-annotations.js"), /selectionchange/);
     assert.match(await read("comment-auth.js"), /code_challenge/);
     assert.match(
       await read("assets/comment-login.html"),

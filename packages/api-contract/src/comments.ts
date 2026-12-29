@@ -2,6 +2,27 @@ import { z } from "zod";
 import { idSchema } from "../../content-contract/src/id.js";
 
 const id = z.number().int().positive();
+export const annotationLimit = 120;
+export const annotationText =
+  /^(?=.*[^\s\p{Cf}])[^\p{Cc}\p{Cs}\p{Zl}\p{Zp}\p{Bidi_Control}]+$/u;
+const annotation = z.strictObject({
+  quote: z
+    .string()
+    .refine(
+      (text) =>
+        text === text.trim() &&
+        annotationText.test(text) &&
+        Array.from(text).length <= annotationLimit,
+    ),
+  block: z.number().int().nonnegative(),
+  start: z.number().int().nonnegative(),
+});
+export type Annotation = z.infer<typeof annotation>;
+
+function singleTarget(item: { parentId?: number; annotation?: Annotation }) {
+  return item.parentId === undefined || item.annotation === undefined;
+}
+
 export const avatarPreset = z.enum([
   "leaf",
   "cat",
@@ -23,22 +44,29 @@ const message = z.strictObject({
   articleId: idSchema,
   body: z.string().trim().min(1).max(4000),
   parentId: id.optional(),
+  annotation: annotation.optional(),
   avatar: avatarPreset.optional(),
   email: z.email().max(254).optional(),
 });
-export const commentSubmission = message.extend({
-  displayName: z.string().trim().min(1).max(80),
-});
-export const githubSubmission = message.extend({
+export const commentSubmission = message
+  .extend({
+    displayName: z.string().trim().min(1).max(80),
+  })
+  .refine(singleTarget);
+const signedMessage = message.extend({
   avatar: z.union([avatarPreset, z.literal("github")]).optional(),
 });
+export const githubSubmission = signedMessage.refine(singleTarget);
 
-export const publicComment = githubSubmission.omit({ email: true }).extend({
-  id,
-  displayName: commentSubmission.shape.displayName,
-  githubId: id.optional(),
-  createdAt: z.iso.datetime(),
-});
+export const publicComment = signedMessage
+  .omit({ email: true })
+  .extend({
+    id,
+    displayName: commentSubmission.shape.displayName,
+    githubId: id.optional(),
+    createdAt: z.iso.datetime(),
+  })
+  .refine(singleTarget);
 export type PublicComment = z.infer<typeof publicComment>;
 export type GithubProfile = z.infer<typeof githubProfile>;
 

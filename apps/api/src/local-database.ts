@@ -8,6 +8,7 @@ export const migrationFiles = [
   "0003_visibility.sql",
   "0004_article_access.sql",
   "0005_comment_profiles_and_replies.sql",
+  "0006_comment_annotations.sql",
 ] as const;
 
 const applicationId = 0x434f524b;

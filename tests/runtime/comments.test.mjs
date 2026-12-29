@@ -305,11 +305,16 @@ test("moderation CLI uses an explicit origin and verifies Worker decisions", asy
       articleId: "a",
       displayName: "visitor",
       body: "text",
+      annotation: { quote: "读者选文", block: 0, start: 2 },
     });
   await run(["list", "--origin", origin + "/other"], 2);
   await run(["list", "--origin", "https://example.invalid"], 2);
   assert.equal(requests, 0);
   const target = ["--origin", origin];
+  assert.equal(
+    (await run(["list", ...target])).data.comments[0].annotation.quote,
+    "读者选文",
+  );
   assert.deepEqual(
     (await run(["list", "--after", "1", ...target])).data.comments.map(
       (c) => c.id,
@@ -485,6 +490,59 @@ test("anonymous guest comments and replies need no email and remain pending unti
   assert.equal("avatar" in visible[0], false);
 });
 
+test("annotations cap Unicode text, share moderation and never bypass article access or throttling", async (t) => {
+  const { sqlite, env, get, post } = publicService(t);
+  const annotation = { quote: "🍃".repeat(119) + "雨", block: 0, start: 7 };
+  const guest = { displayName: "匿名", annotation };
+  for (const invalid of [
+    null,
+    {},
+    "text",
+    [annotation],
+    { ...annotation, end: 9999 },
+    { ...annotation, start: -1 },
+    { ...annotation, start: 0.5 },
+    { ...annotation, block: "0" },
+    { ...annotation, block: Number.MAX_SAFE_INTEGER + 1 },
+    ...[
+      "",
+      "  ",
+      "\u200b",
+      "前\n后",
+      "前\0后",
+      "前\u202e后",
+      "\ud800",
+      "字".repeat(121),
+      annotation.quote + "多",
+    ].map((quote) => ({ ...annotation, quote })),
+  ])
+    assert.equal((await post({ ...guest, annotation: invalid })).status, 400);
+  assert.equal((await post({ ...guest, articleId: "closed" })).status, 404);
+  env.COMMENT_LIMITER.limit = async () => ({ success: false });
+  assert.equal((await post(guest)).status, 429);
+  env.COMMENT_LIMITER.limit = async () => ({ success: true });
+  assert.equal((await post(guest)).status, 202);
+  assert.deepEqual((await get()).comments, []);
+  sqlite.exec(
+    "INSERT INTO comment_reviews(comment_id,decision) VALUES (1,'approved')",
+  );
+  assert.deepEqual((await get()).comments[0].annotation, annotation);
+  assert.equal((await post({ ...guest, parentId: 1 })).status, 400);
+  assert.equal(
+    (await post({ displayName: "回复者", parentId: 1 })).status,
+    202,
+  );
+  sqlite.exec(
+    "INSERT INTO comment_reviews(comment_id,decision) VALUES (2,'approved'); UPDATE comments SET hidden=1 WHERE id=1",
+  );
+  const visible = (await get()).comments;
+  assert.equal(visible.length, 1);
+  assert.equal("annotation" in visible[0], false);
+  assert.equal("parentId" in visible[0], false);
+  sqlite.exec("UPDATE comments SET hidden=0 WHERE id=1");
+  assert.deepEqual((await get()).comments[0].annotation, annotation);
+});
+
 test("replies require a visible parent in the same article at insertion and redact hidden references", async (t) => {
   const { sqlite, env, get, post } = publicService(t);
   const guest = {
@@ -609,7 +667,20 @@ test("GitHub exchange validates origin and PKCE, keeps tokens private and revoke
     400,
   );
   assert.equal((await post({ avatar: "github" }, "a".repeat(43))).status, 401);
-  assert.equal((await post({ avatar: "github" }, session.token)).status, 202);
+  const annotation = { quote: "路边的花", block: 2, start: 0 };
+  assert.equal(
+    (
+      await post(
+        { annotation: { ...annotation, quote: "x".repeat(121) } },
+        session.token,
+      )
+    ).status,
+    400,
+  );
+  assert.equal(
+    (await post({ avatar: "github", annotation }, session.token)).status,
+    202,
+  );
   assert.equal(
     sqlite.prepare("SELECT email FROM comments WHERE id=1").get().email,
     null,
@@ -632,6 +703,7 @@ test("GitHub exchange validates origin and PKCE, keeps tokens private and revoke
     "INSERT INTO comment_reviews(comment_id,decision) VALUES(2,'approved')",
   );
   const published = await get();
+  assert.deepEqual(published.comments[0].annotation, annotation);
   assert.deepEqual(
     published.comments.map((c) => [
       c.displayName,

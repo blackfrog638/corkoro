@@ -8,7 +8,7 @@
 
 CLI 支持检查与选择内容、生成公开内容包、构建 Astro 站点与 Pagefind 索引，以及在本地预览。发布时，`deploy` 将快照提交到指定的本地博客分支，`upload:site` 推送核对过的提交，`status` 查询 GitHub Pages 部署记录。评论公开 HTTP 接口与数据层已在 Node 和本地 SQLite 验收，管理 CLI 支持列出、批准和拒绝待审评论，以及本地 SQLite 评论备份与恢复。Cloudflare 预览环境已通过真实 Worker/D1 的提交、审核与限流验收，并完成独立 D1 备份恢复演练。文章页可通过 site.commentsOrigin 启用评论列表和待审提交表单。
 
-源码版 0.17.0 支持[独立 Markdown 友链表和本地头像](docs/publication.md#关于页个人资料友链与默认主题)，支持多级分类、表格、删除线、数学公式和代码着色。原生博客工作台提供可筛选的文章列表、网站资料编辑器和可选的待审提醒，可在「博客」「文章」「评论」间切换，从笔记菜单进入预览，并核对整站变化。插件使用站点自己的评论服务地址和管理凭据，支持在 Obsidian 中审核、隐藏和恢复留言，按文章设置评论权限，并保存管理连接。运行 `pnpm run package:desktop` 打包，同一发行包中的插件与 CLI 配套使用。
+源码版 0.18.0 支持[划词批注](docs/runbook.md#正文批注)、[独立 Markdown 友链表和本地头像](docs/publication.md#关于页个人资料友链与默认主题)，支持多级分类、表格、删除线、数学公式和代码着色。原生博客工作台提供可筛选的文章列表、网站资料编辑器和可选的待审提醒，可在「博客」「文章」「评论」间切换，从笔记菜单进入预览，并核对整站变化。插件使用站点自己的评论服务地址和管理凭据，支持在 Obsidian 中审核、隐藏和恢复留言，按文章设置评论权限，并保存管理连接。运行 `pnpm run package:desktop` 打包，同一发行包中的插件与 CLI 配套使用。
 
 **下载 [0.10.0 桌面发行包](https://github.com/blackfrog638/corkoro/releases/tag/obsidian-0.10.0)。** 包内附插件、配套 CLI 和图文手册。安装程序会为所选 Vault 配置运行路径。[安装步骤](tools/desktop/INSTALL.md)
 
@@ -56,6 +56,6 @@ Corkoro 提供 default 列表与 folio 文集两款内置主题，支持[自定�
 
 Astro + TypeScript；本地构建，显式推送到博客仓库并查询 GitHub Pages，工具仓库的 GitHub Actions 只验证人工样例；Pagefind 搜索；Cloudflare Workers + D1 承载动态业务；官方 MCP / Wrangler 支持管理。React 仅在交互组件需要时引入。
 
-文章评论支持访客留言、[可选的 GitHub 登录](docs/runbook.md#启用-github-评论登录)、头像选择和回复。留言与回复均须审核后公开。桌面版会为配置了 `site.address` 的站点生成文章 RSS，读者可从页脚订阅。[配置示例](docs/runbook.md#站点地址准备)。邮件订阅仍在规划中。
+文章评论支持访客留言、[可选的 GitHub 登录](docs/runbook.md#启用-github-评论登录)、头像选择、划词批注和回复。每次可在同一段内选取最多 120 个字符。留言、批注与回复均须审核后公开。桌面版会为配置了 `site.address` 的站点生成文章 RSS，读者可从页脚订阅。[配置示例](docs/runbook.md#站点地址准备)。邮件订阅仍在规划中。
 
 文章支持可选的[分类与标签](docs/article-taxonomy.md)，启用方式见[操作手册](docs/runbook.md#文章分类与标签)。

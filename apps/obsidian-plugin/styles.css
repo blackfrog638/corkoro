@@ -255,6 +255,14 @@
   font-size: var(--font-ui-small);
   color: var(--text-muted);
 }
+.corkoro-comments .corkoro-annotation {
+  margin: 0.5em 0;
+  padding-inline-start: 0.8em;
+  border-inline-start: 2px solid var(--interactive-accent);
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+  user-select: text;
+}
 .corkoro-comments .corkoro-message {
   line-height: 1.65;
   user-select: text;

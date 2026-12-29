@@ -439,6 +439,11 @@ export class CommentsModal extends Modal {
             " · " +
             new Date(item.createdAt).toLocaleString(),
         });
+        if (item.annotation)
+          card.createEl("blockquote", {
+            text: "读者选文 · " + item.annotation.quote,
+            cls: "corkoro-annotation",
+          });
         card.createEl("p", { text: item.body, cls: "corkoro-message" });
         const actions = {
           pending: ["approve", "reject"],

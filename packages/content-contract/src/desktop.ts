@@ -2,7 +2,7 @@
 export const desktopRelease = {
   application: "corkoro",
   desktopProtocol: 3,
-  version: "0.17.0",
+  version: "0.18.0",
 } as const;
 
 export function matchesDesktopRelease(value: unknown) {

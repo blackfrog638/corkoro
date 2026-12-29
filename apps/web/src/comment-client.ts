@@ -1,7 +1,9 @@
 import type {
+  Annotation,
   GithubProfile,
   PublicComment,
 } from "../../../packages/api-contract/src/comments.js";
+import { articleAnnotations } from "./comment-annotations.js";
 import {
   startLogin,
   fetchOptions,
@@ -58,6 +60,7 @@ async function setup(root: HTMLElement) {
   const email = form.querySelector<HTMLInputElement>('input[name="email"]')!;
   const body = form.querySelector("textarea")!;
   const banner = form.querySelector<HTMLElement>("[data-reply]")!;
+  const excerpt = form.querySelector<HTMLElement>("[data-annotation]")!;
   const auth = form.querySelector<HTMLButtonElement>("[data-auth]")!;
   const account = form.querySelector<HTMLElement>("[data-account]")!;
   const picker = form.querySelector("details")!;
@@ -70,25 +73,37 @@ async function setup(root: HTMLElement) {
   const letter = choices.find((choice) => !choice.value)!;
   const messages = new Map<number, PublicComment>();
   let parent: Parent | undefined;
+  let annotation: Annotation | undefined;
+  let annotations: ReturnType<typeof articleAnnotations>;
   let token = readSession(api);
   let clientId: string | undefined;
   let after = 0;
   let closed = false;
 
-  function setReply(item?: Parent) {
+  function setTarget(item?: Parent, selected?: Annotation) {
     parent = item && { id: item.id, displayName: item.displayName };
+    annotation = item ? undefined : selected;
+    excerpt.hidden = !annotation;
+    excerpt.querySelector("span")!.textContent = annotation?.quote ?? "";
     banner.hidden = !item;
     banner.querySelector("span")!.textContent = item
       ? "回复 " + item.displayName
       : "";
-    submit.querySelector("span")!.textContent = item ? "提交回复" : "提交评论";
+    submit.querySelector("span")!.textContent = item
+      ? "提交回复"
+      : annotation
+        ? "提交批注"
+        : "提交评论";
   }
-  banner.querySelector("button")!.addEventListener("click", () => {
+  function edit(item?: Parent, selected?: Annotation) {
     if (submit.disabled) return;
-    setReply();
+    setTarget(item, selected);
     status.textContent = "";
-    body.focus();
-  });
+    if (item || selected) body.scrollIntoView({ block: "center" });
+    body.focus({ preventScroll: true });
+  }
+  for (const panel of [banner, excerpt])
+    panel.querySelector("button")!.addEventListener("click", () => edit());
 
   function updatePreview() {
     const selected = choices.find((choice) => choice.checked)!;
@@ -183,6 +198,7 @@ async function setup(root: HTMLElement) {
           email: email.value,
           body: body.value,
           parent,
+          annotation,
           avatar: choices.find((c) => c.checked)?.value ?? "",
         });
       }
@@ -197,6 +213,7 @@ async function setup(root: HTMLElement) {
 
   function closeComments() {
     closed = true;
+    annotations?.close();
     list.replaceChildren();
     count.textContent = "";
     more.hidden = true;
@@ -206,7 +223,7 @@ async function setup(root: HTMLElement) {
       return;
     }
     anonymous.disabled = submit.disabled = auth.disabled = true;
-    setReply();
+    setTarget();
     status.textContent =
       "这篇文章的评论区已关闭。你可以复制留在输入框里的文字。";
   }
@@ -245,15 +262,11 @@ async function setup(root: HTMLElement) {
     });
     const reply = replyButton.cloneNode(true) as HTMLButtonElement;
     reply.setAttribute("aria-label", "回复 " + item.displayName);
-    reply.addEventListener("click", () => {
-      if (submit.disabled) return;
-      setReply(item);
-      status.textContent = "";
-      form.scrollIntoView({ block: "center" });
-      body.focus({ preventScroll: true });
-    });
+    reply.addEventListener("click", () => edit(item));
     meta.append(time, reply);
     content.append(meta);
+    if (item.annotation && annotations)
+      content.append(annotations.reference(item));
     const target = item.parentId && messages.get(item.parentId);
     if (target) {
       const reference = document.createElement("a");
@@ -290,6 +303,9 @@ async function setup(root: HTMLElement) {
       if (closed) return;
       if (!Array.isArray(comments)) throw new Error();
       if (form.hidden) {
+        annotations ??= articleAnnotations(root, (selected) =>
+          edit(undefined, selected),
+        );
         clientId = githubClientId;
         const returned = returnedDraft(api);
         if (returned) {
@@ -297,7 +313,7 @@ async function setup(root: HTMLElement) {
           name.value = draft.displayName;
           email.value = draft.email ?? "";
           body.value = draft.body;
-          setReply(draft.parent);
+          setTarget(draft.parent, draft.annotation);
           status.textContent = error ?? "";
         }
         if (token && !viewer) status.textContent = "登录已过期，请重新登录。";
@@ -317,6 +333,17 @@ async function setup(root: HTMLElement) {
           item.id <= after ||
           typeof item.displayName !== "string" ||
           typeof item.body !== "string" ||
+          (item.annotation !== undefined &&
+            (!item.annotation ||
+              item.parentId !== undefined ||
+              typeof item.annotation.quote !== "string" ||
+              !item.annotation.quote.trim() ||
+              Array.from(item.annotation.quote).length >
+                Number(root.dataset.annotationLimit) ||
+              !Number.isSafeInteger(item.annotation.start) ||
+              item.annotation.start < 0 ||
+              !Number.isSafeInteger(item.annotation.block) ||
+              item.annotation.block < 0)) ||
           (item.githubId !== undefined &&
             (!Number.isSafeInteger(item.githubId) || item.githubId <= 0))
         )
@@ -367,12 +394,13 @@ async function setup(root: HTMLElement) {
           ...identity,
           body: data.get("body"),
           parentId: parent?.id,
+          annotation,
         }),
       });
       if (res.status === 202) {
         body.value = "";
         if (!anonymous.checked) email.value = "";
-        setReply();
+        setTarget();
         status.textContent = "已提交，审核通过后会显示在这里。";
       } else if (res.status === 404) {
         closeComments();

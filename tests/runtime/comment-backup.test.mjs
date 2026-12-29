@@ -40,6 +40,10 @@ test("CLI restores a consistent private archive to a fresh database", async (t) 
   source.exec(`UPDATE comments SET avatar='whale' WHERE id=1;
     UPDATE comments SET parent_id=2,display_name='octo',github_id=42,avatar='github',email=NULL WHERE id=3;
     INSERT INTO comment_sessions VALUES('private-hash',42,'octo',9999999999999)`);
+  const annotation = { quote: "久别重逢", block: 5, start: 3 };
+  source
+    .prepare("UPDATE comments SET annotation=? WHERE id=2")
+    .run(JSON.stringify(annotation));
   source.close();
   const cli = fileURLToPath(
     new URL("../../dist/tools/cli/src/main.js", import.meta.url),
@@ -65,7 +69,8 @@ test("CLI restores a consistent private archive to a fresh database", async (t) 
   }
   run("export", "source", "backup");
   const archive = JSON.parse(readFileSync(path("backup")));
-  assert.equal(archive.format, "corkoro-comments-v4");
+  assert.equal(archive.format, "corkoro-comments-v5");
+  assert.deepEqual(archive.comments[1].annotation, annotation);
   assert.equal(archive.comments[0].avatar, "whale");
   assert.equal(archive.comments[2].githubId, 42);
   assert.equal(archive.comments[2].parentId, 2);
@@ -115,11 +120,13 @@ test("CLI restores a consistent private archive to a fresh database", async (t) 
   db.close();
   await verifyRestoredService(path("restored"));
   await verifyRestoredService(path("restored"), "http://127.0.0.1:4321");
-  for (const version of [1, 2, 3]) {
+  for (const version of [1, 2, 3, 4]) {
     const legacy = JSON.parse(readFileSync(path("backup")));
     legacy.format = "corkoro-comments-v" + version;
     if (version < 3) delete legacy.articles;
     for (const row of legacy.comments) {
+      delete row.annotation;
+      if (version === 4) continue;
       delete row.parentId;
       delete row.avatar;
       delete row.githubId;
@@ -134,7 +141,7 @@ test("CLI restores a consistent private archive to a fresh database", async (t) 
         restored
           .prepare("SELECT COUNT(*) AS n FROM comment_article_access")
           .get().n,
-        version === 3 ? 2 : 0,
+        version >= 3 ? 2 : 0,
       );
       assert.equal(
         restored.prepare("SELECT COUNT(*) AS n FROM public_comments").get().n,
@@ -151,6 +158,9 @@ test("CLI restores a consistent private archive to a fresh database", async (t) 
     { articleId: "other" },
     { avatar: "url" },
     { githubId: null },
+    { annotation },
+    { annotation: undefined },
+    { parentId: null, annotation: { ...annotation, quote: "字".repeat(121) } },
   ]) {
     const modified = structuredClone(archive);
     Object.assign(modified.comments[2], patch);
@@ -238,6 +248,51 @@ async function verifyRestoredService(database, loginOrigin = "") {
     await stopped;
   }
 }
+
+test("annotation migration preserves pre-existing public comments and hidden parents", (t) => {
+  const db = new DatabaseSync(":memory:");
+  t.after(() => db.close());
+  for (const name of migrationFiles.slice(0, 5))
+    db.exec(
+      readFileSync(
+        new URL("../../apps/api/migrations/" + name, import.meta.url),
+        "utf8",
+      ),
+    );
+  db.exec(`
+    PRAGMA application_id=0x434f524b;
+    PRAGMA user_version=5;
+    INSERT INTO comments(article_id,display_name,body,status,hidden)
+      VALUES ('a','guest','parent','approved',1);
+    INSERT INTO comments(article_id,display_name,body,status,parent_id)
+      VALUES ('a','guest','reply','approved',1);
+    BEGIN IMMEDIATE;
+  `);
+  migrateLocalDatabase(db);
+  db.exec("COMMIT");
+  assert.deepEqual(
+    db
+      .prepare("SELECT id,body,parentId,annotation FROM public_comments")
+      .all()
+      .map((row) => ({ ...row })),
+    [{ id: 2, body: "reply", parentId: null, annotation: null }],
+  );
+  const update = db.prepare("UPDATE comments SET annotation=? WHERE id=?");
+  const anchor = { quote: "文".repeat(120), block: 1, start: 0 };
+  assert.throws(() =>
+    update.run(JSON.stringify({ ...anchor, quote: anchor.quote + "字" }), 1),
+  );
+  assert.throws(() => update.run(JSON.stringify(anchor), 2));
+  update.run(JSON.stringify(anchor), 1);
+  db.exec("UPDATE comments SET hidden=0 WHERE id=1");
+  assert.deepEqual(
+    JSON.parse(
+      db.prepare("SELECT annotation FROM public_comments WHERE id=1").get()
+        .annotation,
+    ),
+    anchor,
+  );
+});
 
 test("local migration rejects foreign databases and unknown schema versions", () => {
   for (const sql of [

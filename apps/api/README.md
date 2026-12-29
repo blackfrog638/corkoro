@@ -10,6 +10,8 @@ GET 接受 articleId、可选 after 和 limit，按 ID 升序分页。刷新应�
 
 COMMENT_SITE_ORIGIN 指定允许跨域访问的博客来源。COMMENT_LIMITER 在受信任的 Cloudflare 入口按 CF-Connecting-IP 限流。本地演练使用模拟绑定。
 
+批注可附带 `annotation`，例如 `{"quote":"雨停了","block":0,"start":0}`。选文上限为 120 个 Unicode 码点。不能同时传 parentId。格式非法或超限返回 400。身份、限流、审核和隐藏规则与普通评论相同。公开与管理列表在有批注时返回该字段。服务端不持有文章，审核时需核对读者选文。即使文章已修改，公开接口仍保留已批准且未隐藏的选文。见[定位与撤回规则](../../docs/decisions/0037-article-annotations.md)。
+
 可选 parentId 指向同一文章中仍公开的留言。父项不可回复时 POST 返回 409，文章关闭时返回 404。已获批的回复独立展示，父项隐藏后公开记录不再提供 parentId。头像只接受[共享契约](../../packages/api-contract/src/comments.ts)中的选项。
 
 ## GitHub 登录

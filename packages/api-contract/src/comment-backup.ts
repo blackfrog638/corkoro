@@ -7,7 +7,9 @@ import {
   moderationDecision,
 } from "./comments.js";
 
-const row = publicComment.extend({
+const row = z.strictObject({
+  ...publicComment.shape,
+  annotation: publicComment.shape.annotation.unwrap().nullable().optional(),
   parentId: publicComment.shape.id.nullable().optional(),
   githubId: publicComment.shape.id.nullable().optional(),
   avatar: publicComment.shape.avatar.unwrap().nullable().optional(),
@@ -24,13 +26,15 @@ export const commentBackup = z
       "corkoro-comments-v2",
       "corkoro-comments-v3",
       "corkoro-comments-v4",
+      "corkoro-comments-v5",
     ]),
     articles: z.array(articleAccess).optional(),
     sequence: z.number().int().nonnegative(),
     comments: z.array(row),
   })
   .superRefine((value, ctx) => {
-    const profiles = value.format === "corkoro-comments-v4";
+    const annotations = value.format === "corkoro-comments-v5";
+    const profiles = annotations || value.format === "corkoro-comments-v4";
     if (
       (profiles || value.format === "corkoro-comments-v3") !==
         (value.articles !== undefined) ||
@@ -42,6 +46,8 @@ export const commentBackup = z
     const approved = new Map<number, string>();
     for (const item of value.comments) {
       if (
+        annotations !== (item.annotation !== undefined) ||
+        (item.annotation != null && item.parentId != null) ||
         profiles !== (item.parentId !== undefined) ||
         profiles !== (item.avatar !== undefined) ||
         profiles !== (item.githubId !== undefined) ||
