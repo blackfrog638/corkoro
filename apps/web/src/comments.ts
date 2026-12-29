@@ -58,7 +58,7 @@ export function commentSection(api: string, id: string, script: string) {
   return `<section id="comments" data-api="${e(api)}" data-id="${e(id)}" data-annotation-limit="${annotationLimit}">
     <h2>评论<span data-count></span></h2>
     <div class="annotation-tools" data-text-pattern="${e(annotationText.source)}" hidden>
-      <button type="button">${icon("m4 16 12-12a2.8 2.8 0 0 1 4 4L8 20l-5 1 1-5ZM14 6l4 4")}写批注</button>
+      <button type="button" aria-label="添加批注" aria-haspopup="dialog">${icon("M21 14a4 4 0 0 1-4 4h-7l-6 4v-5a4 4 0 0 1-1-3V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4ZM9 10.5h6m-3-3v6")}</button>
       <span role="status"></span>
     </div>
     <template data-annotation-marker><button class="annotation-marker" type="button">${icon("M21 13a4 4 0 0 1-4 4H9l-5 4v-4a4 4 0 0 1-2-4V7a4 4 0 0 1 4-4h11a4 4 0 0 1 4 4Z")}</button></template>
@@ -67,12 +67,14 @@ export function commentSection(api: string, id: string, script: string) {
     <ol></ol><button type="button" data-more hidden>加载更多</button>
     <div class="comment-compose">
       <form hidden aria-labelledby="comment-heading">
-        <div class="comment-row">
+        <div class="comment-row comment-heading">
           <h3 id="comment-heading">写评论</h3>
           <small>审核通过后公开</small>
-          <button type="button" class="minor" data-dismiss aria-label="取消批注" hidden>${icon("M6 6 18 18M6 18 18 6")}</button>
         </div>
-        <div id="annotation-excerpt" data-annotation hidden><span></span></div>
+        <div data-annotation hidden>
+          <span id="annotation-excerpt"></span>
+          <button type="button" class="minor" data-dismiss aria-label="取消批注">${icon("M6 6 18 18M6 18 18 6")}</button>
+        </div>
         <div data-reply hidden>${replyIcon}<span></span><button type="button" class="minor">取消回复</button></div>
         <fieldset class="comment-author">
           <legend>评论身份</legend>

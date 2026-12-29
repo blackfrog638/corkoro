@@ -134,7 +134,9 @@ export const commentStyles = `
 .annotation-tools,.annotation-panel,.annotation-marker{font:500 .875rem/1.55 system-ui,sans-serif;letter-spacing:normal;color:var(--ink)}
 .annotation-tools,.annotation-panel{position:fixed;z-index:6;inset:auto;margin:0;padding:0;max-width:calc(100vw - 16px);background:var(--paper);border:1px solid var(--line);border-radius:.6rem;box-shadow:0 4px 20px #16151c20;overflow-wrap:anywhere}
 .annotation-tools[hidden],.annotation-tools [hidden],.annotation-tools span:empty{display:none}
-.annotation-tools button,.annotation-tools span{display:flex;align-items:center;gap:.45rem;padding:.6rem .95rem;border:none;background:none;color:inherit;font:inherit}
+.annotation-tools span{display:block;padding:.6rem .95rem}
+.annotation-tools button{display:grid;place-items:center;width:2.5rem;height:2.5rem;padding:0;border:0;border-radius:inherit;background:none;color:inherit;font-size:1.125rem}
+@media(pointer:coarse){.annotation-tools button{width:2.75rem;height:2.75rem}}
 .annotation-tools button,.annotation-marker{cursor:pointer}
 .annotation-tools button:hover,.annotation-panel a:hover{background:var(--surface)}
 .annotation-tools .comment-icon,.annotation-marker .comment-icon{width:1.1em;height:1.1em;flex:none}
@@ -148,15 +150,15 @@ export const commentStyles = `
 .annotation-panel a+a{border-top:1px solid var(--line)}
 .annotation-panel small{white-space:nowrap;text-overflow:ellipsis;overflow:hidden;color:var(--muted)}
 .annotation-panel span{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
-#comments [data-annotation],#comments button.annotation-quote{display:block;border:0;border-inline-start:2px solid var(--comment-focus);border-radius:0;padding:.4rem .8rem;margin:.65rem 0;text-align:start;max-width:100%;color:var(--ink);background:color-mix(in srgb,var(--ink) 4%,transparent);font-size:.9rem;line-height:1.65;font-weight:400;overflow-wrap:anywhere}
+#comments button.annotation-quote{display:block;border:0;border-inline-start:2px solid var(--comment-focus);border-radius:0;padding:.4rem .8rem;margin:.65rem 0;text-align:start;max-width:100%;color:var(--ink);background:color-mix(in srgb,var(--ink) 4%,transparent);font-size:.9rem;line-height:1.65;font-weight:400;overflow-wrap:anywhere}
 #comments .annotation-dialog{position:fixed;inset:auto;width:min(24rem,100vw - 24px);max-width:100%;color:inherit;font:inherit;container-type:inline-size;overflow:auto;overscroll-behavior:contain;margin:0;padding:0;background:var(--paper);border:0;border-radius:1rem;box-shadow:0 12px 48px #18121324,0 2px 10px #18121312,0 0 0 1px var(--comment-line)}
 #comments .annotation-dialog::backdrop{background:transparent}
 #comments .annotation-dialog form{border:0;padding: .8rem 1rem 1rem}
-#comments .annotation-dialog h3{margin-right:.4rem}
+#comments .annotation-dialog .comment-heading{display:none}
 #comments button[data-dismiss]{min-width:2rem;font-size:1.05rem;margin-right:-.375rem}
 #comments button[data-dismiss]:hover{background:var(--surface)}
-#comments [data-annotation]{margin:0;padding:0 .7rem;color:var(--muted);background:none;font-size:.875rem}
-#comments [data-annotation] span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#comments [data-annotation]{display:flex;align-items:center;gap:.7rem}
+#comments [data-annotation] span{border-inline-start:2px solid var(--comment-focus);padding-inline-start:.7rem;color:var(--muted);font-size:.875rem;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 #comments .annotation-dialog textarea{min-height:5rem;height:5.75rem;resize:none}
 #comments .annotation-result[role=status]{position:fixed;z-index:8;bottom:2rem;left:50%;transform:translateX(-50%);width:max-content;max-width:92vw;background:var(--ink);color:var(--paper);padding:.65rem 1rem;border-radius:.65rem}
 @media(max-width:40rem){

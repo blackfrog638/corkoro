@@ -92,8 +92,7 @@ async function setup(root: HTMLElement) {
   function setTarget(item?: Parent, selected?: Annotation) {
     parent = item && { id: item.id, displayName: item.displayName };
     annotation = item ? undefined : selected;
-    heading.textContent = item ? "写回复" : annotation ? "写批注" : "写评论";
-    dismiss.hidden = !annotation;
+    heading.textContent = item ? "写回复" : annotation ? "批注" : "写评论";
     excerpt.hidden = !annotation;
     excerpt.querySelector("span")!.textContent = annotation?.quote ?? "";
     banner.hidden = !item;

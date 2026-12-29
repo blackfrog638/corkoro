@@ -273,10 +273,7 @@ test("comments are opt-in and mount only on article routes", () => {
     /<ol><\/ol>[\s\S]*<h3 id="comment-heading">写评论<\/h3>[\s\S]*<fieldset class="comment-author">[\s\S]*name="displayName"[\s\S]*name="email"[\s\S]*<\/fieldset>[\s\S]*<textarea [\s\S]*comment-actions[\s\S]*data-anonymous/,
   );
   assert.match(article.html, /邮箱（选填，仅供联系，不公开）/);
-  assert.doesNotMatch(
-    article.html,
-    /换头像|选中正文可写批注|data-annotation-hint/,
-  );
+  assert.doesNotMatch(article.html, /换头像|写批注|data-annotation-hint/);
   assert.match(article.html, /<summary title="选择头像">/);
   assert.match(
     article.html,
@@ -289,7 +286,14 @@ test("comments are opt-in and mount only on article routes", () => {
   assert.doesNotMatch(article.html, /<input type="email"[^>]*required/);
   assert.match(article.html, /取消回复/);
   assert.match(article.html, /data-annotation-limit="120"/);
-  assert.match(article.html, /写批注/);
+  assert.match(
+    article.html,
+    /<button type="button" aria-label="添加批注" aria-haspopup="dialog"><svg [^>]*aria-hidden="true"[^>]*><path [^>]*><\/svg><\/button>/,
+  );
+  assert.match(
+    article.html,
+    /<div data-annotation hidden>\s*<span id="annotation-excerpt"><\/span>\s*<button [^>]*data-dismiss/,
+  );
   assert.match(article.html, /取消批注/);
   assert.match(article.html, /<details class="portrait-picker">/);
   assert.match(article.html, /data-preview aria-hidden="true"/);
@@ -306,7 +310,7 @@ test("comments are opt-in and mount only on article routes", () => {
   ])
     assert.doesNotMatch(
       page.html,
-      /comment-client.js|#comments |写批注|data-annotation-limit/,
+      /comment-client.js|#comments |添加批注|data-annotation-limit/,
     );
   assert.throws(() => sample({ commentsOrigin: "http://example.org" }));
 });
